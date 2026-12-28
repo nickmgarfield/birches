@@ -36,8 +36,6 @@ import types
 from typing import NamedTuple
 
 import numpy as np
-import pandas as pd
-import pvlib
 
 
 @contextlib.contextmanager
@@ -60,10 +58,20 @@ def _replace_missing_tkinter():
             del sys.modules[name]
 
 
-with _replace_missing_tkinter():
-    from ochre.Models import Envelope
-    from ochre.utils import envelope as ochre_envelope
-    from ochre.utils.base import load_csv
+try:
+    import pandas as pd
+    import pvlib
+
+    with _replace_missing_tkinter():
+        from ochre.Models import Envelope
+        from ochre.utils import envelope as ochre_envelope
+        from ochre.utils.base import load_csv
+except ModuleNotFoundError as error:
+    raise ModuleNotFoundError(
+        f"Simulating a house needs {error.name}, which is not installed. Install this package with its 'house' extra, "
+        "on Python 3.11 or 3.12.",
+        name=error.name,
+    ) from error
 
 from model.building import WINDOW_U_VALUES, Building, FoundationType, OpeningType, Side, WindowType, Zone
 from model.heater import Heater, OperatingPoint

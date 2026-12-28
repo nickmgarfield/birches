@@ -18,6 +18,23 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
     poetry run python -m comparison.compare "address"      # the yearly costs and greenhouse gases, as text
     poetry run python -m pytest tests
 
+## Use the models in your own code
+
+The models also install as a library, without the programs above:
+
+    pip install "which-heat @ git+https://github.com/nickmgarfield/which-heat"
+    pip install "which-heat[house] @ git+https://github.com/nickmgarfield/which-heat"    # with the house simulator
+
+The first needs only NumPy and SciPy, on Python 3.11 or newer. The second adds OCHRE, which needs Python 3.11 or 3.12.
+
+```python
+import model
+
+heat_pump = model.HeatPump(nominal_heat_btu_per_h=24_000)
+hour = heat_pump.run_at_load(12_000, outdoor_temp_f=17)
+print(hour.power_kw)
+```
+
 ## What is where
 
 | Folder | What it holds |

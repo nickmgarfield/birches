@@ -1,10 +1,10 @@
 """R-410A properties as polynomials, so the model does not need CoolProp.
 
-The coefficients in data/r410a.json were fitted to CoolProp
-(https://doi.org/10.1021/ie4033999). Running `python -m model.refrigerant`
-regenerates them, and is the only step that needs CoolProp installed.
+The coefficients in r410a.json, next to this file, were fitted to CoolProp (https://doi.org/10.1021/ie4033999). Running
+`python -m model.refrigerant` in a clone of the repository regenerates them, and is the only step that needs CoolProp.
 """
 
+import importlib.resources
 import json
 import pathlib
 from typing import NamedTuple
@@ -23,13 +23,12 @@ _KG_PER_M3_PER_LB_PER_FT3 = 16.0185
 
 _WORK_POLYNOMIAL_ORDER = 4
 _WORK_TEMP_SCALE_F = 100.0
-_COEFFICIENTS_PATH = pathlib.Path(__file__).parents[1] / "data" / "r410a.json"
+_COEFFICIENTS_NAME = "r410a.json"
 
 
 def _load_coefficients() -> dict[str, np.ndarray]:
-    if not _COEFFICIENTS_PATH.exists():
-        return {}
-    coefficients = json.loads(_COEFFICIENTS_PATH.read_text(encoding="utf-8"))
+    text = importlib.resources.files(__package__).joinpath(_COEFFICIENTS_NAME).read_text(encoding="utf-8")
+    coefficients = json.loads(text)
     return {name: np.array(values) for name, values in coefficients.items()}
 
 
@@ -179,7 +178,8 @@ def main() -> None:
         "isentropic_work": work_coefficients,
     }
     serializable = {name: list(values) for name, values in coefficients.items()}
-    _COEFFICIENTS_PATH.write_text(json.dumps(serializable, indent=1) + "\n", encoding="utf-8")
+    path = pathlib.Path(__file__).with_name(_COEFFICIENTS_NAME)
+    path.write_text(json.dumps(serializable, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
