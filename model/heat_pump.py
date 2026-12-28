@@ -157,13 +157,13 @@ class HeatPump:
 
         max_heat_btu_per_h = self.compute_max_heat(outdoor_temp_f, room_temp_f)
         heat_btu_per_h = np.minimum(load_btu_per_h, max_heat_btu_per_h)
-        is_on = heat_btu_per_h > 0
+        is_on = heat_btu_per_h != 0
 
         # Below its minimum output the unit runs at that minimum part of the
         # time.
         min_heat_btu_per_h = self.min_heat_fraction * self.nominal_heat_btu_per_h
         min_heat_btu_per_h = np.where(
-            max_heat_btu_per_h > 0, np.minimum(min_heat_btu_per_h, max_heat_btu_per_h), min_heat_btu_per_h
+            max_heat_btu_per_h == 0, min_heat_btu_per_h, np.minimum(min_heat_btu_per_h, max_heat_btu_per_h)
         )
         running_heat_btu_per_h = np.maximum(heat_btu_per_h, min_heat_btu_per_h)
         running_time_fraction = np.minimum(heat_btu_per_h / min_heat_btu_per_h, 1.0)
@@ -241,7 +241,7 @@ class HeatPump:
         max_heat_btu_per_h = self.run_at_speed(top_speed, outdoor_temp_f, room_temp_f).heat_btu_per_h
         if self.has_frost_losses:
             max_heat_btu_per_h = max_heat_btu_per_h * np.interp(outdoor_temp_f, _FROST_TEMPS_F, _FROST_HEAT_FACTORS)
-        return np.where(outdoor_temp_f >= self.shutoff_temp_f, max_heat_btu_per_h, 0.0)
+        return np.where(outdoor_temp_f < self.shutoff_temp_f, 0.0, max_heat_btu_per_h)
 
     def compute_cop(
         self, outdoor_temp_f, load_btu_per_h=np.inf, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None

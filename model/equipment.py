@@ -67,7 +67,11 @@ class OperatingPoint(NamedTuple):
 
 
 class Heater(Protocol):
-    """Equipment that follows a heating load. Arguments may be scalars or arrays, and are broadcast together."""
+    """Equipment that follows a heating load.
+
+    Arguments may be scalars or arrays, and are broadcast together. A result is NaN wherever an argument that it depends
+    on is NaN, so a gap in the weather shows up as a gap and never as an hour without heating.
+    """
 
     @property
     def energy_source(self) -> EnergySource:

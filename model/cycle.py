@@ -159,7 +159,8 @@ def _solve_compressor_work(run_compressor, shape):
         )
         work_needed, displacement = run_compressor(work)
         surplus = work_needed - work
-        if np.all(np.abs(surplus) <= _SOLVER_TOLERANCE * upper_work):
+        # Written so that a NaN, which never converges, does not keep the others waiting.
+        if not np.any(np.abs(surplus) > _SOLVER_TOLERANCE * upper_work):
             break
 
         # Replace the bound on the same side of the root. If that side has moved
