@@ -15,15 +15,15 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
     poetry run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
     poetry run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
     poetry run python -m homescan.server                   # 3D model and yearly costs for an address, in the browser
-    poetry run python -m comparison.compare "address"      # the yearly costs alone, as text
+    poetry run python -m comparison.compare "address"      # the yearly costs and greenhouse gases, as text
     poetry run python -m pytest tests
 
 ## What is where
 
 | Folder | What it holds |
 |---|---|
-| `model/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses |
-| `comparison/` | Yearly cost of each heating system for one house |
+| `model/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions |
+| `comparison/` | Yearly cost and greenhouse gases of each heating system for one house |
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
 | `homescan/` | A 3D model and heat-loss estimate from an address |
 | `example/` | An invented house, with real weather and a simulated meter |
@@ -51,6 +51,7 @@ Prices are in `data/fuel_prices.csv`, and `studies/create_fuel_prices.py` update
 - [Wood stoves](docs/wood-stove-model.md)
 - [Ducts and propane](docs/ducts-and-propane.md)
 - [The house and the planner](docs/house-model.md)
+- [Greenhouse gases, and three ways to count wood](docs/emissions.md)
 
 ## License
 

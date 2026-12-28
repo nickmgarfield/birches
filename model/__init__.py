@@ -5,6 +5,7 @@ from model.building import Building, FoundationType, WindowOrDoor, WindowType, Z
 from model.cycle import UnitConstants
 from model.ducts import DuctLocation, DuctSystem
 from model.electric import ElectricHeater
+from model.emissions import WoodCarbon, compute_emissions
 from model.equipment import EnergySource, Heater, HeaterGroup, OperatingPoint
 from model.heat_pump import HeatPump
 from model.installed import InstalledHeatPump, SystemType
@@ -32,7 +33,9 @@ __all__ = [
     "UnitConstants",
     "WindowOrDoor",
     "WindowType",
+    "WoodCarbon",
     "WoodStove",
     "Zone",
     "ZoneHeating",
+    "compute_emissions",
 ]

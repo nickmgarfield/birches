@@ -1,8 +1,9 @@
-"""Compares the yearly cost of heating a house in different ways.
+"""Compares the yearly cost and greenhouse gases of heating a house in different ways.
 
-Usage: python -m comparison.compare "address" [--year 1900] [--stories 2]
+Usage: python -m comparison.compare "address" [--year 1900] [--wood-carbon neutral|regrowth|stack]
 
-The web page of homescan shows the same comparison, with prices that can be changed.
+The web page of homescan shows the same costs, with prices that can be changed. Electricity is counted as in New England.
+For the ways to count wood, see docs/emissions.md.
 """
 
 import argparse
@@ -13,8 +14,10 @@ import numpy as np
 import pandas as pd
 
 from comparison.demand import Demand, compute_demands, convert_typical_year
-from comparison.systems import SYSTEMS
+from comparison.systems import FUEL_UNITS, SYSTEMS
 from model.building import Building
+from model.emissions import WoodCarbon, compute_emissions
+from model.equipment import EnergySource
 from studies import DATA_DIR
 
 # The survey has no price for wood. This is a usual one for a cord of seasoned hardwood in New England.
@@ -57,6 +60,14 @@ def load_prices(state: str) -> LocalPrices:
 def compute_cost(amounts: dict[str, float], dollars: dict[str, float]) -> float:
     """Computes the cost of energy in dollars."""
     return sum(amount * dollars[fuel] for fuel, amount in amounts.items())
+
+
+def compute_greenhouse_gases(amounts: dict[str, float], wood_carbon: WoodCarbon = WoodCarbon.REGROWTH) -> float:
+    """Computes the greenhouse gases from energy in New England, in lb of equivalent CO2."""
+    total = compute_emissions(EnergySource.ELECTRICITY, 0.0, amounts.get("electricity_kwh", 0.0))
+    for source, (unit, btu) in FUEL_UNITS.items():
+        total += compute_emissions(source, amounts.get(unit, 0.0) * btu, wood_carbon=wood_carbon)
+    return float(total)
 
 
 def describe_systems(demands: dict[str, Demand]) -> list[dict]:
@@ -115,6 +126,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("address")
     parser.add_argument("--year", type=int, help="year built")
+    parser.add_argument(
+        "--wood-carbon", type=WoodCarbon, default=WoodCarbon.REGROWTH, help="neutral, regrowth or stack"
+    )
     options = parser.parse_args()
     result = scan.scan(options.address, Building(zones=(), year_built=options.year))["heating"]
     if result is None:
@@ -125,11 +139,15 @@ def main() -> None:
         f"Heat needed in a year: {heat['middle'] / 1e6:.0f} million Btu ({heat['low'] / 1e6:.0f} to {heat['high'] / 1e6:.0f})"
     )
     rows = [
-        (entry["name"], *(compute_cost(entry["amounts"][name], dollars) for name in ("middle", "low", "high")))
+        (
+            entry["name"],
+            compute_greenhouse_gases(entry["amounts"]["middle"], options.wood_carbon),
+            *(compute_cost(entry["amounts"][name], dollars) for name in ("middle", "low", "high")),
+        )
         for entry in result["systems"]
     ]
-    for name, middle, low, high in sorted(rows, key=lambda row: row[1]):
-        print(f"{name:22} ${middle:6,.0f} a year   (${low:,.0f} to ${high:,.0f})")
+    for name, gases_lb, middle, low, high in sorted(rows, key=lambda row: row[2]):
+        print(f"{name:22} ${middle:6,.0f} a year   (${low:,.0f} to ${high:,.0f})   {gases_lb:7,.0f} lb CO2")
 
 
 if __name__ == "__main__":

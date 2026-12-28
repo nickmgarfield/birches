@@ -34,10 +34,11 @@ _SMALLEST_GAS_BOILER_BTU_PER_H = 60_000.0
 _BURN_RATE_LB_PER_H = 3.0
 
 # The unit on the bill, and the energy in it.
-_FUEL_UNITS = {
+FUEL_UNITS = {
     EnergySource.OIL: ("oil_gallon", BTU_PER_GALLON_OIL),
     EnergySource.PROPANE: ("propane_gallon", BTU_PER_GALLON_PROPANE),
     EnergySource.NATURAL_GAS: ("gas_therm", BTU_PER_THERM),
+    EnergySource.WOOD: ("wood_cord", BTU_PER_CORD),
 }
 
 
@@ -104,8 +105,8 @@ def _run_heater(create: Callable, demand: Demand, percentile: float) -> Use:
     point = heater.run_at_load(heat, temp_f)
     unmet_btu = float(point.unmet_load_btu_per_h.sum())
     amounts = {"electricity_kwh": float(point.power_kw.sum()) + unmet_btu / BTU_PER_KWH}
-    if heater.energy_source in _FUEL_UNITS:
-        unit, btu = _FUEL_UNITS[heater.energy_source]
+    if heater.energy_source in FUEL_UNITS:
+        unit, btu = FUEL_UNITS[heater.energy_source]
         amounts[unit] = float(point.fuel_btu_per_h.sum()) / btu
     return Use(amounts, size, unmet_btu / max(demand.total_btu, 1.0))
 

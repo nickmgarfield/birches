@@ -33,6 +33,7 @@ class EnergySource(enum.Enum):
     OIL = "oil"
     PROPANE = "propane"
     NATURAL_GAS = "natural_gas"
+    WOOD = "wood"
 
 
 class OperatingPoint(NamedTuple):
