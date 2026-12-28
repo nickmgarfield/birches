@@ -65,7 +65,7 @@ def check_day(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp) -> d
 
 def _compute_first_day(check, settings: Settings) -> np.ndarray:
     """Computes the cost of electricity in each hour of the first day."""
-    return check.result.power_kw[:, :24].sum(axis=0) * settings.electricity_price
+    return check.result.equipment.power_kw[:, :24].sum(axis=0) * settings.electricity_price
 
 
 def check_plans(settings: Settings) -> pd.DataFrame:

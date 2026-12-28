@@ -232,11 +232,8 @@ class House:
         simulation.warm_up(warmup_h, self.settings.comfort.usual)
         result = simulation.run(setting_f, stove_btu_per_h, self.settings.stove.radiant_share)
         cost = 0.0
-        for index, (heater, zones) in enumerate(heaters):
-            point = OperatingPoint(
-                result.heat_btu_per_h[zones].sum(axis=0), result.power_kw[index], result.fuel_btu_per_h[index],
-                result.unmet_btu_per_h[zones].sum(axis=0),
-            )  # fmt: skip
+        for index, (heater, _) in enumerate(heaters):
+            point = OperatingPoint(*(values[index] for values in result.equipment))
             prices = self.settings.prices
             cost += float(np.sum(prices.compute_running_cost(heater.energy_source, point, self.settings.month)))
         return PlanCheck(result, cost)

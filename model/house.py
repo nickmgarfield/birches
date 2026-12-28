@@ -61,6 +61,7 @@ with _replace_missing_tkinter():
     from ochre.utils import envelope as ochre_envelope
 
 from model.building import Building, FoundationType, WindowType, Zone
+from model.equipment import Heater, OperatingPoint
 from model.parallel import run_all
 
 # Conditions of a typical winter day in Maine, for the steady heat loss.
@@ -566,6 +567,10 @@ _MANY_ZONES = 20
 _PULSE_BTU_PER_H = 10_000.0
 RESPONSE_H = 72
 
+# Room temperatures at which the most heat of each heater is computed. Interpolating between them is off by about
+# 0.1% and much faster than asking the heater anew in every hour.
+_INLET_TEMPS_F = np.arange(40.0, 91.0, 10.0)
+
 
 def _settle(zone: Zone, air_changes_at_50_pa: float, site: Site) -> tuple[ZoneSimulation, float]:
     simulation = ZoneSimulation(zone, air_changes_at_50_pa, site)
@@ -640,16 +645,14 @@ class HouseResult(NamedTuple):
     Attributes:
         heat_btu_per_h: Heat that each zone received from the heaters.
         room_temp_f: Temperature of each zone at the end of each hour.
-        power_kw: Electricity used by each heater.
-        fuel_btu_per_h: Fuel used by each heater.
         unmet_btu_per_h: Heat that the thermostat of each zone asked for in vain.
+        equipment: Performance of the heaters at the heat that each supplied, one row for each heater.
     """
 
     heat_btu_per_h: np.ndarray
     room_temp_f: np.ndarray
-    power_kw: np.ndarray
-    fuel_btu_per_h: np.ndarray
     unmet_btu_per_h: np.ndarray
+    equipment: OperatingPoint
 
 
 class HouseSimulation:
@@ -660,7 +663,7 @@ class HouseSimulation:
     """
 
     def __init__(
-        self, building: Building, site: Site, start=None, end=None, heaters: list | None = None,
+        self, building: Building, site: Site, start=None, end=None, heaters: list[tuple[Heater, list[int]]] | None = None,
         gains_btu_per_h: list[float] | None = None, sizes: list[float] | None = None,
     ):  # fmt: skip
         """Creates the house. Every attribute of the building must be known.
@@ -670,21 +673,27 @@ class HouseSimulation:
             site: Its weather.
             start: First hour, or None for that of the weather.
             end: Last hour, or None for that of the weather.
-            heaters: Pairs of a model.equipment.Heater and the indices of the zones it heats. None delivers all the heat
-                that the thermostats ask for.
+            heaters: Heaters, each with the indices of the zones it heats. Where several heat the same zone, the first in
+                the list supplies what it can and the next ones the rest, as a heat pump and its backup do. A zone
+                without a heater gets no heat. None delivers all the heat that the thermostats ask for.
             gains_btu_per_h: Heat from people and appliances in each zone.
             sizes: Heat loss of each zone relative to that of its description, such as a value derived from the meter. A
                 zone of twice the size loses, stores and needs twice as much heat.
+
+        Raises:
+            ValueError: Something about the building is unknown, or a heater names a zone that does not exist.
         """
         if unknowns := building.list_unknowns():
             raise ValueError("These attributes are unknown: " + "; ".join(unknowns))
         count = len(building.zones)
+        if any(not 0 <= zone < count for _, zones in heaters or [] for zone in zones):
+            raise ValueError(f"Heaters must name zones from 0 to {count - 1}.")
         self._zones = [
             ZoneSimulation(zone, building.compute_air_changes(zone), site, start, end) for zone in building.zones
         ]
         self.index = self._zones[0].index
         self._outdoor_temp_f = site.weather.loc[start:end, "Ambient Dry Bulb (C)"].to_numpy() * 1.8 + 32
-        self._heaters = heaters or []
+        self._heaters = heaters
         self._gains = gains_btu_per_h or [0.0] * count
         self._sizes = sizes or [1.0] * count
         self._hour = 0
@@ -699,6 +708,8 @@ class HouseSimulation:
     def run(self, setting_f: np.ndarray, stove_btu_per_h: np.ndarray | None = None, radiant_share: float = 0.5):
         """Runs the coming hours, and returns a HouseResult.
 
+        Each heater works at the average temperature of its zones during the hour.
+
         Args:
             setting_f: Setting of each thermostat in each hour, one row for each zone.
             stove_btu_per_h: Heat from the stove in each zone and hour.
@@ -707,27 +718,45 @@ class HouseSimulation:
         setting_f = np.asarray(setting_f, dtype=float)
         stove = np.zeros(setting_f.shape) if stove_btu_per_h is None else stove_btu_per_h
         heat, temps_f, unmet = np.zeros((3, *setting_f.shape))
+        heaters = self._heaters or []
+        supplied, inlet_temps_f = np.zeros((2, len(heaters), setting_f.shape[1]))
         outdoor_temp_f = self._outdoor_temp_f[self._hour : self._hour + setting_f.shape[1]]
-        largest = [heater.compute_max_heat(outdoor_temp_f, ROOM_TEMP_F) for heater, _ in self._heaters]
+        max_heats = [heater.compute_max_heat(outdoor_temp_f[:, None], _INLET_TEMPS_F) for heater, _ in heaters]
         for hour in range(setting_f.shape[1]):
+            start_temps_f = np.array([zone.room_temp_f for zone in self._zones])
             wanted = np.array(
                 [
                     size * zone.begin_hour(setting_f[i, hour], gain / size, stove[i, hour] / size, radiant_share)
                     for i, (zone, gain, size) in enumerate(zip(self._zones, self._gains, self._sizes, strict=True))
                 ]
             )
-            heat[:, hour] = wanted
-            for (_, zones), most in zip(self._heaters, largest, strict=True):
+            if self._heaters is not None:
+                unmet[:, hour] = wanted
+            for i, (heater, zones) in enumerate(heaters):
+                missing = unmet[zones, hour]
+                # A heater that keeps up brings its zones from where they are to their settings during the hour. One that
+                # cannot leaves them about where they are.
+                inlet_temp_f = _average_temp(start_temps_f[zones], missing)
+                if missing.sum() <= np.interp(inlet_temp_f, _INLET_TEMPS_F, max_heats[i][hour]):
+                    inlet_temp_f = _average_temp((start_temps_f[zones] + setting_f[zones, hour]) / 2, missing)
+                most = np.interp(inlet_temp_f, _INLET_TEMPS_F, max_heats[i][hour])
+                inlet_temps_f[i, hour] = inlet_temp_f
+                supplied[i, hour] = min(missing.sum(), most)
                 # A heater that serves several zones gives each the same share of what it asks for.
-                heat[zones, hour] *= min(1.0, most[hour] / max(wanted[zones].sum(), 1e-9))
-            unmet[:, hour] = wanted - heat[:, hour]
+                unmet[zones, hour] -= missing * min(1.0, most / max(missing.sum(), 1e-9))
+            heat[:, hour] = wanted - unmet[:, hour]
             for i, zone in enumerate(self._zones):
                 temps_f[i, hour] = zone.end_hour(heat[i, hour] / self._sizes[i])
         self._hour += setting_f.shape[1]
         points = [
-            heater.run_at_load(heat[zones].sum(axis=0), outdoor_temp_f, ROOM_TEMP_F) for heater, zones in self._heaters
+            heater.run_at_load(load, outdoor_temp_f, inlet_temp_f)
+            for (heater, _), load, inlet_temp_f in zip(heaters, supplied, inlet_temps_f, strict=True)
         ]
-        power_kw, fuel = (
-            np.array([getattr(point, name) for point in points]) for name in ("power_kw", "fuel_btu_per_h")
-        )
-        return HouseResult(heat, temps_f, power_kw, fuel, unmet)
+        stacked = np.array(points).reshape(len(points), len(OperatingPoint._fields), setting_f.shape[1])
+        return HouseResult(heat, temps_f, unmet, OperatingPoint(*stacked.swapaxes(0, 1)))
+
+
+def _average_temp(temps_f: np.ndarray, heat_wanted_btu_per_h: np.ndarray) -> float:
+    """Averages the temperatures of the zones that share a heater, each counting as much as the heat it wants."""
+    weights = heat_wanted_btu_per_h if heat_wanted_btu_per_h.sum() > 0 else None
+    return float(np.average(temps_f, weights=weights))
