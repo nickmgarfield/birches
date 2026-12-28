@@ -60,12 +60,13 @@ follows the heat through every layer of the walls, floors and ceilings, the sun 
 basement. `model/house.py` builds an OCHRE house from `[building]` in `house.toml`, and any heater or the stove can heat
 it. The planner takes two things from the simulation: the heat that each zone needs at the usual temperature, and how the
 rooms respond to more or less. It then runs its final settings through the full simulation, and `heating.plan` prints both.
-On 28 winter days the two agreed on the cost of holding 68 F within 1%, and always on whether a plan pays. See `docs/house-model.md`.
+On 29 winter days the two agreed on the cost of holding 68 F within 1%, and always on whether the settings pay. The planner
+understates the saving, because it ignores that heat pumps work better in a cooler room. See `docs/house-model.md`.
 
 **Heat loss.** `python -m heating.envelope` computes it from the construction. On six tests of four real houses the simulation
-came within 18%, given the air leakage. `python -m heating.stove_history` estimates it from the meter instead. When a fire
-shuts off the heat pumps in its zone, the meter drops, so past fires can be found too. For the example, it finds 642 Btu/h per
-F where the simulation used 647. A real meter will be harder to read. Where a zone has a value from the meter
+came within 19%, given the air leakage. `python -m heating.stove_history` estimates it from the meter instead. When a fire
+shuts off the heat pumps in its zone, the meter drops, so past fires can be found too. For the example, it finds 647 Btu/h per
+F where the simulation used 648. A real meter will be harder to read. Where a zone has a value from the meter
 (`metered_ua_btu_per_h_per_f`), the simulated zone is scaled to it.
 
 **Least certain:** how fast a house cools, which decides what a night setback saves, and the quality of a heat pump's

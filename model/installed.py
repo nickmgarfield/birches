@@ -36,14 +36,14 @@ _PERCENTILES = (25, 50, 75)
 # `python -m studies.validate_installed`. The spread for single-zone systems is that of 111 units in Maine, because the
 # home-by-home data cover only eight.
 FIELD_FACTORS = {
-    SystemType.DUCTLESS_SINGLE_ZONE: (0.82, 1.02, 1.17),
-    SystemType.DUCTLESS_MULTI_ZONE: (0.57, 0.74, 1.03),
+    SystemType.DUCTLESS_SINGLE_ZONE: (0.83, 1.03, 1.19),
+    SystemType.DUCTLESS_MULTI_ZONE: (0.58, 0.74, 1.03),
     SystemType.DUCTED: (0.60, 0.75, 0.86),
 }
 
 # Change of the factor with outdoor temperature, relative to its value near 25 F.
 FACTOR_TEMPS_F = (6.2, 16.2, 25.4, 34.2, 46.3)
-TEMPERATURE_FACTORS = (1.10, 1.05, 1.0, 0.96, 0.81)
+TEMPERATURE_FACTORS = (1.10, 1.05, 1.0, 0.97, 0.83)
 
 
 def compute_temperature_factor(outdoor_temp_f) -> np.ndarray:

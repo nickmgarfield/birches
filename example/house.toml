@@ -115,7 +115,7 @@ stories = 2
 ceiling_height_ft = 8
 shared_wall_ft = 16             # where it touches the addition
 glazing = "double"
-metered_ua_btu_per_h_per_f = 473  # from `python -m heating.stove_history`. Leave it out if you have no meter data.
+metered_ua_btu_per_h_per_f = 476  # from `python -m heating.stove_history`. Leave it out if you have no meter data.
 [building.zones.walls]
 cavity_r = 11
 stud_depth_in = 3.5
@@ -142,7 +142,7 @@ stories = 1
 ceiling_height_ft = 8
 shared_wall_ft = 16
 glazing = "double"
-metered_ua_btu_per_h_per_f = 169
+metered_ua_btu_per_h_per_f = 171
 [building.zones.walls]
 cavity_r = 19
 stud_depth_in = 5.5

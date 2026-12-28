@@ -70,6 +70,12 @@ _FROST_HEAT_FACTORS = (0.973, 0.96, 1.0)
 # and off. Midpoint of two measurements (https://doi.org/10.2172/1219231).
 _CYCLING_LOSS = 0.36
 
+# Electricity of the electronics and the heater of the compressor's oil while no heat is delivered. At about 30 F, twelve
+# ducted units drew from 0 to 80 W, with a median of about 39 W (read from Figure 56 of
+# https://docs.nlr.gov/docs/fy23osti/84745.pdf). The ten ductless units in data/field_hours.csv that were idle for at
+# least 50 hours drew a median of 32 W. Federal rules allow new units 33 W on average (10 CFR 430.32).
+TYPICAL_IDLE_POWER_KW = 0.040
+
 # Expected calibration errors, as standard deviations of the logarithm. The
 # errors follow a Student's t distribution so that outliers carry less weight.
 _COP_ERROR_SCALE = 0.04
@@ -101,6 +107,7 @@ class HeatPump:
             constant beyond them. Usually set by calibrate_max_heat().
         shutoff_temp_f: Outdoor temperature below which the unit turns off.
         has_frost_losses: Whether to include losses from frost and defrosting.
+        idle_power_kw: Electricity used while the compressor rests. It hardly depends on the size of the unit.
     """
 
     nominal_heat_btu_per_h: float
@@ -112,6 +119,7 @@ class HeatPump:
     top_speed_fractions: tuple[float, ...] = _TYPICAL_TOP_SPEED_FRACTIONS
     shutoff_temp_f: float = -13.0
     has_frost_losses: bool = True
+    idle_power_kw: float = TYPICAL_IDLE_POWER_KW
 
     def __post_init__(self):
         if self.nominal_heat_btu_per_h <= 0:
@@ -120,6 +128,8 @@ class HeatPump:
             raise ValueError("min_heat_fraction must be above 0 and at most 1.")
         if self.full_airflow_cfm is not None and self.full_airflow_cfm <= 0:
             raise ValueError("full_airflow_cfm must be positive.")
+        if self.idle_power_kw < 0:
+            raise ValueError("idle_power_kw must not be negative.")
         if self.nominal_speed <= 0 or min(self.top_speed_fractions) <= 0:
             raise ValueError("Compressor speeds must be positive.")
         if len(self.top_speed_temps_f) != len(self.top_speed_fractions):
@@ -145,8 +155,9 @@ class HeatPump:
                 lets the fan follow the heat output.
 
         Returns:
-            Performance including frost and cycling losses. Heat output is
-            limited to the maximum, and the rest is reported as unmet load.
+            Performance including frost, cycling losses and idle draw. Heat
+            output is limited to the maximum, and the rest is reported as unmet
+            load.
 
         Raises:
             ValueError: A load is negative.
@@ -157,7 +168,6 @@ class HeatPump:
 
         max_heat_btu_per_h = self.compute_max_heat(outdoor_temp_f, room_temp_f)
         heat_btu_per_h = np.minimum(load_btu_per_h, max_heat_btu_per_h)
-        is_on = heat_btu_per_h != 0
 
         # Below its minimum output the unit runs at that minimum part of the
         # time.
@@ -169,12 +179,15 @@ class HeatPump:
         running_time_fraction = np.minimum(heat_btu_per_h / min_heat_btu_per_h, 1.0)
 
         cop = self.compute_steady_cop(running_heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
-        cop *= 1 - _CYCLING_LOSS * (1 - running_time_fraction)
         if self.has_frost_losses:
             cop *= np.interp(outdoor_temp_f, _FROST_TEMPS_F, _FROST_COP_FACTORS)
-        cop = np.where(is_on, cop, np.nan)
-
-        power_kw = np.divide(heat_btu_per_h, cop * BTU_PER_KWH, out=np.zeros_like(heat_btu_per_h), where=is_on)
+        running_power_kw = np.where(heat_btu_per_h == 0, 0.0, heat_btu_per_h / (cop * BTU_PER_KWH))
+        # The cycling loss was measured over whole cycles, so it includes the idle draw. Only the larger one counts.
+        idle_time_fraction = 1 - running_time_fraction
+        power_kw = np.maximum(
+            running_power_kw / (1 - _CYCLING_LOSS * idle_time_fraction),
+            running_power_kw + self.idle_power_kw * idle_time_fraction,
+        )
         return OperatingPoint(
             heat_btu_per_h=heat_btu_per_h,
             power_kw=power_kw,
@@ -251,7 +264,7 @@ class HeatPump:
         See run_at_load() for the arguments.
 
         Returns:
-            COP including frost and cycling losses. NaN when off.
+            COP including frost, cycling losses and idle draw. Zero when off.
         """
         return self.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction).cop
 

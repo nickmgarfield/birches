@@ -65,7 +65,7 @@ def convert_weather(folder: pathlib.Path) -> pd.DataFrame:
 def _simulate_heating(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp, stove: np.ndarray) -> np.ndarray:
     """Simulates the power of all the heat pumps, in kW. OCHRE cannot simulate more than a year at once."""
     usual_f = np.full(stove.shape, settings.comfort.usual)
-    return House(settings).simulate_plan(hours, start, usual_f, stove).result.power_kw.sum(axis=0)
+    return House(settings).simulate_plan(hours, start, usual_f, stove).result.equipment.power_kw.sum(axis=0)
 
 
 def simulate_meter(settings: Settings) -> pd.Series:

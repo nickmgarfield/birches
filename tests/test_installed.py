@@ -31,10 +31,10 @@ def test_heat_output_is_unchanged():
     assert result.unmet_load_btu_per_h == pytest.approx(300_000 - result.heat_btu_per_h)
 
 
-def test_no_load_uses_no_power():
-    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(0.0, 32.0)
-    assert result.power_kw == 0
-    assert np.isnan(result.cop)
+def test_idle_power_is_corrected_like_the_rest():
+    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(0.0, 25.4)
+    assert result.power_kw == pytest.approx(HEAT_PUMP.idle_power_kw / 0.8)
+    assert result.cop == 0
 
 
 @pytest.mark.parametrize("system_type", SystemType)

@@ -145,7 +145,7 @@ Maximum output varies even more widely than COP. At 5 °F, the middle 80% of the
 
 The model describes a clean, correctly installed unit in steady operation, and a real installation departs from this. Seven monitored homes averaged seasonal COPs of 1.1 to 2.3 [8], well below laboratory values. The authors of that study attribute the shortfall to low airflow, poor siting of the outdoor unit, and recovery from thermostat setbacks. A [companion paper](installed-heat-pumps.md) measures this shortfall in 44 more homes.
 
-Frost and cycling are represented only roughly. Near freezing, the model reduces COP by a fixed 5%, but in tests the change ranged from a 13% loss to a 14% gain. Humidity probably accounts for some of that range and is not an input. When the load is below the unit's minimum output, the compressor cycles on and off, and our estimate of the resulting loss rests on two measurements.
+Frost and cycling are represented only roughly. Near freezing, the model reduces COP by a fixed 5%, but in tests the change ranged from a 13% loss to a 14% gain. Humidity probably accounts for some of that range and is not an input. When the load is below the unit's minimum output, the compressor cycles on and off, and our estimate of the resulting loss rests on two measurements. Between cycles, and whenever no heat is needed, the model unit draws 40 W, a typical value from the field studies in the companion paper.
 
 The reported errors also have a boundary. We chose the form of the equations using the same laboratory tests that measured their accuracy, so errors for new units may be larger. All of the units use R-410A. Newer equipment with R-32 or R-454B needs its own refrigerant properties and validation.
 

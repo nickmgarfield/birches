@@ -4,9 +4,9 @@
 
 Heat pumps are rated in laboratories, and many use far more electricity in homes than those tests imply. We compared a laboratory-based model with 58 heat pumps metered in 44 homes and found that the size of the gap depends on the type of system.
 
-Ductless units that serve a single room or zone came close to laboratory efficiency. The typical unit matched it, and a separate study of 160 mostly single-zone heat pumps in Maine agrees. Ducted systems and ductless systems with several indoor units reached only 72 and 71%. In an average Maine home, those shortfalls would raise the electricity used for heating by more than a third.
+Ductless units that serve a single room or zone came close to laboratory efficiency. The typical unit matched it, and a separate study of 160 mostly single-zone heat pumps in Maine agrees. Ducted systems and ductless systems with several indoor units reached only 73 and 72%. In an average Maine home, those shortfalls would raise the electricity used for heating by more than a third.
 
-The spread between homes is wider than the difference between types. The middle half of multi-zone systems ranged from 55 to 101% of laboratory efficiency. An honest estimate for a homeowner is therefore a range, and the model described here produces one. It removes the average error of the laboratory model, but its prediction for a single home is typically still off by 24%.
+The spread between homes is wider than the difference between types. The middle half of multi-zone systems ranged from 56 to 101% of laboratory efficiency. An honest estimate for a homeowner is therefore a range, and the model described here produces one. It removes the average error of the laboratory model, but its prediction for a single home is typically still off by 24%.
 
 ## Introduction
 
@@ -20,7 +20,7 @@ How far do installed heat pumps fall below the laboratory under the same weather
 
 ### Laboratory model
 
-The reference is a [model of variable-speed heat pumps](heat-pump-model.md) calibrated to laboratory tests. It predicts electricity use from the outdoor temperature and the heat delivered. It includes average allowances for frost, for cycling on and off at low load, and for standby power. A gap between this model and a home is therefore what remains after weather, load and those routine losses are accounted for.
+The reference is a [model of variable-speed heat pumps](heat-pump-model.md) calibrated to laboratory tests. It predicts electricity use from the outdoor temperature and the heat delivered. It includes average allowances for frost and for cycling on and off at low load. While the compressor rests, the model unit draws 40 W, whatever its size. Twelve ducted units drew from 0 to 80 W in that state, with a median of about 39 W [3], and ten ductless units in the data below drew a median of 32 W. A gap between this model and a home is therefore what remains after weather, load and those routine losses are accounted for.
 
 ### Field data
 
@@ -62,21 +62,21 @@ The typical single-zone ductless unit matched the laboratory, whereas the typica
 
 | System | Heat pumps | Lower quartile | Median | Upper quartile | Median seasonal COP |
 |---|---|---|---|---|---|
-| Ductless, single-zone | 8 | 84% | 100% | 100% | 3.3 |
-| Ductless, multi-zone | 28 | 55% | 71% | 101% | 2.4 |
-| Ducted | 22 | 58% | 72% | 84% | 2.3 |
+| Ductless, single-zone | 8 | 96% | 100% | 104% | 3.3 |
+| Ductless, multi-zone | 28 | 56% | 72% | 101% | 2.4 |
+| Ducted | 22 | 59% | 73% | 85% | 2.3 |
 
-Eight single-zone units are too few to settle the matter alone, and by themselves they do not differ from the multi-zone units with statistical confidence (*p* = 0.12). The Maine study supplies the missing evidence. Its units averaged a COP of 3.15 over the season. When we give the laboratory model their average ratings and output, it predicts their COP to within a median of 7% across outdoor temperatures from −9 to 59 °F.
+Eight single-zone units are too few to settle the matter alone, and by themselves they do not differ from the multi-zone units with statistical confidence (*p* = 0.11). The Maine study supplies the missing evidence. Its units averaged a COP of 3.15 over the season. When we give the laboratory model their average ratings and output, it predicts their COP to within a median of 7% across outdoor temperatures from −9 to 59 °F.
 
-Among multi-zone systems, the number of indoor units may matter as well. The four systems with four or five indoor units reached 38 to 63% of laboratory efficiency, compared with a median of 74% for those with two or three. A larger outdoor unit cannot always slow down enough to serve one room, which would explain the pattern, but four systems cannot establish it.
+Among multi-zone systems, the number of indoor units may matter as well. The four systems with four or five indoor units reached 38 to 63% of laboratory efficiency, compared with a median of 76% for those with two or three. A larger outdoor unit cannot always slow down enough to serve one room, which would explain the pattern, but four systems cannot establish it.
 
-The two studies of ducted systems agree in direction but not in size. The median was 69% for Cadmus and 76% for NREL.
+The two studies of ducted systems agree in direction but not in size. The median was 72% for Cadmus and 78% for NREL.
 
 ### The gap widens in mild weather
 
-Relative to the laboratory, every type of system did worst when it was warm. Between 40 and 60 °F, the field factor was typically 19% below its value at 20 to 30 °F. Below 10 °F it was 10% higher. COP itself is still highest in mild weather, but it does not climb as steeply as the laboratory model expects. At such times a heat pump needs to deliver little heat, so it cycles, and the power used by fans and electronics becomes a larger share of the total.
+Relative to the laboratory, every type of system did worst when it was warm. Between 40 and 60 °F, the field factor was typically 17% below its value at 20 to 30 °F. Below 10 °F it was 10% higher. COP itself is still highest in mild weather, but it does not climb as steeply as the laboratory model expects. At such times a heat pump needs to deliver little heat, so it cycles, and the power used by fans and electronics becomes a larger share of the total.
 
-The Maine units show the same pattern (Figure 2), although no temperature factor was fitted to them. Correcting for it reduced the median error in their COP from 7 to 4%. Below 0 °F the correction overshoots slightly, and the installed model is about 4% too optimistic.
+The Maine units show the same pattern (Figure 2), although no temperature factor was fitted to them. Correcting for it reduced the median error in their COP from 7 to 5%. Below 0 °F the correction overshoots, and the installed model is 3 to 8% too optimistic.
 
 ![The installed model tracks metered efficiency in Maine](figures/installed_maine.png)
 
@@ -96,34 +96,34 @@ Resistance heat was a separate cost. It supplied a median of 14% of the heat, an
 
 ### Accuracy and range
 
-The installed model corrects the average but cannot predict an individual home well (Table 3). The laboratory model underestimated electricity use by about a quarter on average, and the correction removed that bias. The typical error of a single prediction fell only from 32 to 24%.
+The installed model corrects the average but cannot predict an individual home well (Table 3). The laboratory model underestimated electricity use by about a quarter on average, and the correction removed that bias. The typical error of a single prediction fell only from 31 to 24%.
 
 *Table 3. Errors in predicted winter electricity, for homes withheld from the correction.*
 
 | System | Heat pumps | Laboratory model: median error | Laboratory model: average bias | Installed model: median error | Installed model: average bias |
 |---|---|---|---|---|---|
-| Ductless, single-zone | 8 | 8% | −8% | 10% | −6% |
-| Ductless, multi-zone | 28 | 36% | −31% | 34% | +2% |
-| Ducted | 22 | 33% | −34% | 22% | 0% |
-| All | 58 | 32% | −29% | 24% | 0% |
+| Ductless, single-zone | 8 | 4% | −4% | 5% | −5% |
+| Ductless, multi-zone | 28 | 36% | −30% | 32% | +3% |
+| Ducted | 22 | 32% | −32% | 21% | 0% |
+| All | 58 | 31% | −27% | 24% | +1% |
 
 *Errors are logarithms of predicted over measured electricity, which for small errors equal the fractional error.*
 
-What remains is variation between homes, which the type of system does not explain. The range from the lower to the upper quartile is a fair description of it. By construction it should contain half of new homes, and it contained 47% of those withheld.
+What remains is variation between homes, which the type of system does not explain. The range from the lower to the upper quartile is a fair description of it. By construction it should contain half of new homes, and it contained 48% of those withheld.
 
 For single-zone units, we took the range from the Maine study instead, because eight units understate it. The middle half of the 111 Maine units that can be read from the published figure lay between 19% below and 15% above the median COP. Ratings explained at most 14% of that variation [2], and its authors suspect that the way people run the units matters more.
 
 ### What this means for a homeowner
 
-Table 4 applies the model to a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F, in the weather of Augusta, Maine, over the year ending in June 2025. The house needs about 62 million Btu of heat. The same heat pump would use about 5,500 kWh if it performed as in the laboratory.
+Table 4 applies the model to a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F, in the weather of Augusta, Maine, over the year ending in June 2025. The house needs about 62 million Btu of heat. The same heat pump would use about 5,600 kWh if it performed as in the laboratory.
 
 *Table 4. Estimated heating electricity for an average Maine home.*
 
 | System | Typical COP | Range of COP | Typical electricity, kWh | Range, kWh |
 |---|---|---|---|---|
-| Ductless, single-zone | 3.3 | 2.6 to 3.8 | 5,500 | 4,800 to 6,900 |
-| Ductless, multi-zone | 2.4 | 1.8 to 3.3 | 7,600 | 5,500 to 9,900 |
-| Ducted | 2.4 | 1.9 to 2.8 | 7,500 | 6,500 to 9,400 |
+| Ductless, single-zone | 3.3 | 2.6 to 3.8 | 5,600 | 4,800 to 6,900 |
+| Ductless, multi-zone | 2.3 | 1.8 to 3.3 | 7,800 | 5,600 to 9,900 |
+| Ducted | 2.4 | 1.9 to 2.7 | 7,600 | 6,700 to 9,600 |
 
 *Ranges cover the middle half of installations. Resistance heat is not included.*
 
@@ -131,7 +131,7 @@ The estimates assume that every system heats the whole house equally well. A sin
 
 ### Limits of the comparison
 
-Heat is hard to measure in a home. Both studies inferred airflow from the power or current of the fan, and an error in airflow becomes an equal error in COP. Some of the spread in Figure 1 is therefore measurement error. The three highest points, at 124 to 160% of the laboratory model, are more likely to reflect faulty measurement than exceptional machines. The ranges in this paper may accordingly be too wide, while the medians are less affected.
+Heat is hard to measure in a home. Both studies inferred airflow from the power or current of the fan, and an error in airflow becomes an equal error in COP. Some of the spread in Figure 1 is therefore measurement error. The three highest points, at 129 to 161% of the laboratory model, are more likely to reflect faulty measurement than exceptional machines. The ranges in this paper may accordingly be too wide, while the medians are less affected.
 
 A second limit is that the Cadmus units are of unknown make. A factor below 1 may mean that a unit was a weaker product and not that it was poorly installed. For a homeowner choosing between types of system, the distinction matters little, but the factors should not be read as a measure of installers' work.
 

@@ -4,7 +4,7 @@
 
 We use OCHRE, a residential simulator from the National Renewable Energy Laboratory, to represent a house, and heat it with our own models of heat pumps, boilers, furnaces and a wood stove. OCHRE predicted the measured heat loss of four real houses with a mean error of 12%, and the air leakage of ten homes with a mean error of 22%.
 
-A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. We therefore plan with a linear summary of the simulated house and check the result in the full simulation. On 28 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%, and on every day they agreed on whether a schedule saves money.
+A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. We therefore plan with a linear summary of the simulated house and check the result in the full simulation. On 29 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%. On every day they agreed on whether the best thermostat settings save money, and on 27 days they agreed about an evening fire.
 
 One property of the simulated house remains unverified. It cools fast: by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and we have no indoor temperature measurements to confirm it.
 
@@ -28,7 +28,7 @@ If the meter gives the heat loss of a zone, we scale the simulated zone to match
 
 ### Equipment
 
-Each hour, OCHRE computes the heat that would hold every thermostat at its setting. Our equipment models then deliver as much of it as they can, and report the electricity or fuel used. If a heater is too small, the room cools. A boiler that serves several zones shares its output among them. The stove ignores the thermostats and heats only its own zone. We assume that it radiates half of its heat to walls and furniture and gives the other half to the air.
+Each hour, OCHRE computes the heat that would hold every thermostat at its setting. Our equipment models then deliver as much of it as they can, and report the electricity or fuel used. If a heater is too small, the room cools. Capacity and efficiency follow the temperature of the rooms, which matters for a heat pump. A boiler that serves several zones shares its output among them, and a second heater in a zone supplies what the first cannot. The stove ignores the thermostats and heats only its own zone. We assume that it radiates half of its heat to walls and furniture and gives the other half to the air.
 
 ### Planning
 
@@ -64,11 +64,11 @@ For air leakage, the mean error was 22%, with almost no bias on average (Figure 
 
 ### Plans in the simulator
 
-The planner expected holding 68 °F to cost $10.28 per day, and the simulator $10.27. For the best thermostat settings, it expected a saving of $0.67 per day, and the simulator found $0.84 (Figure 3). An evening fire from 4 to 10 p.m. cost $1.84 per day more than it saved according to the planner, and $1.64 more according to the simulator. The planner is thus slightly pessimistic about both. The two agreed on every day whether a schedule pays.
+The planner expected holding 68 °F to cost $10.23 per day, and the simulator $10.22. For the best thermostat settings, it expected a saving of $0.65 per day, and the simulator found $1.05 (Figure 3). An evening fire from 4 to 10 p.m. cost $2.06 per day more than it saved according to the planner, and $1.73 more according to the simulator. The planner is thus pessimistic about both. One reason is that a heat pump works more efficiently in a cooler room, whereas the planner prices all heat as if the rooms stayed at 68 °F. The two agreed on every day whether the settings pay. They disagreed about the fire on two cold days, near 10 °F, when the planner expected it to lose 2 and 12 cents and the simulator found a gain.
 
 ![Savings expected by the planner and found in the simulator](figures/plan_check.png)
 
-*Figure 3. The planner's savings hold up in the full simulation. Each point is one winter day, and negative values are losses.*
+*Figure 3. The savings in the full simulation match or exceed the planner's. Each point is one winter day, and negative values are losses.*
 
 ### How fast the house cools
 

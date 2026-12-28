@@ -1,5 +1,7 @@
 """Tests of the heat pump model, its calibration and its published accuracy."""
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -182,10 +184,22 @@ def test_heat_power_and_unmet_load_add_up():
     np.testing.assert_allclose(result.heat_btu_per_h[1:] / (result.power_kw[1:] * BTU_PER_KWH), result.cop[1:])
 
 
-def test_no_load_uses_no_power():
-    result = HEAT_PUMP.run_at_load(0, outdoor_temp_f=32)
-    assert result.power_kw == 0
-    assert np.isnan(result.cop)
+def test_idle_unit_draws_its_idle_power():
+    result = HEAT_PUMP.run_at_load(0, outdoor_temp_f=[32, -30])
+    assert result.power_kw == pytest.approx([HEAT_PUMP.idle_power_kw] * 2)
+    assert np.all(result.cop == 0)
+
+
+def test_power_rises_smoothly_from_idle_to_continuous_running():
+    min_heat_btu_per_h = HEAT_PUMP.min_heat_fraction * HEAT_PUMP.nominal_heat_btu_per_h
+    power_kw = HEAT_PUMP.run_at_load(np.linspace(0, 1.2, 200) * min_heat_btu_per_h, 32).power_kw
+    assert np.all(np.diff(power_kw) > 0) and np.diff(power_kw).max() < 0.01
+    without_idle = dataclasses.replace(HEAT_PUMP, idle_power_kw=0.0)
+    # The measured cycling loss covers the idle draw except at the smallest loads.
+    assert without_idle.compute_cop(32, 0.6 * min_heat_btu_per_h) == HEAT_PUMP.compute_cop(32, 0.6 * min_heat_btu_per_h)
+    assert without_idle.compute_cop(32, 0.05 * min_heat_btu_per_h) > HEAT_PUMP.compute_cop(
+        32, 0.05 * min_heat_btu_per_h
+    )
 
 
 def test_cycling_lowers_cop():

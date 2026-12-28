@@ -135,7 +135,7 @@ def add_laboratory_power(hours: pd.DataFrame, models: dict[str, HeatPump]) -> pd
         # Heat beyond the maximum is charged at the COP of maximum output.
         result = models[name].run_at_load(group["heat_btu_per_h"], group["outdoor_temp_f"])
         power_kw[group.index] = np.where(
-            group["heat_btu_per_h"] > 0, group["heat_btu_per_h"] / (result.cop * BTU_PER_KWH), 0
+            group["heat_btu_per_h"] > 0, group["heat_btu_per_h"] / (result.cop * BTU_PER_KWH), result.power_kw
         )
     hours["heat_btu"] = hours["heat_btu_per_h"] * hours["hours"]
     hours["electricity_kwh"] = hours["power_kw"] * hours["hours"]
