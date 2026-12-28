@@ -26,7 +26,7 @@ import numpy as np
 from scipy import optimize
 
 from model import cycle
-from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 NOMINAL_OUTDOOR_TEMP_F = 47.0
@@ -143,7 +143,7 @@ class HeatPump:
         return EnergySource.ELECTRICITY
 
     def run_at_load(
-        self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None
+        self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
     ) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
@@ -196,7 +196,7 @@ class HeatPump:
         )
 
     def run_at_speed(
-        self, speed, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None
+        self, speed, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
     ) -> OperatingPoint:
         """Computes performance at a fixed compressor speed.
 
@@ -238,7 +238,7 @@ class HeatPump:
             unmet_load_btu_per_h=np.zeros_like(heat_fraction),
         )
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the unit can deliver.
 
         Args:
@@ -257,7 +257,7 @@ class HeatPump:
         return np.where(outdoor_temp_f < self.shutoff_temp_f, 0.0, max_heat_btu_per_h)
 
     def compute_cop(
-        self, outdoor_temp_f, load_btu_per_h=np.inf, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None
+        self, outdoor_temp_f, load_btu_per_h=np.inf, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
     ) -> np.ndarray:
         """Computes COP at a load, or at maximum output if none is given.
 
@@ -269,7 +269,7 @@ class HeatPump:
         return self.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction).cop
 
     def compute_steady_cop(
-        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None
+        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
     ) -> np.ndarray:
         """Computes COP for continuous running with a clean coil.
 
@@ -293,7 +293,7 @@ class HeatPump:
         )
 
     def compute_required_speed(
-        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F, airflow_fraction=None
+        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
     ) -> np.ndarray:
         """Computes the compressor speed needed for a steady heat output.
 
@@ -306,7 +306,7 @@ class HeatPump:
         displacement = self._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction).displacement
         return displacement / self._compute_nominal_displacement() * self.nominal_speed
 
-    def calibrate_max_heat(self, outdoor_temp_f, max_heat_btu_per_h, room_temp_f=DEFAULT_ROOM_TEMP_F) -> "HeatPump":
+    def calibrate_max_heat(self, outdoor_temp_f, max_heat_btu_per_h, room_temp_f=RATING_ROOM_TEMP_F) -> "HeatPump":
         """Sets the top compressor speed from maximum heat outputs.
 
         Each output is converted to the compressor speed it implies. Speed is
@@ -338,7 +338,7 @@ class HeatPump:
         outdoor_temp_f,
         heat_btu_per_h,
         cop,
-        room_temp_f=DEFAULT_ROOM_TEMP_F,
+        room_temp_f=RATING_ROOM_TEMP_F,
         airflow_fraction=None,
         speed=None,
         prior_constants=GENERIC_CONSTANTS,
@@ -435,7 +435,7 @@ class HeatPump:
     def _compute_nominal_displacement(self) -> np.ndarray:
         """Returns the displacement that delivers the nominal heat."""
         return self._solve_cycle(
-            np.array(1.0), NOMINAL_OUTDOOR_TEMP_F, DEFAULT_ROOM_TEMP_F, airflow_fraction=1.0
+            np.array(1.0), NOMINAL_OUTDOOR_TEMP_F, RATING_ROOM_TEMP_F, airflow_fraction=1.0
         ).displacement
 
 

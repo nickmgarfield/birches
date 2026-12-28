@@ -4,7 +4,7 @@ import dataclasses
 
 import numpy as np
 
-from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.units import BTU_PER_KWH
 
 
@@ -23,13 +23,13 @@ class ElectricHeater:
         """Main source of energy."""
         return EnergySource.ELECTRICITY
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the heaters can deliver. The temperatures do not matter."""
         return np.full(
             np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.max_heat_btu_per_h)
         )
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a load. Raises ValueError if a load is negative."""
         load, *_ = np.broadcast_arrays(np.asarray(load_btu_per_h, dtype=float), outdoor_temp_f, room_temp_f)
         if np.any(load < 0):

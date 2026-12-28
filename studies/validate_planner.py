@@ -15,7 +15,7 @@ from heating.house import House
 from heating.planner import Planner
 from heating.sensitivity import find_winter_starts
 from heating.settings import Settings
-from model.parallel import run_all
+from model.parallel import run_in_parallel
 from studies import EXAMPLE_DIR
 
 _EVENING_FIRE = (10, 6)  # Lit at 4 pm, ten hours after the start of the day, for six hours.
@@ -30,7 +30,7 @@ def check_day(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp) -> d
     (day,) = house.create_days(hours, [start])
     planner, usual = Planner(settings, day), settings.comfort.usual
     held = planner.hold()
-    if held.indoor_temp_f.min() < usual - 1:
+    if held.room_temp_f.min() < usual - 1:
         return None
     zone_count = len(settings.building.zones)
     has_stove = [zone.heating.has_stove for zone in settings.building.zones]
@@ -59,7 +59,7 @@ def check_day(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp) -> d
         wood = settings.prices.compute_wood_cost(fire.wood_btu)
         row[f"{name} planned"] = held.cost - plan.cost
         row[f"{name} simulated"] = base.cost - check.cost - wood
-        row[f"{name} temperature error"] = np.abs(check.result.room_temp_f[:, :24] - plan.indoor_temp_f).mean()
+        row[f"{name} temperature error"] = np.abs(check.result.room_temp_f[:, :24] - plan.room_temp_f).mean()
     return row
 
 
@@ -73,7 +73,7 @@ def check_plans(settings: Settings) -> pd.DataFrame:
     hours = features(load())
     starts = find_winter_starts(hours)
     recent = hours.loc[starts[0] - pd.Timedelta(days=365) :]
-    rows = run_all(check_day, [(settings, recent, start) for start in starts])
+    rows = run_in_parallel(check_day, [(settings, recent, start) for start in starts])
     return pd.DataFrame([row for row in rows if row])
 
 

@@ -128,7 +128,7 @@ def test_plan_stays_comfortable_and_holding_costs_what_the_house_loses(settings)
     house = House(settings)
     planner = Planner(settings, house.create_constant_day(25))
     plan, held = planner.solve(), planner.hold()
-    assert plan.indoor_temp_f.min() >= settings.comfort.asleep[0] - 1e-6
+    assert plan.room_temp_f.min() >= settings.comfort.asleep[0] - 1e-6
     assert plan.cost <= held.cost
     lost = settings.building.metered_ua_btu_per_h_per_f * (68 - 25) - settings.internal_gain_btu_per_h
     assert held.heat_btu_per_h.sum(axis=0) == pytest.approx(np.full(24, lost), rel=0.01)
@@ -151,7 +151,7 @@ def test_stove_used_when_cold_not_when_mild(settings):
 def test_thermostat_is_not_raised_while_coasting_down_from_the_stove(settings):
     planner = Planner(settings, House(settings).create_constant_day(14))
     plan = planner.solve(planner.light_fire(3, 13))
-    is_falling = np.diff(plan.indoor_temp_f[0], prepend=68.0) < 0
+    is_falling = np.diff(plan.room_temp_f[0], prepend=68.0) < 0
     assert planner.compute_thermostat(plan)[is_falling].max() <= settings.comfort.usual
 
 
@@ -188,7 +188,7 @@ def test_stove_shuts_off_the_pumps_in_its_zone_until_the_setpoint_returns(settin
     main, addition = plan.heat_btu_per_h
     assert main[:7].min() > 0  # running before the fire
     assert main[9:16].max() < 1  # off while it burns
-    assert plan.indoor_temp_f[0][main > 1] == pytest.approx(68)  # back on only at the setpoint
+    assert plan.room_temp_f[0][main > 1] == pytest.approx(68)  # back on only at the setpoint
     assert main[-1] > 0
     # No stove heat reaches the addition.
     assert addition == pytest.approx(planner.hold().heat_btu_per_h[1], abs=1) and addition.min() > 0
@@ -197,6 +197,6 @@ def test_stove_shuts_off_the_pumps_in_its_zone_until_the_setpoint_returns(settin
 def test_house_cools_when_the_pumps_are_too_small_and_a_fire_helps(settings):
     planner = Planner(settings, House(settings).create_constant_day(-25))
     alone = planner.hold()
-    assert alone.indoor_temp_f[0].min() < 67
-    assert planner.solve(planner.light_fire(2, 12)).indoor_temp_f[0].min() >= alone.indoor_temp_f[0].min() - 0.01
+    assert alone.room_temp_f[0].min() < 67
+    assert planner.solve(planner.light_fire(2, 12)).room_temp_f[0].min() >= alone.room_temp_f[0].min() - 0.01
     assert planner.optimize()[1] is not None

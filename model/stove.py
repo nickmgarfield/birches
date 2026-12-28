@@ -24,7 +24,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.equipment import DEFAULT_ROOM_TEMP_F
+from model.equipment import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
 WATER_FROM_HYDROGEN_LB_PER_LB = 0.54  # Burning the 6% of dry wood that is hydrogen.
@@ -117,7 +117,7 @@ class WoodStove:
         return cls(float(leak), float(slope), chemical_loss, 0.0)
 
     def run_at_burn_rate(
-        self, dry_burn_rate_lb_per_h, wood_moisture: float = 0.18, room_temp_f: float = DEFAULT_ROOM_TEMP_F
+        self, dry_burn_rate_lb_per_h, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
     ) -> StoveOperatingPoint:
         """Computes performance at a steady burn rate.
 
@@ -198,7 +198,7 @@ def compute_conductance(flue_flow_lb_per_h) -> np.ndarray:
     return CONDUCTANCE_COEFFICIENT * np.power(flue_flow_lb_per_h, CONDUCTANCE_EXPONENT)
 
 
-def compute_surface_heat_flux(surface_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+def compute_surface_heat_flux(surface_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
     """Computes the heat that a hot surface gives a room, by radiation and natural convection.
 
     Args:

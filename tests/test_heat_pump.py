@@ -64,40 +64,45 @@ def test_refrigerant_polynomials_match_coolprop():
     exact = refrigerant.compute_exact_properties()
     evaporating_temps_f, condensing_temps_f = exact.evaporating_temps_f, exact.condensing_temps_f
     # Only enthalpy differences have physical meaning.
-    reference_enthalpy = refrigerant.liquid_enthalpy(86.0)
+    reference_enthalpy = refrigerant.compute_liquid_enthalpy(86.0)
 
-    assert refrigerant.suction_density(evaporating_temps_f) == pytest.approx(exact.suction_densities, rel=0.005)
-    assert refrigerant.saturation_pressure(evaporating_temps_f) == pytest.approx(exact.evaporating_pressures, rel=0.005)
-    assert refrigerant.saturation_pressure(condensing_temps_f) == pytest.approx(exact.condensing_pressures, rel=0.005)
-    assert refrigerant.liquid_enthalpy(condensing_temps_f) == pytest.approx(exact.liquid_enthalpies, rel=0.002)
-    assert refrigerant.suction_enthalpy(evaporating_temps_f) - reference_enthalpy == pytest.approx(
+    assert refrigerant.compute_suction_density(evaporating_temps_f) == pytest.approx(exact.suction_densities, rel=0.005)
+    assert refrigerant.compute_saturation_pressure(evaporating_temps_f) == pytest.approx(
+        exact.evaporating_pressures, rel=0.005
+    )
+    assert refrigerant.compute_saturation_pressure(condensing_temps_f) == pytest.approx(
+        exact.condensing_pressures, rel=0.005
+    )
+    assert refrigerant.compute_liquid_enthalpy(condensing_temps_f) == pytest.approx(exact.liquid_enthalpies, rel=0.002)
+    assert refrigerant.compute_suction_enthalpy(evaporating_temps_f) - reference_enthalpy == pytest.approx(
         exact.suction_enthalpies - reference_enthalpy, rel=0.002
     )
 
     evaporating_grid, condensing_grid = np.meshgrid(evaporating_temps_f, condensing_temps_f, indexing="ij")
     is_realistic = condensing_grid - evaporating_grid > 7
-    assert refrigerant.isentropic_work(evaporating_grid[is_realistic], condensing_grid[is_realistic]) == pytest.approx(
-        exact.isentropic_works[is_realistic], rel=0.005
-    )
+    assert refrigerant.compute_isentropic_work(
+        evaporating_grid[is_realistic], condensing_grid[is_realistic]
+    ) == pytest.approx(exact.isentropic_works[is_realistic], rel=0.005)
 
 
 def test_solution_satisfies_the_cycle_equations():
-    heat_fraction, outdoor_temp_f, indoor_temp_f, air_capacity_rate = 0.5, 14.0, 70.0, 0.028
-    result = cycle.solve_cycle(GENERIC_CONSTANTS, heat_fraction, outdoor_temp_f, indoor_temp_f, 1.0, air_capacity_rate)
+    heat_fraction, outdoor_temp_f, room_temp_f, air_capacity_rate = 0.5, 14.0, 70.0, 0.028
+    result = cycle.solve_cycle(GENERIC_CONSTANTS, heat_fraction, outdoor_temp_f, room_temp_f, 1.0, air_capacity_rate)
     work = result.power_fraction - GENERIC_CONSTANTS.standby_power
 
     # Repeat the calculation by hand, starting from the solution.
     effectiveness = 1 - np.exp(-GENERIC_CONSTANTS.indoor_coil_conductance / air_capacity_rate)
-    condensing_temp_f = indoor_temp_f + heat_fraction / (effectiveness * air_capacity_rate)
+    condensing_temp_f = room_temp_f + heat_fraction / (effectiveness * air_capacity_rate)
     outdoor_heat = heat_fraction - work
     evaporating_temp_f = outdoor_temp_f - outdoor_heat / GENERIC_CONSTANTS.outdoor_coil_conductance
     refrigerant_flow = outdoor_heat / (
-        refrigerant.suction_enthalpy(evaporating_temp_f) - refrigerant.liquid_enthalpy(condensing_temp_f)
+        refrigerant.compute_suction_enthalpy(evaporating_temp_f)
+        - refrigerant.compute_liquid_enthalpy(condensing_temp_f)
     )
-    pressure_ratio = refrigerant.saturation_pressure(condensing_temp_f) / refrigerant.saturation_pressure(
-        evaporating_temp_f
-    )
-    ideal_work = refrigerant_flow * refrigerant.isentropic_work(evaporating_temp_f, condensing_temp_f)
+    pressure_ratio = refrigerant.compute_saturation_pressure(
+        condensing_temp_f
+    ) / refrigerant.compute_saturation_pressure(evaporating_temp_f)
+    ideal_work = refrigerant_flow * refrigerant.compute_isentropic_work(evaporating_temp_f, condensing_temp_f)
     loss_factor = GENERIC_CONSTANTS.work_factor * (1 + GENERIC_CONSTANTS.work_loss * (pressure_ratio / 6) ** 3)
     assert work == pytest.approx(ideal_work * loss_factor, rel=1e-4)
 

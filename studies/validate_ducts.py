@@ -83,7 +83,7 @@ def predict_benchmarks(benchmarks: pd.DataFrame, **resistances) -> np.ndarray:
     return np.array(
         [
             _create_ducts(row, row.insulation_r, DuctLocation.BASEMENT, **resistances)
-            .run(row.heat_btu_per_h, row.airflow_cfm, row.outdoor_temp_f, _ROOM_TEMP_F)
+            .run_at_heat(row.heat_btu_per_h, row.airflow_cfm, row.outdoor_temp_f, _ROOM_TEMP_F)
             .delivery_efficiency
             for row in benchmarks.itertuples()
         ]
@@ -96,7 +96,7 @@ def _run_duct_test(row, **resistances) -> ducts.DuctOperatingPoint:
     rise_f = _FURNACE_RISE_F if row.equipment.endswith("furnace") else _HEAT_PUMP_RISE_F
     heat_btu_per_h = rise_f * AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM * row.airflow_cfm
     # Cooling losses mirror heating losses, so cooling is computed as heating.
-    return _create_ducts(row, insulation_r, DuctLocation.ATTIC, **resistances).run(
+    return _create_ducts(row, insulation_r, DuctLocation.ATTIC, **resistances).run_at_heat(
         heat_btu_per_h, row.airflow_cfm, _ROOM_TEMP_F - _ROOM_LESS_OUTDOOR_F, _ROOM_TEMP_F
     )
 
@@ -157,7 +157,9 @@ def predict_cold_homes(homes: pd.DataFrame, supply_share: float = 0.5, pressure_
             insulation_r=home["insulation_r"],
             location=DuctLocation.CRAWLSPACE,
         )
-        point = system.run(home["heat_btu_per_h"], fan_flow_cfm[group], home["outdoor_temp_f"], home["room_temp_f"])
+        point = system.run_at_heat(
+            home["heat_btu_per_h"], fan_flow_cfm[group], home["outdoor_temp_f"], home["room_temp_f"]
+        )
         predictions[group] = {
             "delivery_pct": 100 * float(point.delivery_efficiency),
             "system_pct": 100 * float(point.distribution_efficiency),
@@ -236,7 +238,7 @@ def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float =
             name: {
                 location.name: float(
                     DuctSystem.from_house(floor_area_ft2, location, is_sealed, insulation_r)
-                    .run(furnace.nominal_heat_btu_per_h, furnace.airflow_cfm, outdoor_temp_f, _ROOM_TEMP_F)
+                    .run_at_heat(furnace.nominal_heat_btu_per_h, furnace.airflow_cfm, outdoor_temp_f, _ROOM_TEMP_F)
                     .distribution_efficiency
                 )
                 for location in DuctLocation
@@ -249,7 +251,7 @@ def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float =
 def compute_low_airflow_losses(ducts_system: DuctSystem, flow_fractions, outdoor_temp_f: float = 25.0) -> np.ndarray:
     """Computes distribution efficiency for a heat pump that lowers its heat and airflow together."""
     flow_fractions = np.asarray(flow_fractions, dtype=float)
-    return ducts_system.run(
+    return ducts_system.run_at_heat(
         34_000 * flow_fractions, 1000.0 * flow_fractions, outdoor_temp_f, _ROOM_TEMP_F
     ).distribution_efficiency
 

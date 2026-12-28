@@ -80,7 +80,7 @@ def merge_hours(hours, values) -> list[tuple[int, int, int]]:
 def print_shortfall(held: Plan, settings: Settings) -> None:
     """Says where the heating system is too small to hold the usual setting."""
     usual = settings.comfort.usual
-    for zone, indoor in zip(settings.building.zones, held.indoor_temp_f, strict=True):
+    for zone, indoor in zip(settings.building.zones, held.room_temp_f, strict=True):
         if indoor.min() < usual - 1:
             print(
                 f"  Without the stove, the {settings.system.value} can't hold {usual:.0f} F in the {zone.name}: "
@@ -123,7 +123,7 @@ def print_thermostats(plan: Plan, planner: Planner) -> None:
     """Prints the settings of each zone by time of day."""
     print("\nTHERMOSTATS")
     for index, zone in enumerate(planner.settings.building.zones):
-        indoor = plan.indoor_temp_f[index]
+        indoor = plan.room_temp_f[index]
         print(f"  {zone.name}, expected {indoor.min():.0f} to {indoor.max():.0f} F")
         for first, end, setting in merge_hours(planner.day.hours, planner.compute_thermostat(plan, index)):
             print(f"    {format_clock(first):>4} - {format_clock(end):<4}  {setting} F")

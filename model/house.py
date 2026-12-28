@@ -5,16 +5,18 @@ heat. It traces the sun through each window to the surfaces it strikes, exchange
 models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone
 of a model.building.Building, and heats it with the equipment models of this package or with a stove.
 
-  ZoneSimulation   One zone, stepped through the weather with heat from any source.
-  HouseSimulation  All zones, with heaters that follow the thermostats.
-  compute_losses   The steady heat loss of one or many buildings, by zone and part.
-  compute_steady_state  The heat loss of a zone, and how its temperature responds to heat.
+  Site                   Weather and position, for OCHRE.
+  ZoneSimulation         One zone, stepped through the weather with heat from any source.
+  HouseSimulation        All zones, with heaters that follow the thermostats.
+  compute_zone_loss      The steady heat loss of a zone, by part.
+  compute_buildings_ua   The same per degree, for all zones of one or many buildings.
+  compute_zone_response  The heat loss of a zone, and how its temperature responds to heat.
 
 Typical usage example:
 
-  site = create_site(hours, latitude=44.32, longitude=-69.8)
+  site = Site.from_weather(hours, latitude=44.32, longitude=-69.8)
   house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
-  result = house.run(setting_f=np.full((1, 24), 68.0))
+  result = house.run_hours(setting_f=np.full((1, 24), 68.0))
 
 Zones exchange no heat with each other. Walls get layers for their studs, insulation and foam. For the
 other surfaces, the insulation of OCHRE's assemblies is adjusted to the value given.
@@ -65,12 +67,12 @@ with _replace_missing_tkinter():
 
 from model.building import Building, FoundationType, WindowType, Zone
 from model.equipment import Heater, OperatingPoint
-from model.parallel import run_all
+from model.parallel import run_in_parallel
 
 # Conditions of a typical winter day in Maine, for the steady heat loss.
 OUTDOOR_TEMP_F = 25.0
 WIND_MPH = 7.0
-ROOM_TEMP_F = 68.0
+HELD_ROOM_TEMP_F = 68.0
 
 # Hours that the heat of the season needs to settle in the walls, before a simulation can be trusted.
 WARMUP_H = 21 * 24
@@ -119,6 +121,8 @@ _FOUNDATION_NAMES = {
 
 # Surfaces that the sun can reach.
 _OUTDOOR_SURFACES = ("Exterior Wall", "Window", "Door", "Attic Wall", "Attic Roof", "Rim Joist")
+# Columns that Site.from_weather needs.
+WEATHER_COLUMNS = ("outdoor_temp_f", "wind_mph", "relative_humidity_percent", "cloud_share")
 _SUN_COLUMNS = ("GHI (W/m^2)", "DNI (W/m^2)", "DHI (W/m^2)")
 
 
@@ -133,70 +137,71 @@ class Site(NamedTuple):
     weather: pd.DataFrame
     location: dict
 
+    @classmethod
+    def from_weather(cls, hours: pd.DataFrame, latitude: float, longitude: float) -> "Site":
+        """Turns hourly observations into weather for OCHRE.
 
-def create_site(hours: pd.DataFrame, latitude: float, longitude: float) -> Site:
-    """Turns hourly observations into weather for OCHRE.
+        The sun and the sky are estimated from the cloud cover, because weather stations rarely measure them. The
+        clear-sky strength and its dimming by clouds are those of Kasten and Czeplak, and the split into direct and
+        diffuse light is that of Erbs. The sky temperature is that of EnergyPlus.
 
-    The sun and the sky are estimated from the cloud cover, because weather stations rarely measure them. The clear-sky
-    strength and its dimming by clouds are those of Kasten and Czeplak, and the split into direct and diffuse light is
-    that of Erbs. The sky temperature is that of EnergyPlus.
+        Args:
+            hours: Hourly weather with the columns outdoor_temp_f, wind_mph, relative_humidity_percent and cloud_share,
+                the share of the sky that is covered. The soil temperature follows from the seasons in it, so a year or
+                more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and
+                sun_diffuse_w_per_m2 replace the estimate.
+            latitude: Latitude in degrees.
+            longitude: Longitude in degrees.
+        """
+        table = hours[list(WEATHER_COLUMNS)].interpolate(limit_direction="both")
+        temp_c = (table["outdoor_temp_f"] - 32) / 1.8
+        sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
+        sun.index = table.index
+        clear = np.clip(910 * np.sin(np.radians(sun["apparent_elevation"])) - 30, 0, None)
+        if "sun_global_w_per_m2" in hours:
+            global_w = hours["sun_global_w_per_m2"]
+            split = {"dni": hours["sun_direct_w_per_m2"], "dhi": hours["sun_diffuse_w_per_m2"]}
+        else:
+            global_w = clear * (1 - 0.75 * table["cloud_share"] ** 3.4)
+            split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
 
-    Args:
-        hours: Hourly temp in F, wspd in mph, rhum in percent and cloud between 0 and 1. The soil temperature follows
-            from the seasons in it, so a year or more is best. If the sun was measured, sun_global, sun_direct and
-            sun_diffuse in W/m2 replace the estimate.
-        latitude: Latitude in degrees.
-        longitude: Longitude in degrees.
-    """
-    table = hours[["temp", "wspd", "rhum", "cloud"]].interpolate(limit_direction="both")
-    temp_c = (table["temp"] - 32) / 1.8
-    sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
-    sun.index = table.index
-    clear = np.clip(910 * np.sin(np.radians(sun["apparent_elevation"])) - 30, 0, None)
-    if "sun_global" in hours:
-        global_w = hours["sun_global"]
-        split = {"dni": hours["sun_direct"], "dhi": hours["sun_diffuse"]}
-    else:
-        global_w = clear * (1 - 0.75 * table["cloud"] ** 3.4)
-        split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
+        # Magnus formula for the pressure of water vapor.
+        vapor_pa = table["relative_humidity_percent"] / 100 * 610.94 * np.exp(17.625 * temp_c / (temp_c + 243.04))
+        ratio = np.log(vapor_pa.clip(lower=1) / 610.94)
+        dew_point_k = 243.04 * ratio / (17.625 - ratio) + 273.15
+        tenths = 10 * table["cloud_share"]
+        cloudiness = 1 + 0.0224 * tenths - 0.0035 * tenths**2 + 0.00028 * tenths**3
+        emissivity = (0.787 + 0.764 * np.log(dew_point_k / 273.15)) * cloudiness
 
-    # Magnus formula for the pressure of water vapor.
-    vapor_pa = table["rhum"] / 100 * 610.94 * np.exp(17.625 * temp_c / (temp_c + 243.04))
-    ratio = np.log(vapor_pa.clip(lower=1) / 610.94)
-    dew_point_k = 243.04 * ratio / (17.625 - ratio) + 273.15
-    tenths = 10 * table["cloud"]
-    cloudiness = 1 + 0.0224 * tenths - 0.0035 * tenths**2 + 0.00028 * tenths**3
-    emissivity = (0.787 + 0.764 * np.log(dew_point_k / 273.15)) * cloudiness
+        weather = pd.DataFrame(
+            {
+                "Ambient Dry Bulb (C)": temp_c,
+                "Ambient Humidity Ratio (-)": 0.622 * vapor_pa / (101325 - vapor_pa),
+                "Ambient Pressure (kPa)": 101.325,
+                "Wind Speed (m/s)": table["wind_mph"] * _M_PER_S_PER_MPH,
+                "Sky Temperature (C)": emissivity.clip(upper=1) ** 0.25 * (temp_c + 273.15) - 273.15,
+                "GHI (W/m^2)": global_w,
+                "DNI (W/m^2)": split["dni"],
+                "DHI (W/m^2)": split["dhi"],
+                "Ground Temperature (C)": (_compute_ground_temp_f(table["outdoor_temp_f"]) - 32) / 1.8,
+            }
+        )
+        return cls(weather, _create_location(weather, latitude, longitude))
 
-    weather = pd.DataFrame(
-        {
+    @classmethod
+    def from_constant_weather(cls, outdoor_temp_f: float, wind_mph: float = WIND_MPH, hour_count: int = 500) -> "Site":
+        """Creates unchanging weather without sun, with the soil and the sky as warm as the air."""
+        temp_c = (outdoor_temp_f - 32) / 1.8
+        values = {
             "Ambient Dry Bulb (C)": temp_c,
-            "Ambient Humidity Ratio (-)": 0.622 * vapor_pa / (101325 - vapor_pa),
+            "Ambient Humidity Ratio (-)": 0.002,
             "Ambient Pressure (kPa)": 101.325,
-            "Wind Speed (m/s)": table["wspd"] * _M_PER_S_PER_MPH,
-            "Sky Temperature (C)": emissivity.clip(upper=1) ** 0.25 * (temp_c + 273.15) - 273.15,
-            "GHI (W/m^2)": global_w,
-            "DNI (W/m^2)": split["dni"],
-            "DHI (W/m^2)": split["dhi"],
-            "Ground Temperature (C)": (_compute_ground_temp_f(table["temp"]) - 32) / 1.8,
-        }
-    )
-    return Site(weather, _create_location(weather, latitude, longitude))
-
-
-def create_steady_site(outdoor_temp_f: float, wind_mph: float = WIND_MPH, hour_count: int = 500) -> Site:
-    """Creates unchanging weather without sun, with the soil and the sky as warm as the air."""
-    temp_c = (outdoor_temp_f - 32) / 1.8
-    values = {
-        "Ambient Dry Bulb (C)": temp_c,
-        "Ambient Humidity Ratio (-)": 0.002,
-        "Ambient Pressure (kPa)": 101.325,
-        "Wind Speed (m/s)": wind_mph * _M_PER_S_PER_MPH,
-        "Sky Temperature (C)": temp_c,
-        "Ground Temperature (C)": temp_c,
-    } | dict.fromkeys(_SUN_COLUMNS, 0.0)
-    weather = pd.DataFrame(values, index=pd.date_range("2025-01-01", periods=hour_count, freq="h", tz="UTC"))
-    return Site(weather, _create_location(weather, 45.0, -70.0))
+            "Wind Speed (m/s)": wind_mph * _M_PER_S_PER_MPH,
+            "Sky Temperature (C)": temp_c,
+            "Ground Temperature (C)": temp_c,
+        } | dict.fromkeys(_SUN_COLUMNS, 0.0)
+        weather = pd.DataFrame(values, index=pd.date_range("2025-01-01", periods=hour_count, freq="h", tz="UTC"))
+        return cls(weather, _create_location(weather, 45.0, -70.0))
 
 
 def _create_location(weather: pd.DataFrame, latitude: float, longitude: float) -> dict:
@@ -507,7 +512,7 @@ class ZoneSimulation:
     """A zone that is stepped through the weather hour by hour.
 
     Each hour has two halves. begin_hour() takes the gains and says how much heat the thermostat asks for. end_hour()
-    takes the heat that the equipment delivers. A single step() does both for equipment of any size.
+    takes the heat that the equipment delivers. A single run_hour() does both for equipment of any size.
 
     Attributes:
         index: Start of each hour.
@@ -538,7 +543,7 @@ class ZoneSimulation:
                 location=site.location,
                 schedule=weather,
                 initial_schedule=weather.iloc[0].to_dict(),
-                initial_temp_setpoint=(ROOM_TEMP_F - 32) / 1.8,
+                initial_temp_setpoint=(HELD_ROOM_TEMP_F - 32) / 1.8,
                 start_time=weather.index[0].to_pydatetime(),
                 time_res=datetime.timedelta(hours=1),
                 duration=datetime.timedelta(hours=len(weather) - 1),
@@ -552,7 +557,7 @@ class ZoneSimulation:
         self._basement = (
             self._envelope.zones.get("Foundation") if (zone.foundation.kind is FoundationType.HEATED_BASEMENT) else None
         )
-        self.room_temp_f = ROOM_TEMP_F
+        self.room_temp_f = HELD_ROOM_TEMP_F
 
     @property
     def has_heated_basement(self) -> bool:
@@ -560,7 +565,7 @@ class ZoneSimulation:
         return self._basement is not None
 
     def begin_hour(
-        self, setting_f: float = ROOM_TEMP_F, gain_btu_per_h: float = 0.0, stove_btu_per_h: float = 0.0,
+        self, setting_f: float = HELD_ROOM_TEMP_F, gain_btu_per_h: float = 0.0, stove_btu_per_h: float = 0.0,
         radiant_share: float = 0.5,
     ) -> float:  # fmt: skip
         """Starts an hour, and computes the heat that a perfect thermostat asks for during it.
@@ -604,17 +609,30 @@ class ZoneSimulation:
         self.room_temp_f = float(self._rooms.temperature) * 1.8 + 32
         return self.room_temp_f
 
-    def step(self, heat_btu_per_h: float | None = None, **conditions) -> float:
-        """Advances one hour with the given heat, or with all that the thermostat asks for. Returns the heat.
+    def run_hour(
+        self,
+        heat_btu_per_h: float | None = None,
+        *,
+        setting_f: float = HELD_ROOM_TEMP_F,
+        gain_btu_per_h: float = 0.0,
+        stove_btu_per_h: float = 0.0,
+        radiant_share: float = 0.5,
+    ) -> float:
+        """Advances one hour, and returns the heat supplied.
 
-        The conditions are the arguments of begin_hour.
+        Args:
+            heat_btu_per_h: Heat to supply. None supplies all that the thermostat asks for.
+            setting_f: Setting of the thermostat.
+            gain_btu_per_h: Heat from people and appliances, given to the air.
+            stove_btu_per_h: Heat from a stove.
+            radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
         """
-        needed = self.begin_hour(**conditions)
+        needed = self.begin_hour(setting_f, gain_btu_per_h, stove_btu_per_h, radiant_share)
         heat = needed if heat_btu_per_h is None else heat_btu_per_h
         self.end_hour(heat)
         return heat
 
-    def settle(self) -> float:
+    def run_until_steady(self) -> float:
         """Brings the zone at 68 F in balance with the current weather, and returns the heat that holds it there.
 
         Within an hour OCHRE's equations are linear, so its steady state can be solved for. Radiation and air leakage
@@ -633,14 +651,14 @@ class ZoneSimulation:
         system[count, :count] = envelope.C[rooms.t_idx]
         heat = 0.0
         for _ in range(_SETTLING_STEPS):
-            heat = self.step()
-            target = np.append(envelope.B @ envelope.inputs, (ROOM_TEMP_F - 32) / 1.8)
+            heat = self.run_hour()
+            target = np.append(envelope.B @ envelope.inputs, (HELD_ROOM_TEMP_F - 32) / 1.8)
             # Halfway, because the attic of a wide house without insulation would otherwise swing ever more.
             envelope.next_states = (envelope.states + np.linalg.solve(system, target)[:count]) / 2
             envelope.next_outputs = envelope.C @ envelope.next_states + envelope.D @ envelope.inputs
             envelope.update_results()
         for _ in range(2):
-            heat = self.step()
+            heat = self.run_hour()
         return heat
 
     def compute_air_leakage(self) -> float:
@@ -660,7 +678,7 @@ class ZoneSimulation:
         return flows
 
 
-class SteadyState(NamedTuple):
+class ZoneResponse(NamedTuple):
     """How a zone behaves around its steady state on a cold day without sun.
 
     The response functions are changes of the room temperature at the end of each hour, per Btu/h supplied during the
@@ -698,15 +716,15 @@ _INLET_TEMPS_F = np.arange(40.0, 91.0, 10.0)
 
 def _settle(zone: Zone, air_changes_at_50_pa: float, site: Site) -> tuple[ZoneSimulation, float]:
     simulation = ZoneSimulation(zone, air_changes_at_50_pa, site)
-    return simulation, simulation.settle()
+    return simulation, simulation.run_until_steady()
 
 
 @functools.lru_cache(maxsize=4096)
-def compute_steady_loss(
+def compute_zone_loss(
     zone: Zone, air_changes_at_50_pa: float, outdoor_temp_f: float = OUTDOOR_TEMP_F, wind_mph: float = WIND_MPH
 ) -> dict[str, float]:
     """Computes the steady heat loss of a zone at 68 F by part, in Btu/h. The soil is as cold as the air."""
-    site = create_steady_site(outdoor_temp_f, wind_mph, _SETTLING_STEPS + 3)
+    site = Site.from_constant_weather(outdoor_temp_f, wind_mph, _SETTLING_STEPS + 3)
     simulation, heat = _settle(zone, air_changes_at_50_pa, site)
     return _divide_loss(simulation, heat)
 
@@ -724,9 +742,9 @@ def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> dict[str,
 
 
 @functools.lru_cache(maxsize=256)
-def compute_steady_state(zone: Zone, air_changes_at_50_pa: float, radiant_share: float = 0.5) -> SteadyState:
+def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share: float = 0.5) -> ZoneResponse:
     """Computes the heat loss of a zone and its responses to heat."""
-    site = create_steady_site(OUTDOOR_TEMP_F, WIND_MPH, _SETTLING_STEPS + RESPONSE_H + 3)
+    site = Site.from_constant_weather(OUTDOOR_TEMP_F, WIND_MPH, _SETTLING_STEPS + RESPONSE_H + 3)
     histories = []
     losses = {}
     for heat_pulse, stove_pulse in ((0.0, 0.0), (_PULSE_BTU_PER_H, 0.0), (0.0, _PULSE_BTU_PER_H)):
@@ -734,7 +752,7 @@ def compute_steady_state(zone: Zone, air_changes_at_50_pa: float, radiant_share:
         losses = _divide_loss(simulation, heat)
         temps_f = []
         for hour in range(RESPONSE_H):
-            simulation.step(
+            simulation.run_hour(
                 heat + (heat_pulse if hour == 0 else 0.0),
                 stove_btu_per_h=stove_pulse if hour == 0 else 0.0,
                 radiant_share=radiant_share,
@@ -743,10 +761,10 @@ def compute_steady_state(zone: Zone, air_changes_at_50_pa: float, radiant_share:
         histories.append(np.array(temps_f))
     undisturbed, *disturbed = histories
     responses = [(history - undisturbed) / _PULSE_BTU_PER_H for history in disturbed]
-    return SteadyState(losses, *responses)
+    return ZoneResponse(losses, *responses)
 
 
-def compute_losses(buildings: list[Building]) -> np.ndarray:
+def compute_buildings_ua(buildings: list[Building]) -> np.ndarray:
     """Computes the steady heat loss of many buildings with equally many zones, in Btu/h per F.
 
     Returns:
@@ -755,12 +773,12 @@ def compute_losses(buildings: list[Building]) -> np.ndarray:
     cases = [[(zone, house.compute_air_changes(zone)) for zone in house.zones] for house in buildings]
     different = list(dict.fromkeys(case for zones in cases for case in zones))
     if len(different) < _MANY_ZONES:
-        results = [compute_steady_loss(*case) for case in different]
+        results = [compute_zone_loss(*case) for case in different]
     else:
-        results = run_all(compute_steady_loss, different, chunk_size=8)
+        results = run_in_parallel(compute_zone_loss, different, chunk_size=8)
     losses = dict(zip(different, results, strict=True))
     table = [[[losses[case][part] for part in PARTS] for case in zones] for zones in cases]
-    return np.array(table) / (ROOM_TEMP_F - OUTDOOR_TEMP_F)
+    return np.array(table) / (HELD_ROOM_TEMP_F - OUTDOOR_TEMP_F)
 
 
 class HouseResult(NamedTuple):
@@ -769,13 +787,13 @@ class HouseResult(NamedTuple):
     Attributes:
         heat_btu_per_h: Heat that each zone received from the heaters.
         room_temp_f: Temperature of each zone at the end of each hour.
-        unmet_btu_per_h: Heat that the thermostat of each zone asked for in vain.
+        unmet_load_btu_per_h: Heat that the thermostat of each zone asked for in vain.
         equipment: Performance of the heaters at the heat that each supplied, one row for each heater.
     """
 
     heat_btu_per_h: np.ndarray
     room_temp_f: np.ndarray
-    unmet_btu_per_h: np.ndarray
+    unmet_load_btu_per_h: np.ndarray
     equipment: OperatingPoint
 
 
@@ -828,15 +846,17 @@ class HouseSimulation:
         self._sizes = sizes or [1.0] * count
         self._hour = 0
 
-    def warm_up(self, hour_count: int, setting_f: float = ROOM_TEMP_F) -> None:
+    def warm_up(self, hour_count: int, setting_f: float = HELD_ROOM_TEMP_F) -> None:
         """Holds all zones at one temperature with as much heat as it takes, without running the heaters."""
         for zone, gain, size in zip(self._zones, self._gains, self._sizes, strict=True):
             for _ in range(hour_count):
-                zone.step(setting_f=setting_f, gain_btu_per_h=gain / size)
+                zone.run_hour(setting_f=setting_f, gain_btu_per_h=gain / size)
         self._hour += hour_count
 
-    def run(self, setting_f: np.ndarray, stove_btu_per_h: np.ndarray | None = None, radiant_share: float = 0.5):
-        """Runs the coming hours, and returns a HouseResult.
+    def run_hours(
+        self, setting_f: np.ndarray, stove_btu_per_h: np.ndarray | None = None, radiant_share: float = 0.5
+    ) -> HouseResult:
+        """Runs the coming hours.
 
         Each heater works at the average temperature of its zones during the hour.
 

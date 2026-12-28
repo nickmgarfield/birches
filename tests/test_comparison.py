@@ -49,7 +49,7 @@ def _run(key, demand, percentile=50):
 def test_time_zone_is_found_from_the_sun():
     weather = convert_typical_year(_make_typical_year(), _LATITUDE, _LONGITUDE)
     assert weather.index[0].hour == 5
-    assert 0 < weather["cloud"].mean() < 1
+    assert 0 < weather["cloud_share"].mean() < 1
 
 
 def test_each_system_delivers_the_heat(cold_demand):
@@ -87,7 +87,7 @@ def test_prices_say_where_they_come_from():
 
 
 def test_house_needs_heat_mostly_in_winter():
-    building = Building.load(EXAMPLE_DIR / "house.toml")
+    building = Building.from_toml(EXAMPLE_DIR / "house.toml")
     weather = convert_typical_year(_make_typical_year(), _LATITUDE, _LONGITUDE)
     (demand,) = compute_demands([building], weather, _LATITUDE, _LONGITUDE)
     by_month = demand.heat_btu_per_h[:8736].reshape(12, -1).sum(axis=1)

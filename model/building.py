@@ -15,10 +15,10 @@ fill the gaps without touching what is known, and model.house simulates the comp
 
 Typical usage example:
 
-  known = Building.load("building.toml")
+  known = Building.from_toml("building.toml")
   print(known.list_unknowns())
   building = known.fill_unknowns(typical)
-  losses = compute_steady_loss(building.zones[0], building.compute_air_changes(building.zones[0]))
+  losses = compute_zone_loss(building.zones[0], building.compute_air_changes(building.zones[0]))
 
 Lengths are in feet, and resistances (R) in ft2 F h/Btu.
 """
@@ -300,7 +300,7 @@ class Building:
         return records.from_dict(cls, values, "building")
 
     @classmethod
-    def load(cls, path: pathlib.Path | str) -> "Building":
+    def from_toml(cls, path: pathlib.Path | str) -> "Building":
         """Loads a building from the "building" table of a TOML file, which may hold other tables too."""
         with open(path, "rb") as file:
             values = tomllib.load(file)
@@ -313,7 +313,7 @@ class Building:
         return records.to_dict(self)
 
     def to_toml(self) -> str:
-        """Creates the text of a TOML file that load() reads, with numbers rounded to two decimals."""
+        """Creates the text of a TOML file that from_toml() reads, with numbers rounded to two decimals."""
         return records.to_toml({"building": self.to_dict()})
 
     @property
@@ -326,8 +326,8 @@ class Building:
         """Takes each unknown attribute from another building with the same zones. Known ones stay."""
         if len(guess.zones) != len(self.zones):
             raise ValueError(f"The house has {len(self.zones)} zones, but the guess has {len(guess.zones)}.")
-        zones = tuple(records.fill(mine, theirs) for mine, theirs in zip(self.zones, guess.zones, strict=True))
-        return dataclasses.replace(records.fill(self, guess), zones=zones)
+        zones = tuple(records.fill_unknowns(mine, theirs) for mine, theirs in zip(self.zones, guess.zones, strict=True))
+        return dataclasses.replace(records.fill_unknowns(self, guess), zones=zones)
 
     def list_unknowns(self) -> list[str]:
         """Lists the attributes that the heat loss needs and that are unknown, such as "ell: attic.insulation_r"."""

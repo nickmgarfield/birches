@@ -22,7 +22,7 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import OUTDOOR_TEMP_F, PARTS, WIND_MPH, compute_losses
+from model.house import OUTDOOR_TEMP_F, PARTS, WIND_MPH, compute_buildings_ua
 
 _WORTHWHILE_R = 5
 
@@ -89,7 +89,7 @@ def compute_heat_loss(building: Building) -> pd.DataFrame:
     """Simulates the heat loss of each zone on a typical winter day, in Btu/h per F of temperature difference."""
     if unknowns := building.list_unknowns():
         raise ValueError("These attributes are unknown: " + "; ".join(unknowns))
-    table = pd.DataFrame(compute_losses([building])[0].T, PARTS, [zone.name for zone in building.zones])
+    table = pd.DataFrame(compute_buildings_ua([building])[0].T, PARTS, [zone.name for zone in building.zones])
     table["whole house"] = table.sum(axis=1)
     table.loc["total"] = table.sum()
     return table
@@ -127,7 +127,7 @@ def compute_savings(building: Building) -> pd.Series:
 def main() -> None:
     """Prints the heat loss, the comparison with the meter and the value of improvements."""
     path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PATH
-    known = Building.load(path)
+    known = Building.from_toml(path)
     building = fill_with_typical(known)
     if unknowns := known.list_unknowns():
         print(f"Not in {path.name}, so typical values are assumed:")

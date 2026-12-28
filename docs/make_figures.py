@@ -21,7 +21,7 @@ from model.boiler import BoilerControl, OilBoiler
 from model.combustion import NATURAL_GAS, PROPANE
 from model.ducts import DuctLocation, DuctSystem
 from model.heat_pump import HeatPump
-from model.house import ZoneSimulation, create_steady_site
+from model.house import Site, ZoneSimulation
 from model.installed import SystemType
 from model.propane import CondensingBoiler
 from model.stove import StoveType, WoodStove
@@ -100,13 +100,14 @@ def _infer_flow_per_revolution(tests: pd.DataFrame, heat_pump: HeatPump) -> pd.D
     condensing_temp_f = tests["indoor_temp_f"] + heat_fraction / (effectiveness * air_capacity_rate)
     evaporating_temp_f = tests["outdoor_temp_f"] - outdoor_heat / constants.outdoor_coil_conductance
 
-    evaporating_pressure = pd.Series(refrigerant.saturation_pressure(evaporating_temp_f), index=tests.index)
-    pressure_ratio = refrigerant.saturation_pressure(condensing_temp_f) / evaporating_pressure
+    evaporating_pressure = pd.Series(refrigerant.compute_saturation_pressure(evaporating_temp_f), index=tests.index)
+    pressure_ratio = refrigerant.compute_saturation_pressure(condensing_temp_f) / evaporating_pressure
     suction_density = refrigerant.compute_exact_density(
         evaporating_temp_f + refrigerant.SUPERHEAT_F, evaporating_pressure
     )
     refrigerant_flow = outdoor_heat / (
-        refrigerant.suction_enthalpy(evaporating_temp_f) - refrigerant.liquid_enthalpy(condensing_temp_f)
+        refrigerant.compute_suction_enthalpy(evaporating_temp_f)
+        - refrigerant.compute_liquid_enthalpy(condensing_temp_f)
     )
     volume_per_revolution = refrigerant_flow / suction_density / tests["speed_hz"]
     typical_volume = volume_per_revolution[pressure_ratio < 5].median()
@@ -508,16 +509,16 @@ def draw_house_response(settings: Settings) -> None:
     air_changes = house.building.compute_air_changes(zone)
     figure, (coast_axes, fire_axes) = plt.subplots(1, 2, figsize=(9.5, 3.9), sharey=True)
     for axes, outdoor_temp_f, color in ((coast_axes, 10, _BLUE), (coast_axes, 30, _AQUA), (fire_axes, 30, _ORANGE)):
-        simulation = ZoneSimulation(zone, air_changes, create_steady_site(outdoor_temp_f, hour_count=360))
+        simulation = ZoneSimulation(zone, air_changes, Site.from_constant_weather(outdoor_temp_f, hour_count=360))
         for _ in range(300):
-            simulation.step()
+            simulation.run_hour()
         temps_f = [simulation.room_temp_f]
         fire = settings.stove.compute_steady_fire().heat_btu_per_h
         for hour in range(24):
             if axes is coast_axes:
-                simulation.step(0.0)
+                simulation.run_hour(0.0)
             else:
-                simulation.step(stove_btu_per_h=fire if hour < 6 else 0.0)
+                simulation.run_hour(stove_btu_per_h=fire if hour < 6 else 0.0)
             temps_f.append(simulation.room_temp_f)
         axes.plot(temps_f, color=color, label=f"{outdoor_temp_f} °F outdoors")
     coast_axes.set(title="Heating stops", xlabel="hours since the heating stopped", ylabel="room temperature, °F")

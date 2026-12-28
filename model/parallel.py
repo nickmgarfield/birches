@@ -27,7 +27,7 @@ def _create_pool() -> concurrent.futures.ProcessPoolExecutor:
     return pool
 
 
-def run_all(function: Callable, cases: list[tuple], chunk_size: int = 1) -> list:
+def run_in_parallel(function: Callable, cases: list[tuple], chunk_size: int = 1) -> list:
     """Calls a function with each set of arguments, and returns the results in the same order.
 
     The work is shared among processes, unless there is only one case or this is such a process already. The function

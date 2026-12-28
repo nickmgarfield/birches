@@ -68,7 +68,7 @@ class CycleResult(NamedTuple):
 
 
 def solve_cycle(
-    constants: UnitConstants, heat_fraction, outdoor_temp_f, indoor_temp_f, airflow_fraction, air_capacity_rate
+    constants: UnitConstants, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction, air_capacity_rate
 ) -> CycleResult:
     """Finds the electricity and displacement needed to deliver heat.
 
@@ -76,7 +76,7 @@ def solve_cycle(
         constants: Constants of the heat pump.
         heat_fraction: Heat to deliver, as a fraction of nominal heat.
         outdoor_temp_f: Outdoor air temperature.
-        indoor_temp_f: Temperature of the air entering the indoor unit.
+        room_temp_f: Temperature of the air entering the indoor unit.
         airflow_fraction: Indoor airflow, as a fraction of full airflow.
         air_capacity_rate: Mass flow times specific heat of the indoor air, per
             unit of nominal heat, per F.
@@ -86,7 +86,7 @@ def solve_cycle(
     """
     conductance = constants.indoor_coil_conductance * np.sqrt(airflow_fraction)
     effectiveness = 1 - np.exp(-conductance / air_capacity_rate)
-    ideal_condensing_temp_f = indoor_temp_f + heat_fraction / (effectiveness * air_capacity_rate)
+    ideal_condensing_temp_f = room_temp_f + heat_fraction / (effectiveness * air_capacity_rate)
 
     def run_compressor(assumed_work):
         """Returns the work and displacement needed if work were as assumed."""
@@ -98,21 +98,24 @@ def solve_cycle(
             np.maximum(ideal_condensing_temp_f, evaporating_temp_f + _MIN_TEMP_LIFT_F), *refrigerant.CONDENSING_RANGE_F
         )
         refrigerant_flow = outdoor_heat / (
-            refrigerant.suction_enthalpy(evaporating_temp_f) - refrigerant.liquid_enthalpy(condensing_temp_f)
+            refrigerant.compute_suction_enthalpy(evaporating_temp_f)
+            - refrigerant.compute_liquid_enthalpy(condensing_temp_f)
         )
-        pressure_ratio = refrigerant.saturation_pressure(condensing_temp_f) / refrigerant.saturation_pressure(
-            evaporating_temp_f
-        )
+        pressure_ratio = refrigerant.compute_saturation_pressure(
+            condensing_temp_f
+        ) / refrigerant.compute_saturation_pressure(evaporating_temp_f)
         loss_scale = (pressure_ratio / _REFERENCE_PRESSURE_RATIO) ** _PRESSURE_RATIO_EXPONENT
 
         work = (
             refrigerant_flow
-            * refrigerant.isentropic_work(evaporating_temp_f, condensing_temp_f)
+            * refrigerant.compute_isentropic_work(evaporating_temp_f, condensing_temp_f)
             * constants.work_factor
             * (1 + constants.work_loss * loss_scale)
         )
         displacement = (
-            refrigerant_flow / refrigerant.suction_density(evaporating_temp_f) * (1 + constants.flow_loss * loss_scale)
+            refrigerant_flow
+            / refrigerant.compute_suction_density(evaporating_temp_f)
+            * (1 + constants.flow_loss * loss_scale)
         )
         return work, displacement
 

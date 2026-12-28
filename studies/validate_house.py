@@ -22,7 +22,7 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import ROOM_TEMP_F, ZoneSimulation, compute_losses, create_steady_site
+from model.house import HELD_ROOM_TEMP_F, Site, ZoneSimulation, compute_buildings_ua
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from studies import load_table
 
@@ -88,7 +88,7 @@ def compare_houses() -> pd.DataFrame:
     results = load_table("envelope_houses.csv").set_index(["source", "house"])
     houses = create_test_houses()
     results = results.loc[list(houses)]
-    predicted = np.array([compute_losses([house]).sum() for house in houses.values()])
+    predicted = np.array([compute_buildings_ua([house]).sum() for house in houses.values()])
     leakage_cfm = results["air_changes_per_hour"].fillna(0) * _NBS_VOLUME_FT3 / 60
     results["predicted_ua"] = predicted + AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM * leakage_cfm
     results["error_pct"] = 100 * (results["predicted_ua"] / results["measured_ua"] - 1)
@@ -109,12 +109,12 @@ def compare_air_leakage() -> pd.DataFrame:
             foundation=FoundationConstruction(FoundationType.UNHEATED_BASEMENT, 1.0, 6.0, 0, 0),
         )  # fmt: skip
         # The flow depends on the difference in temperature, so a house at 68 F serves for one at another temperature.
-        outdoor_temp_f = ROOM_TEMP_F - (home.indoor_temp_f - home.outdoor_temp_f)
-        site = create_steady_site(outdoor_temp_f, home.wind_mph, hour_count=30)
+        outdoor_temp_f = HELD_ROOM_TEMP_F - (home.indoor_temp_f - home.outdoor_temp_f)
+        site = Site.from_constant_weather(outdoor_temp_f, home.wind_mph, hour_count=30)
         simulation = ZoneSimulation(zone, 60 * home.cfm50 / zone.volume_ft3, site)
         for _ in range(24):
-            simulation.step()
-        flow_cfm = simulation.compute_air_leakage() / (ROOM_TEMP_F - outdoor_temp_f)
+            simulation.run_hour()
+        flow_cfm = simulation.compute_air_leakage() / (HELD_ROOM_TEMP_F - outdoor_temp_f)
         flow_cfm /= AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
         predictions.append(60 * flow_cfm / zone.volume_ft3)
     homes["predicted_ach"] = predictions

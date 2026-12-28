@@ -19,7 +19,7 @@ import enum
 
 import numpy as np
 
-from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.heat_pump import HeatPump
 
 
@@ -97,11 +97,11 @@ class InstalledHeatPump:
         """Main source of energy."""
         return self.heat_pump.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the unit can deliver, which is that of the laboratory model."""
         return self.heat_pump.compute_max_heat(outdoor_temp_f, room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
         Args:

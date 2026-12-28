@@ -244,7 +244,7 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path, help="web page to write")
     arguments = parser.parse_args()
     try:
-        known = Building.load(arguments.building) if arguments.building else Building(zones=())
+        known = Building.from_toml(arguments.building) if arguments.building else Building(zones=())
         if arguments.year:
             known = dataclasses.replace(known, year_built=arguments.year)
         result = scan(arguments.address, known, arguments.meter, report=print)

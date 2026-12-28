@@ -22,7 +22,7 @@ from heating.house import Day, House
 from heating.planner import BTU_PER_MMBTU, Planner, compute_wood_heat_price
 from heating.settings import Settings
 from model.building import Building, UnlistedWindows, WallConstruction, WindowType, Zone
-from model.parallel import run_all
+from model.parallel import run_in_parallel
 from model.units import BTU_PER_KWH
 
 FLOOR_AREAS_FT2 = (1000, 1500, 2000, 3000)
@@ -90,7 +90,7 @@ def evaluate(settings: Settings, days: list[Day], tables: list | None = None) ->
         planner = Planner(settings, day, day_tables)
         fire = planner.light_fire(int(np.flatnonzero(day.hours == _EVENING_HOUR)[0]), _EVENING_FIRE_H)
         # Leave out days when the heating system alone would let the house cool, since the two plans differ in comfort.
-        is_short = planner.hold().indoor_temp_f.min() < settings.comfort.usual - 1
+        is_short = planner.hold().room_temp_f.min() < settings.comfort.usual - 1
         without, with_fire = (None, None) if is_short else (planner.solve(), planner.solve(fire))
         saving = displaced = np.nan
         if without and with_fire:
@@ -230,7 +230,9 @@ def main() -> None:
         for start in starts
     ]
     recent = hours.loc[starts[0] - pd.Timedelta(days=365) :]
-    results = run_all(_evaluate_house, [(house, arguments.stove_share, recent, starts, tables) for *_, house in houses])
+    results = run_in_parallel(
+        _evaluate_house, [(house, arguments.stove_share, recent, starts, tables) for *_, house in houses]
+    )
     for (name, area, _), (ua, result) in zip(houses, results, strict=True):
         pays = "never" if result.pays_below_f is None else f"{result.pays_below_f:.0f} F"
         print(

@@ -23,7 +23,7 @@ import numpy as np
 from model.units import BTU_PER_KWH
 
 # The usual indoor temperature of laboratory ratings.
-DEFAULT_ROOM_TEMP_F = 70.0
+RATING_ROOM_TEMP_F = 70.0
 
 
 class EnergySource(enum.Enum):
@@ -78,10 +78,10 @@ class Heater(Protocol):
     def energy_source(self) -> EnergySource:
         """Main source of energy."""
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the heater can deliver to the rooms, in Btu/h."""
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a load. Raises ValueError if a load is negative."""
 
 
@@ -106,11 +106,11 @@ class HeaterGroup:
         """Main source of energy."""
         return self.unit.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the group can deliver. See Heater."""
         return self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes the performance of the whole group while meeting a load. See Heater."""
         one = self.unit.run_at_load(np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f, room_temp_f)
         return OperatingPoint(*(self.count * value for value in one))

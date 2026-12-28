@@ -7,7 +7,7 @@ docs/ducts-and-propane.md.
 Typical usage example:
 
   ducts = DuctSystem.from_house(floor_area_ft2=1600, location=DuctLocation.BASEMENT)
-  result = ducts.run(heat_btu_per_h=50_000, airflow_cfm=900, outdoor_temp_f=25)
+  result = ducts.run_at_heat(heat_btu_per_h=50_000, airflow_cfm=900, outdoor_temp_f=25)
   furnace_heat_needed_btu_per_h = house_load_btu_per_h / result.distribution_efficiency
 
 Numeric arguments may be scalars or arrays, and are broadcast together.
@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.equipment import DEFAULT_ROOM_TEMP_F
+from model.equipment import RATING_ROOM_TEMP_F
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 
 # Resistance of a bare metal duct in ft2 F h/Btu, and the fraction of the printed insulation value that a whole duct
@@ -136,7 +136,9 @@ class DuctSystem:
             location=location,
         )
 
-    def run(self, heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> DuctOperatingPoint:
+    def run_at_heat(
+        self, heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F
+    ) -> DuctOperatingPoint:
         """Computes the losses while the fan runs steadily.
 
         The losses can exceed the heat, which makes the efficiencies negative, when bare ducts in an attic meet a small

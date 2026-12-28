@@ -72,7 +72,7 @@ def test_missing_weather_gives_missing_results(name):
 def test_missing_hour_does_not_slow_the_others():
     # The solver would otherwise wait for the missing hour until its last step.
     steps = 0
-    solve = refrigerant.isentropic_work
+    solve = refrigerant.compute_isentropic_work
 
     def count(*args):
         nonlocal steps
@@ -80,7 +80,7 @@ def test_missing_hour_does_not_slow_the_others():
         return solve(*args)
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(refrigerant, "isentropic_work", count)
+        patch.setattr(refrigerant, "compute_isentropic_work", count)
         HeatPump(20_000).compute_steady_cop(6_000.0, np.array([10.0, 30.0]))
         without_gap, steps = steps, 0
         HeatPump(20_000).compute_steady_cop(6_000.0, np.array([10.0, np.nan]))

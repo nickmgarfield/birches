@@ -32,6 +32,7 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
 | `docs/` | Papers on how well each model works |
 
 To describe your own house, copy `example/` to `my-house/`. Git ignores that folder. See `heating/README.md`.
+To change the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How the yearly comparison works
 

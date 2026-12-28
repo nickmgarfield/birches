@@ -10,14 +10,14 @@ BASEMENT = DuctSystem.from_house(1600.0, DuctLocation.BASEMENT)
 
 
 def test_losses_and_delivery_account_for_all_heat():
-    result = BASEMENT.run(50_000, 900.0, [-4.0, 32.0, 59.0])
+    result = BASEMENT.run_at_heat(50_000, 900.0, [-4.0, 32.0, 59.0])
     total = result.delivery_efficiency + result.leakage_loss + result.conduction_loss + result.return_loss
     np.testing.assert_allclose(total, 1.0)
 
 
 def test_delivery_matches_register_heat():
     system = DuctSystem(320.0, 110.0, supply_leakage=0.1, return_leakage=0.05, insulation_r=4.0)
-    result = system.run(50_000, 900.0, 23.0, room_temp_f=68.0)
+    result = system.run_at_heat(50_000, 900.0, 23.0, room_temp_f=68.0)
     capacity = 1.08 * 900.0
     duct_space_temp_f = 68.0 - 0.4 * 45.0
     kept = np.exp(-320.0 / (system.bare_duct_r + 4.0 * system.insulation_effectiveness) / capacity)
@@ -29,18 +29,21 @@ def test_delivery_matches_register_heat():
 
 def test_perfect_ducts_lose_nothing():
     system = DuctSystem(0.0, 0.0, supply_leakage=0.0, return_leakage=0.0)
-    assert system.run(50_000, 900.0, -4.0).distribution_efficiency == pytest.approx(1.0)
+    assert system.run_at_heat(50_000, 900.0, -4.0).distribution_efficiency == pytest.approx(1.0)
 
 
 def test_ducts_in_heated_space_waste_nothing():
     system = DuctSystem.from_house(1600.0, DuctLocation.HEATED_SPACE)
-    assert system.run(50_000, 900.0, -4.0).distribution_efficiency == pytest.approx(1.0)
+    assert system.run_at_heat(50_000, 900.0, -4.0).distribution_efficiency == pytest.approx(1.0)
 
 
 def test_sealing_and_insulation_help():
     improved = DuctSystem.from_house(1600.0, DuctLocation.BASEMENT, is_sealed=True, insulation_r=8.0)
     conditions = (50_000, 900.0, 23.0)
-    assert improved.run(*conditions).distribution_efficiency > BASEMENT.run(*conditions).distribution_efficiency
+    assert (
+        improved.run_at_heat(*conditions).distribution_efficiency
+        > BASEMENT.run_at_heat(*conditions).distribution_efficiency
+    )
 
 
 def test_low_airflow_wastes_more():
@@ -51,7 +54,7 @@ def test_low_airflow_wastes_more():
 @pytest.mark.parametrize("arguments", [(0.0, 900.0), (50_000, 0.0)])
 def test_nonpositive_heat_or_airflow_is_rejected(arguments):
     with pytest.raises(ValueError, match="positive"):
-        BASEMENT.run(*arguments, outdoor_temp_f=32.0)
+        BASEMENT.run_at_heat(*arguments, outdoor_temp_f=32.0)
 
 
 def test_impossible_leakage_is_rejected():

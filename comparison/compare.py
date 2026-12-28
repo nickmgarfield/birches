@@ -116,7 +116,7 @@ def compare(buildings: dict[str, Building], typical_year: pd.DataFrame, latitude
         "heat_btu": {name: demand.total_btu for name, demand in demands.items()},
         "design_temp_f": demands["middle"].design_temp_f,
         "design_heat_btu_per_h": demands["middle"].design_heat_btu_per_h,
-        "average_winter_temp_f": float(np.mean(weather["temp"][weather.index.month.isin((12, 1, 2))])),
+        "average_winter_temp_f": float(np.mean(weather["outdoor_temp_f"][weather.index.month.isin((12, 1, 2))])),
         "systems": describe_systems(demands),
         "prices": prices._asdict(),
     }

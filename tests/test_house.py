@@ -28,12 +28,11 @@ from model.heat_pump import HeatPump
 from model.house import (
     PARTS,
     HouseSimulation,
+    Site,
     ZoneSimulation,
-    compute_losses,
-    compute_steady_loss,
-    compute_steady_state,
-    create_site,
-    create_steady_site,
+    compute_buildings_ua,
+    compute_zone_loss,
+    compute_zone_response,
 )
 from studies import validate_house
 
@@ -49,7 +48,7 @@ def _create_foundation(kind):
 @pytest.mark.parametrize("kind", FoundationType)
 def test_every_foundation_can_be_simulated(kind):
     zone = dataclasses.replace(ZONE, foundation=_create_foundation(kind))
-    losses = compute_steady_loss(zone, LEAKAGE)
+    losses = compute_zone_loss(zone, LEAKAGE)
     assert set(losses) == set(PARTS)
     assert all(loss > 0 for loss in losses.values())
     assert 350 < sum(losses.values()) / 43 < 650
@@ -57,7 +56,7 @@ def test_every_foundation_can_be_simulated(kind):
 
 def test_better_construction_lowers_its_own_part_of_the_loss():
     def compute(zone, leakage=LEAKAGE):
-        return compute_steady_loss(zone, leakage)
+        return compute_zone_loss(zone, leakage)
 
     before = compute(ZONE)
     for part, after in (
@@ -73,35 +72,35 @@ def test_better_construction_lowers_its_own_part_of_the_loss():
 def test_windows_larger_than_the_walls_are_rejected():
     zone = dataclasses.replace(ZONE, openings=(WindowOrDoor("window", 100, 100),))
     with pytest.raises(ValueError, match="larger than its walls"):
-        compute_steady_loss(zone, LEAKAGE)
+        compute_zone_loss(zone, LEAKAGE)
 
 
 def test_unknown_attributes_are_named():
     building = Building((dataclasses.replace(ZONE, glazing=None),), air_changes_at_50_pa=LEAKAGE)
     with pytest.raises(ValueError, match="house: glazing"):
-        HouseSimulation(building, create_steady_site(20))
+        HouseSimulation(building, Site.from_constant_weather(20))
 
 
 def test_steady_loss_has_settled_and_does_not_depend_on_the_order():
-    longer = ZoneSimulation(ZONE, LEAKAGE, create_steady_site(25, hour_count=900))
+    longer = ZoneSimulation(ZONE, LEAKAGE, Site.from_constant_weather(25, hour_count=900))
     for _ in range(850):
-        heat = longer.step()
-    assert sum(compute_steady_loss(ZONE, LEAKAGE).values()) == pytest.approx(heat, rel=0.01)
+        heat = longer.run_hour()
+    assert sum(compute_zone_loss(ZONE, LEAKAGE).values()) == pytest.approx(heat, rel=0.01)
     leaky, tight = (Building((ZONE,), air_changes_at_50_pa=value) for value in (12.0, 4.0))
-    losses = compute_losses([leaky, tight, leaky])
+    losses = compute_buildings_ua([leaky, tight, leaky])
     assert losses.shape == (3, 1, len(PARTS))
     assert np.array_equal(losses[0], losses[2]) and losses[1].sum() < losses[0].sum()
 
 
 def test_house_is_linear_enough_for_responses_to_add_up():
-    state = compute_steady_state(ZONE, LEAKAGE)
-    simulation = ZoneSimulation(ZONE, LEAKAGE, create_steady_site(25, hour_count=400))
+    state = compute_zone_response(ZONE, LEAKAGE)
+    simulation = ZoneSimulation(ZONE, LEAKAGE, Site.from_constant_weather(25, hour_count=400))
     for _ in range(300):
-        heat = simulation.step()
+        heat = simulation.run_hour()
     left_out = np.array([0.8] * 5 + [0.0] * 5) * heat
     temps_f = []
     for hour in range(10):
-        simulation.step(heat - left_out[hour])
+        simulation.run_hour(heat - left_out[hour])
         temps_f.append(simulation.room_temp_f)
     expected = [68 - left_out[: hour + 1][::-1] @ state.heat_response_f[: hour + 1] for hour in range(10)]
     assert temps_f == pytest.approx(expected, abs=1.0)
@@ -111,15 +110,16 @@ def test_house_is_linear_enough_for_responses_to_add_up():
 
 def _create_winter_weather(day_count: int, cloud: float) -> pd.DataFrame:
     index = pd.date_range("2025-12-20", periods=24 * day_count, freq="h", tz="UTC")
-    return pd.DataFrame({"temp": 20.0, "wspd": 5.0, "rhum": 60.0, "cloud": cloud}, index=index)
+    columns = {"outdoor_temp_f": 20.0, "wind_mph": 5.0, "relative_humidity_percent": 60.0, "cloud_share": cloud}
+    return pd.DataFrame(columns, index=index)
 
 
 def test_sun_replaces_heat_and_new_year_is_no_obstacle():
     heat = {}
     for cloud in (0.0, 1.0):
-        site = create_site(_create_winter_weather(16, cloud), 44.32, -69.8)
+        site = Site.from_weather(_create_winter_weather(16, cloud), 44.32, -69.8)
         simulation = ZoneSimulation(ZONE, LEAKAGE, site)
-        heat[cloud] = sum(simulation.step() for _ in simulation.index)
+        heat[cloud] = sum(simulation.run_hour() for _ in simulation.index)
         assert len(simulation.index) == 16 * 24
     assert 0.6 < heat[0.0] / heat[1.0] < 0.97
 
@@ -129,12 +129,12 @@ def test_small_heat_pump_lets_the_house_cool():
     results = []
     for size in (12_000, 60_000):
         heaters = [(HeatPump(size), [0])]
-        house = HouseSimulation(building, create_steady_site(0, hour_count=100), heaters=heaters)
+        house = HouseSimulation(building, Site.from_constant_weather(0, hour_count=100), heaters=heaters)
         house.warm_up(48)
-        results.append(house.run(np.full((1, 24), 68.0)))
+        results.append(house.run_hours(np.full((1, 24), 68.0)))
     small, large = results
-    assert large.room_temp_f == pytest.approx(np.full((1, 24), 68.0), abs=0.01) and large.unmet_btu_per_h.max() < 1
-    assert small.room_temp_f[0, -1] < 60 and small.unmet_btu_per_h.min() > 0
+    assert large.room_temp_f == pytest.approx(np.full((1, 24), 68.0), abs=0.01) and large.unmet_load_btu_per_h.max() < 1
+    assert small.room_temp_f[0, -1] < 60 and small.unmet_load_btu_per_h.min() > 0
     assert 1.2 < large.heat_btu_per_h.sum() / (large.equipment.power_kw.sum() * 3412) < 4
 
 
@@ -142,7 +142,7 @@ OTHER_ZONE = dataclasses.replace(ZONE, name="other")
 
 
 def _compute_part(part, **changes):
-    return compute_steady_loss(dataclasses.replace(ZONE, **changes), LEAKAGE)[part]
+    return compute_zone_loss(dataclasses.replace(ZONE, **changes), LEAKAGE)[part]
 
 
 @pytest.mark.parametrize("cavity_r, stud_depth_in, foam_board_r", [(11, 3.5, 0), (13, 3.5, 5), (21, 5.5, 10)])
@@ -185,10 +185,10 @@ def test_every_step_of_insulation_lowers_the_loss(kind):
 
 def _run_house(zones, heaters, setting_f=68.0, outdoor_temp_f=0.0, warmup_h=48, hour_count=24):
     building = Building(zones, air_changes_at_50_pa=LEAKAGE)
-    site = create_steady_site(outdoor_temp_f, hour_count=warmup_h + hour_count + 4)
+    site = Site.from_constant_weather(outdoor_temp_f, hour_count=warmup_h + hour_count + 4)
     house = HouseSimulation(building, site, heaters=heaters)
     house.warm_up(warmup_h, setting_f)
-    return house.run(np.full((len(zones), hour_count), setting_f))
+    return house.run_hours(np.full((len(zones), hour_count), setting_f))
 
 
 def test_backup_supplies_what_the_first_heater_cannot():
@@ -198,23 +198,23 @@ def test_backup_supplies_what_the_first_heater_cannot():
     assert together.heat_btu_per_h == pytest.approx(alone.heat_btu_per_h)
     assert together.equipment.heat_btu_per_h.sum(axis=0) == pytest.approx(together.heat_btu_per_h[0])
     assert together.equipment.heat_btu_per_h[0] == pytest.approx(12_000)
-    assert together.unmet_btu_per_h.max() < 1
+    assert together.unmet_load_btu_per_h.max() < 1
 
 
 def test_heater_shares_its_heat_between_zones():
     result = _run_house((ZONE, OTHER_ZONE), [(ElectricHeater(10_000), [0, 1]), (ElectricHeater(4_000), [1])])
     assert result.equipment.heat_btu_per_h.sum() == pytest.approx(result.heat_btu_per_h.sum())
-    assert np.all(result.heat_btu_per_h[1] > result.heat_btu_per_h[0]) and result.unmet_btu_per_h.min() > 0
+    assert np.all(result.heat_btu_per_h[1] > result.heat_btu_per_h[0]) and result.unmet_load_btu_per_h.min() > 0
 
 
 def test_zone_without_a_heater_gets_no_heat():
     result = _run_house((ZONE, OTHER_ZONE), [(ElectricHeater(100_000), [0])])
-    assert result.unmet_btu_per_h[0].max() < 1 and result.heat_btu_per_h[1].max() == 0
-    assert result.unmet_btu_per_h[1].min() > 0 and result.room_temp_f[1, -1] < result.room_temp_f[0, -1] - 10
+    assert result.unmet_load_btu_per_h[0].max() < 1 and result.heat_btu_per_h[1].max() == 0
+    assert result.unmet_load_btu_per_h[1].min() > 0 and result.room_temp_f[1, -1] < result.room_temp_f[0, -1] - 10
 
 
 def test_unlimited_heat_is_only_for_houses_without_equipment():
-    assert _run_house((ZONE,), None).unmet_btu_per_h.max() == 0
+    assert _run_house((ZONE,), None).unmet_load_btu_per_h.max() == 0
     assert _run_house((ZONE,), []).heat_btu_per_h.max() == 0
 
 
@@ -251,7 +251,7 @@ def test_plan_does_what_it_promises_in_the_simulator(system, hours):
     paid = plan.energy_btu_per_h.sum()
     used = check.result.equipment.energy_btu_per_h.sum()
     assert used == pytest.approx(paid, rel=0.12)
-    assert np.abs(check.result.room_temp_f - plan.indoor_temp_f).mean() < 2
+    assert np.abs(check.result.room_temp_f - plan.room_temp_f).mean() < 2
 
 
 def test_metered_loss_scales_the_house(hours):
@@ -286,7 +286,7 @@ def test_wide_leaky_house_without_insulation_settles():
         ZONE, width_ft=41, length_ft=99, stories=2, foundation=_create_foundation(FoundationType.HEATED_BASEMENT),
         walls=WallConstruction(cavity_r=0, stud_depth_in=3.5), attic=AtticConstruction(insulation_r=0),
     )  # fmt: skip
-    assert 1_500 < sum(compute_steady_loss(zone, 15.0).values()) / 68 < 2_600
+    assert 1_500 < sum(compute_zone_loss(zone, 15.0).values()) / 68 < 2_600
 
 
 def test_tkinter_is_left_alone():

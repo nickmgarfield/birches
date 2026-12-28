@@ -22,7 +22,7 @@ import enum
 import numpy as np
 from scipy import optimize
 
-from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 # Heating oil contains 138,500 Btu per US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
 BTU_PER_GALLON_OIL = 138_500
@@ -129,14 +129,14 @@ class OilBoiler:
         """Main source of energy."""
         return EnergySource.OIL
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat left for the rooms after hot water. The temperatures do not matter."""
         return np.full(
             np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)),
             self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h,
         )
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -161,7 +161,7 @@ class OilBoiler:
         # The loss while the burner is on is already part of the steady efficiency, so the idle loss applies only to the
         # rest of the time.
         temp_factor = (
-            np.maximum(self.water_temp_f - room_temp_f, 0) / (DESIGN_WATER_TEMP_F - DEFAULT_ROOM_TEMP_F)
+            np.maximum(self.water_temp_f - room_temp_f, 0) / (DESIGN_WATER_TEMP_F - RATING_ROOM_TEMP_F)
         ) ** _IDLE_LOSS_TEMP_EXPONENT
         fuel_fraction = heat_fraction + self.idle_loss_fraction * temp_factor * (1 - heat_fraction)
 

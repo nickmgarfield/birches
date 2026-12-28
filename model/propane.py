@@ -21,7 +21,7 @@ import numpy as np
 from model.boiler import OilBoiler
 from model.combustion import PROPANE, Fuel, compute_flue_loss
 from model.ducts import DuctSystem
-from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 # Loss of steady efficiency as installed, from nine furnaces tested in homes and then in a laboratory
@@ -80,7 +80,7 @@ class PropaneFurnace:
         """Main source of energy."""
         return EnergySource.PROPANE
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that reaches the rooms, after the losses of the ducts.
 
         Zero where the ducts lose more than the furnace gives, as long bare ducts in a cold attic can.
@@ -89,10 +89,10 @@ class PropaneFurnace:
             return np.full(
                 np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.nominal_heat_btu_per_h)
             )
-        ducts = self.ducts.run(self.nominal_heat_btu_per_h, self.airflow_cfm, outdoor_temp_f, room_temp_f)
+        ducts = self.ducts.run_at_heat(self.nominal_heat_btu_per_h, self.airflow_cfm, outdoor_temp_f, room_temp_f)
         return self.nominal_heat_btu_per_h * np.maximum(ducts.distribution_efficiency, 0.0)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -163,11 +163,11 @@ class CondensingBoiler:
         """Main source of energy."""
         return self.fuel.source
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the boiler can deliver. The temperatures do not matter."""
         return self._create_reference().compute_max_heat(outdoor_temp_f, room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:

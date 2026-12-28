@@ -21,7 +21,7 @@ from heating.data import TZ, features, load_weather
 from heating.house import House
 from heating.planner import Fire
 from heating.settings import Settings
-from model.parallel import run_all
+from model.parallel import run_in_parallel
 from studies import EXAMPLE_DIR
 
 _YEARS = range(2022, 2026)
@@ -86,7 +86,7 @@ def simulate_meter(settings: Settings) -> pd.Series:
     stove = np.outer(has_stove, stove_btu_per_h[: len(index)])
     pieces = np.array_split(np.arange(len(index)), 2 * (len(_YEARS) - 1))
     heating_kw = np.concatenate(
-        run_all(_simulate_heating, [(settings, hours, index[piece[0]], stove[:, piece]) for piece in pieces])
+        run_in_parallel(_simulate_heating, [(settings, hours, index[piece[0]], stove[:, piece]) for piece in pieces])
     )
 
     other_kw = _OTHER_KW[local["hour"]] * random.gamma(4, 1 / 4, len(index))

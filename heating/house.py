@@ -21,23 +21,25 @@ from heating.envelope import compute_zone_ua, fill_with_typical
 from heating.settings import Settings
 from model.equipment import OperatingPoint
 from model.house import (
-    ROOM_TEMP_F,
+    HELD_ROOM_TEMP_F,
     WARMUP_H,
     HouseResult,
     HouseSimulation,
     Site,
     ZoneSimulation,
-    compute_steady_loss,
-    compute_steady_state,
-    create_site,
+    compute_zone_loss,
+    compute_zone_response,
 )
-from model.parallel import run_all
+from model.parallel import run_in_parallel
 
 # Outdoor temperatures at which the steady heat loss is simulated. Between them it is interpolated.
 _STEADY_TEMPS_F = (-30.0, 0.0, 30.0, 55.0)
 # Simulations shorter than this in total are not worth another process.
 _LONG_RUN_S = 2000 * 3600
-_WEATHER = ["temp", "wspd", "rhum", "cloud"]
+# Our names for the weather, and those of model.house.
+_WEATHER_COLUMNS = {
+    "temp": "outdoor_temp_f", "wspd": "wind_mph", "rhum": "relative_humidity_percent", "cloud": "cloud_share",
+}  # fmt: skip
 
 
 class Day(NamedTuple):
@@ -81,7 +83,7 @@ def _hold_zone(zone, air_changes: float, gain_btu_per_h: float, setting_f: float
     """Holds a zone at one temperature. Returns its heat and temperature in every hour."""
     simulation = ZoneSimulation(zone, air_changes, site, start, end)
     rows = [
-        (simulation.step(setting_f=setting_f, gain_btu_per_h=gain_btu_per_h), simulation.room_temp_f)
+        (simulation.run_hour(setting_f=setting_f, gain_btu_per_h=gain_btu_per_h), simulation.room_temp_f)
         for _ in simulation.index
     ]
     return np.array(rows).T
@@ -112,7 +114,7 @@ class House:
     @functools.cached_property
     def _responses(self) -> tuple[np.ndarray, np.ndarray]:
         states = [
-            compute_steady_state(zone, air_changes, self.settings.stove.radiant_share)
+            compute_zone_response(zone, air_changes, self.settings.stove.radiant_share)
             for zone, air_changes in zip(self.building.zones, self._air_changes, strict=True)
         ]
         sizes = self._sizes[:, None]
@@ -143,7 +145,9 @@ class House:
     def _compute_steady_ua(self, index: int) -> list[float]:
         zone, air_changes = self.building.zones[index], self._air_changes[index]
         return [
-            self._sizes[index] * sum(compute_steady_loss(zone, air_changes, temp_f).values()) / (ROOM_TEMP_F - temp_f)
+            self._sizes[index]
+            * sum(compute_zone_loss(zone, air_changes, temp_f).values())
+            / (HELD_ROOM_TEMP_F - temp_f)
             for temp_f in _STEADY_TEMPS_F
         ]
 
@@ -157,7 +161,9 @@ class House:
 
     def _create_site(self, hours: pd.DataFrame) -> Site:
         location = self.settings.location
-        return create_site(hours[_WEATHER], location.latitude, location.longitude)
+        return Site.from_weather(
+            hours[list(_WEATHER_COLUMNS)].rename(columns=_WEATHER_COLUMNS), location.latitude, location.longitude
+        )
 
     def hold(self, hours: pd.DataFrame, periods: list[tuple]) -> list[tuple[pd.DataFrame, pd.DataFrame]]:
         """Simulates the house at the usual temperature.
@@ -179,7 +185,7 @@ class House:
             )
         ]
         is_short = sum((end - start).total_seconds() for *_, start, end in cases) < _LONG_RUN_S
-        results = iter([_hold_zone(*case) for case in cases] if is_short else run_all(_hold_zone, cases))
+        results = iter([_hold_zone(*case) for case in cases] if is_short else run_in_parallel(_hold_zone, cases))
         names, tables = [zone.name for zone in self.building.zones], []
         for first, (start, end) in zip(starts, periods, strict=True):
             rows = np.array([next(results) for _ in names])
@@ -230,7 +236,7 @@ class House:
         )  # fmt: skip
         warmup_h = int((start - first) / pd.Timedelta(hours=1))
         simulation.warm_up(warmup_h, self.settings.comfort.usual)
-        result = simulation.run(setting_f, stove_btu_per_h, self.settings.stove.radiant_share)
+        result = simulation.run_hours(setting_f, stove_btu_per_h, self.settings.stove.radiant_share)
         cost = 0.0
         for index, (heater, _) in enumerate(heaters):
             point = OperatingPoint(*(values[index] for values in result.equipment))

@@ -24,7 +24,7 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import compute_losses
+from model.house import compute_buildings_ua
 
 _VINTAGES = (
     (2010, "2010s"), (2000, "2000s"), (1990, "1990s"), (1980, "1980s"), (1970, "1970s"), (1960, "1960s"),
@@ -327,7 +327,7 @@ def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None
     similar, label = choose_similar_homes(homes, building.year_built)
     guesses = draw_constructions(similar, np.random.default_rng(0))
     completed = [fill_with_guess(building, guess) for guess in guesses]
-    losses = compute_losses(completed)
+    losses = compute_buildings_ua(completed)
     totals = losses.sum(axis=(1, 2))
 
     prior = np.full(len(completed), 1 / len(completed))

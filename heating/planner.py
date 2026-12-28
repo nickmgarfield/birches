@@ -80,7 +80,7 @@ class Plan(NamedTuple):
     Attributes:
         heat_btu_per_h: Heat that the heating system gives each zone in each hour.
         vented_btu_per_h: Heat let out of each zone because it is too warm.
-        indoor_temp_f: Temperature of each zone at the end of each hour.
+        room_temp_f: Temperature of each zone at the end of each hour.
         fire: The fire in the stove.
         energy_btu_per_h: Electricity and fuel that the heating system uses in each hour.
         leftover_btu: Heat that the day leaves in rooms, walls and floors, compared with a day at the usual setting.
@@ -89,7 +89,7 @@ class Plan(NamedTuple):
 
     heat_btu_per_h: np.ndarray
     vented_btu_per_h: np.ndarray
-    indoor_temp_f: np.ndarray
+    room_temp_f: np.ndarray
     fire: Fire
     energy_btu_per_h: np.ndarray
     leftover_btu: float
@@ -249,7 +249,7 @@ class Planner:
         """
         usual = self.settings.comfort.usual
         low, _ = self.settings.comfort.compute_limits(self.day.hours)
-        indoor = plan.indoor_temp_f[zone]
+        indoor = plan.room_temp_f[zone]
         has_fire = (plan.fire.heat_btu_per_h > 0) & self._has_stove[zone]
         is_rising = np.diff(indoor, prepend=usual) > 0.05
         setting = np.where(is_rising, np.round(indoor), np.minimum(np.round(indoor), usual))
@@ -272,7 +272,7 @@ class Planner:
                 prices[zones] = table.interpolate("cost", output).sum() / output.sum()
         return prices
 
-    def _compute_leftover(self, supplied: np.ndarray, indoor_temp_f: np.ndarray, fire: Fire) -> np.ndarray:
+    def _compute_leftover(self, supplied: np.ndarray, room_temp_f: np.ndarray, fire: Fire) -> np.ndarray:
         """Computes the heat that the day leaves in each zone, compared with a day at the usual setting, in Btu.
 
         All heat causes a known number of degree-hours over time. Those that have not occurred by the end of the day are
@@ -281,7 +281,7 @@ class Planner:
         day = self.day
         caused = day.heat_response_sum_f * (supplied - day.held_heat_btu_per_h).sum(axis=1)
         caused += day.stove_response_sum_f * self._compute_stove_heat(fire).sum(axis=1)
-        occurred = (indoor_temp_f - day.held_temp_f).sum(axis=1)
+        occurred = (room_temp_f - day.held_temp_f).sum(axis=1)
         return (caused - occurred) / day.heat_response_sum_f
 
     def _compute_stove_heat(self, fire: Fire) -> np.ndarray:

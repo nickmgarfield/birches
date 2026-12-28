@@ -61,27 +61,27 @@ class PropertyTable(NamedTuple):
     isentropic_works: np.ndarray
 
 
-def saturation_pressure(temp_f):
+def compute_saturation_pressure(temp_f):
     """Returns the saturation pressure in psi."""
     return np.exp(np.polyval(_COEFFICIENTS["log_pressure"], temp_f))
 
 
-def suction_density(evaporating_temp_f):
+def compute_suction_density(evaporating_temp_f):
     """Returns the density of vapor entering the compressor in lb/ft3."""
     return np.exp(np.polyval(_COEFFICIENTS["log_suction_density"], evaporating_temp_f))
 
 
-def suction_enthalpy(evaporating_temp_f):
+def compute_suction_enthalpy(evaporating_temp_f):
     """Returns the enthalpy of vapor entering the compressor in Btu/lb."""
     return np.polyval(_COEFFICIENTS["suction_enthalpy"], evaporating_temp_f)
 
 
-def liquid_enthalpy(condensing_temp_f):
+def compute_liquid_enthalpy(condensing_temp_f):
     """Returns the enthalpy of liquid leaving the condenser in Btu/lb."""
     return np.polyval(_COEFFICIENTS["liquid_enthalpy"], condensing_temp_f)
 
 
-def isentropic_work(evaporating_temp_f, condensing_temp_f):
+def compute_isentropic_work(evaporating_temp_f, condensing_temp_f):
     """Returns the ideal compression work in Btu/lb."""
     terms = _work_polynomial_terms(evaporating_temp_f, condensing_temp_f)
     return np.maximum(terms @ _COEFFICIENTS["isentropic_work"], 0)

@@ -1,8 +1,9 @@
 """Reads dataclasses from TOML or JSON and writes them back.
 
 A class only lists its attributes and their types. The functions here check the values and name the one that is wrong.
-None stands for an unknown value, and find_unknowns() and fill() work with those. An attribute may be a number, text, an
-enum member (written in lower case), another dataclass, a tuple of any of these, or a dictionary with text as keys.
+None stands for an unknown value, and find_unknowns() and fill_unknowns() work with those. An attribute may be a number,
+text, an enum member (written in lower case), another dataclass, a tuple of any of these, or a dictionary with text as
+keys.
 """
 
 import dataclasses
@@ -27,7 +28,7 @@ def find_unknowns(part) -> list[str]:
     return found
 
 
-def fill(known, guess):
+def fill_unknowns(known, guess):
     """Fills the attributes of one object that are None from another of the same class."""
     changes = {}
     for field in dataclasses.fields(known):
@@ -35,7 +36,7 @@ def fill(known, guess):
         if mine is None:
             changes[field.name] = theirs
         elif dataclasses.is_dataclass(mine):
-            changes[field.name] = fill(mine, theirs)
+            changes[field.name] = fill_unknowns(mine, theirs)
     return dataclasses.replace(known, **changes)
 
 
