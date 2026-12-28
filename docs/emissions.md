@@ -2,7 +2,7 @@
 
 ## Bottom line up front (BLUF)
 
-In New England, heating a house with a heat pump emits less greenhouse gas than heating it with any fossil fuel or with electric baseboards. Oil emits the most. For an average house in Maine, we estimate 3,200 to 4,300 lb of carbon dioxide (CO₂) per year for heat pumps, 8,700 lb for a natural gas boiler and 14,900 lb for an oil boiler.
+In New England, heating a house with a heat pump emits less greenhouse gas than heating it with any fossil fuel or with electric baseboards. Oil emits the most. For an average house in Maine, we estimate 3,200 to 4,300 lb of carbon dioxide (CO₂) per year for heat pumps, 8,800 lb for a natural gas boiler and 14,900 lb for an oil boiler.
 
 The answer for wood depends on a choice that measurements cannot settle. The same stove in the same house emits 2,000, 8,100 or 22,300 lb per year, depending on how the carbon in the wood is counted. Three published methods give those three answers, and the model offers all of them. By default it uses the middle one, which counts the warming that occurs while the forest grows back.
 
@@ -47,7 +47,7 @@ The example is a house with the average heat loss of the homes in a Maine field 
 
 ### Heat pumps emit least among systems without wood
 
-Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 50% as much as the gas boiler (Table 2). With the higher value for electricity, central heat pumps still emitted less than half as much as oil, but their advantage over gas narrowed to 19%. Electric baseboards show that the benefit comes from the heat pump and not from electricity alone: they emitted more than a gas boiler even on New England's average power.
+Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 49% as much as the gas boiler (Table 2). With the higher value for electricity, central heat pumps still emitted less than half as much as oil, but their advantage over gas narrowed to 20%. Electric baseboards show that the benefit comes from the heat pump and not from electricity alone: they emitted more than a gas boiler even on New England's average power.
 
 *Table 2. Yearly emissions from heating an average Maine house.*
 
@@ -55,8 +55,8 @@ Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 50% as much as
 |---|---|---|
 | Ductless heat pumps, single-zone | 3,200 | 5,200 |
 | Central heat pump | 4,300 | 7,100 |
-| Natural gas boiler | 8,700 | 8,800 |
-| Propane boiler | 10,100 | 10,200 |
+| Natural gas boiler | 8,800 | 8,900 |
+| Propane boiler | 10,200 | 10,300 |
 | Electric baseboards | 10,300 | 16,900 |
 | Oil boiler | 14,900 | 15,000 |
 | Wood stove, neutral | 2,000 | 2,000 |

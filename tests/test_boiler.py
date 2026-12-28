@@ -142,3 +142,22 @@ def test_condensing_boiler_prefers_cool_water():
         float(CondensingBoiler(85_000, temp).run_at_load(17_000).efficiency) for temp in (90, 110, 140, 170)
     ]
     assert np.all(np.diff(efficiencies) < 0)
+
+
+def test_condensing_boiler_idles_as_in_the_test():
+    # Test 11-9: the water reached 180 F, and keeping it there took 0.60% of full fuel use.
+    boiler = CondensingBoiler(85_000, return_water_temp_f=160, water_temp_drop_f=20)
+    full_fuel_btu_per_h = boiler.run_at_load(85_000).fuel_btu_per_h
+    assert boiler.run_at_load(0).fuel_btu_per_h / full_fuel_btu_per_h == pytest.approx(0.0060)
+
+
+def test_condensing_boiler_idle_loss_follows_its_hottest_water():
+    warm = CondensingBoiler(85_000, return_water_temp_f=150, water_temp_drop_f=20)
+    same_supply = CondensingBoiler(85_000, return_water_temp_f=130, water_temp_drop_f=40)
+    assert warm.supply_water_temp_f == same_supply.supply_water_temp_f == 170
+
+    def compute_idle_fraction(boiler):
+        return boiler.run_at_load(0).fuel_btu_per_h / boiler.run_at_load(85_000).fuel_btu_per_h
+
+    assert compute_idle_fraction(warm) == pytest.approx(compute_idle_fraction(same_supply))
+    assert compute_idle_fraction(warm) == pytest.approx(0.0060 * (100 / 110) ** 2)

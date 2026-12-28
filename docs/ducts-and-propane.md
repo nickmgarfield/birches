@@ -8,7 +8,7 @@ In a house of 1,600 ft² at 25 °F, a 95% propane furnace with bare, unsealed du
 
 The duct model was tested against two sets of homes. For 22 homes measured in winter, it predicted that 75% of the furnace's heat would benefit the average house, and the measured value was 71%. For 17 individual homes, its mean error in delivered heat or cooling was 7.1 percentage points. The model can therefore compare types of systems, but a leakage test is a better basis for work on a particular set of ducts.
 
-A condensing propane boiler exceeds 90% only when water returns from the house below about 125 °F. Baseboards designed for 180 °F water rarely allow it in cold weather.
+A condensing propane boiler exceeds 90% only when water returns from the house below about 120 °F. Baseboards designed for 180 °F water rarely allow it in cold weather.
 
 ## Introduction
 
@@ -46,7 +46,7 @@ The heat lost up the flue depends on the temperature of the flue gas, its oxygen
 
 A furnace is described by its label efficiency, which is a seasonal average measured in a laboratory. We subtract 3.8 points for installation, the midpoint of two estimates reported below. The fan uses 510 W per 1,000 cfm, a typical value from field studies [8], and its electricity also becomes heat.
 
-In a condensing boiler, the returning water cools the flue gas. The model assumes that the gas leaves at a fixed difference from the water temperature. That difference and the heat lost through the cabinet were fitted to six tests of one natural gas boiler [9].
+In a condensing boiler, the returning water cools the flue gas. The model assumes that the gas leaves at a fixed difference from the water temperature. That difference and the heat lost through the cabinet were fitted to six tests of one natural gas boiler [9]. The boiler also burns fuel to stay warm between calls for heat. In a test of the same unit, with water at 180 °F, this idle loss took 0.60% of the fuel used at full output. We scale it to the temperature of the water leaving the boiler, taken as 20 °F warmer than the water returning, the usual design of baseboard loops [15].
 
 ### Test data
 
@@ -135,8 +135,8 @@ A gallon of propane contains 91,452 Btu. Table 2 shows how much of it reaches th
 | Furnace, 95% label, sealed R-8 basement ducts | 84% | 76,500 Btu |
 | Furnace, 95% label, bare basement ducts | 74% | 67,800 Btu |
 | Furnace, 80% label, bare basement ducts | 62% | 56,600 Btu |
-| Condensing boiler, water returning at 110 °F | 93% | 85,100 Btu |
-| Condensing boiler, water returning at 150 °F | 88% | 80,300 Btu |
+| Condensing boiler, water returning at 110 °F | 93% | 84,800 Btu |
+| Condensing boiler, water returning at 150 °F | 87% | 79,800 Btu |
 
 The furnace efficiencies count the fan's heat but not its electricity, which adds about 130 to 170 W on average.
 
@@ -144,7 +144,7 @@ The furnace efficiencies count the fan's heat but not its electricity, which add
 
 No test covers a complete system of propane furnace and ducts in a cold climate. The measured duct losses come from California attics and from crawlspaces and insulated floors in the Northwest. The basement results rest on simulations, which we could not check against homes. The model does not count the outdoor air that enters a house when supply and return leaks are unequal, which would raise the losses, or the drafts and uneven temperatures that ducts can cause.
 
-The condensing boiler model rests on one unit and one field reading. It assumes 5% oxygen in the flue gas. A boiler that runs at very low loads or also heats water in a tank will lose more. In two Ithaca homes, complete systems with hot water delivered only 65 and 67% of their energy input [11].
+The condensing boiler model rests on one unit and one field reading. It assumes 5% oxygen in the flue gas. The laboratory reported the highest water temperature in each test and not the temperature of the returning water. If its water returned cooler than that, the model is too optimistic at a given return temperature. A boiler that runs at very low loads or also heats water in a tank will lose more. In two Ithaca homes, complete systems with hot water delivered only 65 and 67% of their energy input [11].
 
 ## Conclusions
 
@@ -176,3 +176,4 @@ The models are in `model/ducts.py`, `model/furnace.py`, `model/boiler.py` and `m
 12. Andrews, J. (2002). *Duct retrofit strategy to complement a modulating furnace*. Brookhaven National Laboratory. https://doi.org/10.2172/804678
 13. Palmiter, L., and Francisco, P. (1994). *Measured efficiency of forced-air distribution systems in 24 homes*. Ecotope, ACEEE Summer Study on Energy Efficiency in Buildings. https://www.aceee.org/files/proceedings/1994/data/papers/SS94_Panel3_Paper20.pdf
 14. Landry, R., and others (2016). *Commercial condensing boiler optimization*. Center for Energy and Environment. https://www.mncee.org/sites/default/files/report-files/386675.pdf
+15. Arena, L. (2013). *Measure guideline: condensing boilers, control strategies for optimizing performance and comfort in residential applications*. Consortium for Advanced Residential Buildings. https://www.nlr.gov/docs/fy13osti/57826.pdf

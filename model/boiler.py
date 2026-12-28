@@ -43,7 +43,9 @@ _TYPICAL_IDLE_LOSS_FRACTIONS = {"kept_warm": 0.0175, "cold_start": 0.0044, "tank
 # tested at two temperatures each, so it is less certain than the rest of the model.
 _IDLE_LOSS_TEMP_EXPONENT = 2.0
 
-# Medians of three units (https://doi.org/10.2172/924431).
+# Medians of three units (https://doi.org/10.2172/924431). For a condensing boiler of 85,000 Btu/h, the burner uses 2.0
+# kWh per million Btu of fuel. Meters on condensing boilers in three homes imply 1.8 to 5.5 without standby, but one gas
+# meter was suspect and one home's totals disagree (https://docs.nlr.gov/docs/fy14osti/60200.pdf, tables 12 to 22).
 _TYPICAL_BURNER_POWER_KW = 0.20
 _TYPICAL_CIRCULATOR_POWER_KW = 0.10
 
@@ -55,11 +57,13 @@ _CALIBRATION_ERROR_SCALE = 0.03
 _CONDENSING_OXYGEN = 0.05
 _CONDENSING_APPROACH_F = -1.9
 _CONDENSING_JACKET_LOSS = 0.011
-# Idle loss of the same boiler (https://doi.org/10.2172/924431).
+# Idle loss of the same boiler, whose water reached 180 F (https://doi.org/10.2172/924431, test 11-9).
 _CONDENSING_IDLE_LOSS = 0.0060
 
 # Baseboards sized for 180 F water, on an average winter day.
 _TYPICAL_RETURN_WATER_TEMP_F = 150.0
+# The usual design of baseboard loops (https://docs.nlr.gov/docs/fy13osti/57826.pdf).
+_TYPICAL_WATER_TEMP_DROP_F = 20.0
 
 
 class BoilerControl(enum.Enum):
@@ -84,7 +88,8 @@ class OilBoiler:
         nominal_heat_btu_per_h: Heat output with the burner on continuously. Labels call this the DOE capacity.
         steady_efficiency: Efficiency with the burner on continuously, including heat lost through the jacket.
         idle_loss_fraction: Fuel needed to keep the boiler ready with no load, as a fraction of the fuel used with the
-            burner on continuously.
+            burner on continuously. This is its value with water at 180 F in a room at 70 F. It shrinks with cooler
+            water.
         burner_power_kw: Electricity used while the burner is on.
         circulator_power_kw: Electricity used while water circulates through the baseboards.
         distribution_heat_btu_per_h: Heat the baseboards emit while water circulates. None assumes nominal heat.
@@ -240,7 +245,9 @@ class CondensingBoiler:
         approach_f: Flue gas temperature less return water temperature.
         jacket_loss: Heat lost through the cabinet while the burner is on, as a fraction of the fuel.
         idle_loss_fraction: Fuel needed to keep the boiler warm with no load, as a fraction of the fuel used with the
-            burner on continuously.
+            burner on continuously. This is its value with water leaving at 180 F in a room at 70 F. It shrinks with
+            cooler water.
+        water_temp_drop_f: How much the water cools on its way through the house.
     """
 
     nominal_heat_btu_per_h: float
@@ -250,6 +257,12 @@ class CondensingBoiler:
     approach_f: float = _CONDENSING_APPROACH_F
     jacket_loss: float = _CONDENSING_JACKET_LOSS
     idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
+    water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
+
+    @property
+    def supply_water_temp_f(self) -> float:
+        """Temperature of the water as it leaves for the house, which is the hottest in the boiler."""
+        return self.return_water_temp_f + self.water_temp_drop_f
 
     def compute_steady_efficiency(self, return_water_temp_f) -> np.ndarray:
         """Computes the efficiency with the burner on, for water returning at a given temperature."""
@@ -286,5 +299,6 @@ class CondensingBoiler:
             self.nominal_heat_btu_per_h,
             steady_efficiency=1.0,
             idle_loss_fraction=self.idle_loss_fraction,
-            water_temp_f=self.return_water_temp_f,
+            # The idle loss was measured against the hottest water in the boiler, so it is scaled by it too.
+            water_temp_f=self.supply_water_temp_f,
         )
