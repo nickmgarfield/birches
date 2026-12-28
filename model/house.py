@@ -16,7 +16,8 @@ Typical usage example:
   house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
   result = house.run(setting_f=np.full((1, 24), 68.0))
 
-Zones exchange no heat with each other. OCHRE knows insulation in steps, so the nearest of its assemblies is used.
+Zones exchange no heat with each other. Walls get layers for their studs, insulation and foam. For the
+other surfaces, the insulation of OCHRE's assemblies is adjusted to the value given.
 
 OCHRE works in metric units. They stay inside this module.
 """
@@ -26,7 +27,9 @@ import datetime
 import functools
 import importlib.util
 import math
+import pathlib
 import sys
+import tempfile
 import types
 from typing import NamedTuple
 
@@ -59,6 +62,7 @@ def _replace_missing_tkinter():
 with _replace_missing_tkinter():
     from ochre.Models import Envelope
     from ochre.utils import envelope as ochre_envelope
+    from ochre.utils.base import load_csv
 
 from model.building import Building, FoundationType, WindowType, Zone
 from model.equipment import Heater, OperatingPoint
@@ -100,12 +104,12 @@ _USUAL_AIR_CHANGES_BELOW = 0.3
 # Share of the heat that goes to a heated basement, as OCHRE assumes.
 _BASEMENT_HEAT_SHARE = 0.2
 
-# OCHRE's assemblies, by their insulation.
-_WALLS = {0: "Uninsulated", 7: "R-7", 11: "R-11", 15: "R-15", 19: "R-19"}
+# OCHRE's assemblies, by their insulation. Between and beyond them the insulation is adjusted. OCHRE's basement walls
+# with R-13 are left out, because they lose more heat than those with R-10.
 _ATTICS = {0: "Uninsulated", 7: "R-7", 13: "R-13", 19: "R-19", 30: "R-30", 38: "R-38", 49: "R-49", 60: "R-60"}
 _FLOORS = {0: "Uninsulated", 13: "Ceiling R-13", 19: "Ceiling R-19", 30: "Ceiling R-30", 38: "Ceiling R-38"}
-_FOUNDATION_WALLS = {0: "Uninsulated", 5: "R5", 10: "R10", 13: "R13", 15: "R15"}
-_RIM_JOISTS = {0: "Uninsulated", 5: "R-5, Exterior", 10: "R-10, Exterior", 13: "R-13, Interior", 15: "R-15, Exterior"}
+_FOUNDATION_WALLS = {0: "Uninsulated", 5: "R5", 10: "R10", 15: "R15"}
+_RIM_JOISTS = {0: "Uninsulated", 5: "R-5, Exterior", 10: "R-10, Exterior", 15: "R-15, Exterior"}
 _SLABS = {0: "Uninsulated", 5: "2ft R5 Exterior", 10: "2ft R10 Exterior"}
 _FOUNDATION_NAMES = {
     FoundationType.HEATED_BASEMENT: "Finished Basement",
@@ -219,25 +223,134 @@ def _compute_ground_temp_f(temps_f: pd.Series) -> np.ndarray:
     return monthly.mean() - swing_f * damping * np.cos(phase)
 
 
-def _choose(assemblies: dict[int, str], insulation_r: float) -> str:
-    """Chooses the assembly with the nearest insulation, and the lesser of two equally near."""
-    return assemblies[min(assemblies, key=lambda r: (abs(r - insulation_r), r))]
+class _Layer(NamedTuple):
+    """One layer of a surface, listed from the outside in.
+
+    Attributes:
+        insulation_r: Thermal resistance in ft2 F h/Btu.
+        capacity_kj_per_m2_k: Heat that it stores, in the unit of OCHRE.
+    """
+
+    insulation_r: float
+    capacity_kj_per_m2_k: float
 
 
-def _describe_surface(areas_ft2, azimuths=None, **construction) -> dict:
+# Foam stores little heat: that of OCHRE's rigid insulation.
+_FOAM_CAPACITY_PER_R = 0.2
+# Wood studs and the air in an empty cavity. The share of the wall that is framing, and the resistance of the air, were
+# fitted to OCHRE's five walls with wood studs, whose resistance they reproduce within 3%.
+_STUD_R_PER_IN = 1.25
+_FRAMING_SHARE = 0.22
+_AIR_GAP_R = 1.2
+# Thickness of glass fiber batts. Insulation thinner than the studs leaves an air gap.
+_BATT_R_PER_IN = 3.2
+
+
+def _compute_stud_layer_r(cavity_r: float, stud_depth_in: float) -> float:
+    """Computes the resistance of studs and the insulation between them, side by side."""
+    gap_in = min(max(stud_depth_in - cavity_r / _BATT_R_PER_IN, 0.0), 1.0)
+    cavity_u = (1 - _FRAMING_SHARE) / (cavity_r + gap_in * _AIR_GAP_R)
+    return 1 / (cavity_u + _FRAMING_SHARE / (stud_depth_in * _STUD_R_PER_IN))
+
+
+def _create_wall_layers(cavity_r: float, stud_depth_in: float, foam_board_r: float) -> list[_Layer]:
+    """Lists the layers of a wood-frame wall. Foam covers the studs too, so it counts in full."""
+    siding, sheathing, studs, gypsum = _load_layers("Exterior Wall", "WoodStud", "wood siding", "Uninsulated")
+    studs = studs._replace(insulation_r=_compute_stud_layer_r(cavity_r, stud_depth_in))
+    foam = [_Layer(foam_board_r, foam_board_r * _FOAM_CAPACITY_PER_R)] if foam_board_r else []
+    return [siding, *foam, sheathing, studs, gypsum]
+
+
+def _adjust_layers(
+    insulation_r: float, assemblies: dict[int, str], boundary: str, construction: str = "", finish: str = ""
+) -> list[_Layer]:
+    """Lists the layers of the nearest assembly, with its insulation adjusted to the resistance wanted.
+
+    The resistance of the whole is interpolated between OCHRE's assemblies. Beyond the best of them it keeps rising at
+    the same rate.
+    """
+    names = [_load_layers(boundary, construction, finish, name) for name in assemblies.values()]
+    steps, totals = list(assemblies), [sum(layer.insulation_r for layer in layers) for layers in names]
+    beyond_r = max(insulation_r - steps[-1], 0.0)
+    total_r = np.interp(insulation_r, steps, totals) + beyond_r * (totals[-1] - totals[-2]) / (steps[-1] - steps[-2])
+    nearest = min(range(len(steps)), key=lambda i: abs(steps[i] - insulation_r))
+    layers = list(names[nearest])
+    # The most resistant layer is the insulation, or stands for the air and soil around the surface.
+    best = max(range(len(layers)), key=lambda i: layers[i].insulation_r)
+    layers[best] = layers[best]._replace(insulation_r=layers[best].insulation_r + float(total_r) - totals[nearest])
+    return layers
+
+
+@functools.lru_cache(maxsize=None)
+def _load_layers(boundary: str, construction: str = "", finish: str = "", insulation: str = "") -> tuple[_Layer, ...]:
+    """Loads an assembly from OCHRE's library. Whatever is empty is not compared."""
+    assemblies, materials = _load_library()
+    chosen = assemblies[assemblies["Boundary Name"] == boundary]
+    for column, value in (
+        ("Construction Type", construction), ("Finish Type", finish), ("Insulation Details", insulation),
+    ):  # fmt: skip
+        if value:
+            chosen = chosen[chosen[column] == value]
+    (kind,) = chosen["Boundary Type"]
+    rows = materials[(materials["Boundary Name"] == boundary) & (materials["Boundary Type"] == kind)]
+    return tuple(
+        _Layer(resistance * _U_METRIC_PER_US, capacity)
+        for resistance, capacity in zip(rows[_RESISTANCE], rows[_CAPACITY], strict=True)
+    )
+
+
+_RESISTANCE = "Resistance (m^2-K/W)"
+_CAPACITY = "Capacitance (kJ/m^2-K)"
+
+
+@functools.lru_cache(maxsize=1)
+def _load_library() -> tuple[pd.DataFrame, pd.DataFrame]:
+    return tuple(
+        load_csv(name, sub_folder="Envelope").fillna("")
+        for name in ("Envelope Boundary Types.csv", "Envelope Materials.csv")
+    )
+
+
+def _write_library(surfaces: dict[str, dict], folder: pathlib.Path) -> dict[str, str]:
+    """Writes the layers of the surfaces as a library that holds nothing else, and returns OCHRE's names for its files.
+
+    This is how OCHRE accepts assemblies that its own library lacks.
+    """
+    layers = [(name, layer) for name, surface in surfaces.items() for layer in surface.get("Layers", ())]
+    materials = pd.DataFrame(
+        {
+            "Boundary Name": [name for name, _ in layers],
+            "Boundary Type": "custom",
+            _RESISTANCE: [layer.insulation_r / _U_METRIC_PER_US for _, layer in layers],
+            _CAPACITY: [layer.capacity_kj_per_m2_k for _, layer in layers],
+        }
+    )
+    totals = materials.groupby("Boundary Name", as_index=False)[_RESISTANCE].sum()
+    assemblies = pd.DataFrame(
+        {
+            "Boundary Name": totals["Boundary Name"],
+            "Boundary Type": "custom",
+            "Assembly R Value": totals[_RESISTANCE] * _U_METRIC_PER_US,
+        }
+    )
+    files = {"boundary_types_file": assemblies, "materials_file": materials}
+    for name, table in files.items():
+        table.to_csv(folder / f"{name}.csv", index=False)
+    return {name: str(folder / f"{name}.csv") for name in files}
+
+
+def _describe_surface(areas_ft2, azimuths=None, **properties) -> dict:
     surface = {"Area (m^2)": [area * _M2_PER_FT2 for area in areas_ft2]}
     if azimuths is not None:
         surface["Azimuth (deg)"] = list(azimuths)
     names = {
-        "insulation": "Insulation Details",
-        "finish": "Finish Type",
-        "construction": "Construction Type",
+        "layers": "Layers",
         "u_value": "U Factor (W/m^2-K)",
         "solar_heat_gain": "SHGC (-)",
         "shading": "Shading Fraction (-)",
         "tilt": "Tilt (deg)",
     }
-    return surface | {names[key]: value for key, value in construction.items()}
+    return surface | {names[key]: value for key, value in properties.items()}
 
 
 def _get_solar_heat_gain(glazing: WindowType | float) -> float:
@@ -247,7 +360,7 @@ def _get_solar_heat_gain(glazing: WindowType | float) -> float:
 
 
 def _create_boundaries(zone: Zone) -> dict[str, dict]:
-    """Lists the surfaces of a zone, each with the assembly from OCHRE's library that matches it."""
+    """Lists the surfaces of a zone, each with its layers."""
     foundation = zone.foundation
     windows = [(item, item.glazing or zone.glazing) for item in zone.heated_openings if item.kind == "window"]
     door_ft2 = sum(item.area_ft2 for item in zone.heated_openings if item.kind == "door")
@@ -269,20 +382,24 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
     # The sides share the walls equally. Their orientation hardly matters, because little sun passes an opaque wall.
     sides = _AZIMUTHS.values()
     describe = _describe_surface
-    siding = {"finish": "wood siding"}
+    walls = zone.walls
     surfaces = {
         "Exterior Wall": describe(
-            [wall_ft2 / 4] * 4, sides, construction="WoodStud", **siding,
-            insulation=_choose(_WALLS, zone.walls.cavity_r + zone.walls.foam_board_r),
+            [wall_ft2 / 4] * 4, sides,
+            layers=_create_wall_layers(walls.cavity_r, walls.stud_depth_in, walls.foam_board_r),
         ),
-        "Attic Floor": describe([zone.footprint_ft2], insulation=_choose(_ATTICS, zone.attic.insulation_r)),
-        "Attic Wall": describe([gable_ft2] * 2, (90, 270), construction="WoodStud", **siding, insulation="Est. R-3.1"),
+        "Attic Floor": describe(
+            [zone.footprint_ft2], layers=_adjust_layers(zone.attic.insulation_r, _ATTICS, "Attic Floor")
+        ),
+        "Attic Wall": describe(
+            [gable_ft2] * 2, (90, 270), layers=_load_layers("Attic Wall", "WoodStud", "wood siding", "Est. R-3.1")
+        ),
         "Attic Roof": describe(
-            [roof_ft2 / 2] * 2, (0, 180), construction="Pitched", finish="asphalt or fiberglass shingles",
-            tilt=_ROOF_PITCH_DEG,
+            [roof_ft2 / 2] * 2, (0, 180), tilt=_ROOF_PITCH_DEG,
+            layers=_load_layers("Attic Roof", "Pitched", "asphalt or fiberglass shingles"),
         ),
-        "Interior Wall": describe([zone.floor_area_ft2]),
-        "Indoor Furniture": describe([0.4 * zone.floor_area_ft2]),
+        "Interior Wall": describe([zone.floor_area_ft2], layers=_load_layers("Interior Wall")),
+        "Indoor Furniture": describe([0.4 * zone.floor_area_ft2], layers=_load_layers("Indoor Furniture")),
     }  # fmt: skip
     if window_ft2:
         weighted = [(item.area_ft2, glazing) for item, glazing in windows] + [(unlisted_ft2, zone.glazing)]
@@ -294,29 +411,35 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
             solar_heat_gain=solar_heat_gain, shading=_SHADING,
         )  # fmt: skip
     if door_ft2:
-        surfaces["Door"] = describe([door_ft2], [0], insulation="R-2.1")
+        surfaces["Door"] = describe([door_ft2], [0], layers=_load_layers("Door", insulation="R-2.1"))
     if zone.shared_wall_ft:
         neighbor_ft2 = zone.shared_wall_ft * zone.height_ft - zone.wall_above_neighbor_ft2
-        surfaces["Adjacent Wall"] = describe([neighbor_ft2], construction="WoodStud")
+        surfaces["Adjacent Wall"] = describe([neighbor_ft2], layers=_load_layers("Adjacent Wall", "WoodStud"))
 
     if foundation.kind is FoundationType.SLAB:
-        surfaces["Floor"] = describe([zone.footprint_ft2], insulation=_choose(_SLABS, foundation.wall_r))
+        surfaces["Floor"] = describe([zone.footprint_ft2], layers=_adjust_layers(foundation.wall_r, _SLABS, "Floor"))
     else:
+        kind = _FOUNDATION_NAMES[foundation.kind]
         surfaces |= {
             "Foundation Ceiling": describe(
-                [zone.footprint_ft2], insulation=_choose(_FLOORS, foundation.floor_insulation_r)
+                [zone.footprint_ft2],
+                layers=_adjust_layers(foundation.floor_insulation_r, _FLOORS, "Foundation Ceiling"),
             ),
-            "Foundation Floor": describe([zone.footprint_ft2], insulation="Uninsulated"),
+            "Foundation Floor": describe(
+                [zone.footprint_ft2], layers=_load_layers("Foundation Floor", insulation="Uninsulated")
+            ),
             "Foundation Wall": describe(
-                [zone.exposed_perimeter_ft * foundation.depth_ft], construction=_FOUNDATION_NAMES[foundation.kind],
-                insulation=_choose(_FOUNDATION_WALLS, foundation.wall_r),
+                [zone.exposed_perimeter_ft * foundation.depth_ft],
+                layers=_adjust_layers(foundation.wall_r, _FOUNDATION_WALLS, "Foundation Wall", kind),
             ),
             # OCHRE has no foundation wall above the ground. It treats that part as the edge of the floor framing.
             "Rim Joist": describe(
-                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4, sides, **siding,
-                insulation=_choose(_RIM_JOISTS, foundation.wall_r),
+                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4, sides,
+                layers=_adjust_layers(foundation.wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
             ),
-            "Foundation Furniture": describe([0.4 * zone.footprint_ft2]),
+            "Foundation Furniture": describe(
+                [0.4 * zone.footprint_ft2], layers=_load_layers("Foundation Furniture")
+            ),
         }  # fmt: skip
     for name, surface in surfaces.items():
         surface["Exterior Zone"] = "Outdoor" if name in _OUTDOOR_SURFACES else "Elsewhere"
@@ -409,20 +532,22 @@ class ZoneSimulation:
         weather = pd.concat([weather, weather.iloc[-1:]])
         # OCHRE cannot simulate across New Year's Day, and once the sun is known, the date no longer matters.
         weather.index = pd.date_range("2001-01-01", periods=len(weather), freq="h")
-        self._envelope = Envelope(
-            zones=_create_spaces(zone, air_changes_at_50_pa),
-            boundaries=boundaries,
-            location=site.location,
-            schedule=weather,
-            initial_schedule=weather.iloc[0].to_dict(),
-            initial_temp_setpoint=(ROOM_TEMP_F - 32) / 1.8,
-            start_time=weather.index[0].to_pydatetime(),
-            time_res=datetime.timedelta(hours=1),
-            duration=datetime.timedelta(hours=len(weather) - 1),
-            save_results=False,
-            main_sim_name="house",
-            verbosity=0,
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            self._envelope = Envelope(
+                zones=_create_spaces(zone, air_changes_at_50_pa),
+                boundaries=boundaries,
+                location=site.location,
+                schedule=weather,
+                initial_schedule=weather.iloc[0].to_dict(),
+                initial_temp_setpoint=(ROOM_TEMP_F - 32) / 1.8,
+                start_time=weather.index[0].to_pydatetime(),
+                time_res=datetime.timedelta(hours=1),
+                duration=datetime.timedelta(hours=len(weather) - 1),
+                save_results=False,
+                main_sim_name="house",
+                verbosity=0,
+                **_write_library(boundaries, pathlib.Path(folder)),
+            )
         self._rooms = self._envelope.indoor_zone
         self._rooms.open_window_area = None  # Nobody opens a window.
         self._basement = (
@@ -732,10 +857,10 @@ class HouseSimulation:
             )
             if self._heaters is not None:
                 unmet[:, hour] = wanted
-            for i, (heater, zones) in enumerate(heaters):
+            for i, (_, zones) in enumerate(heaters):
                 missing = unmet[zones, hour]
-                # A heater that keeps up brings its zones from where they are to their settings during the hour. One that
-                # cannot leaves them about where they are.
+                # A heater that keeps up warms its zones to their settings during the hour. One that cannot leaves them
+                # about where they are.
                 inlet_temp_f = _average_temp(start_temps_f[zones], missing)
                 if missing.sum() <= np.interp(inlet_temp_f, _INLET_TEMPS_F, max_heats[i][hour]):
                     inlet_temp_f = _average_temp((start_temps_f[zones] + setting_f[zones, hour]) / 2, missing)

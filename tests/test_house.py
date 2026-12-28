@@ -141,6 +141,48 @@ def test_small_heat_pump_lets_the_house_cool():
 OTHER_ZONE = dataclasses.replace(ZONE, name="other")
 
 
+def _compute_part(part, **changes):
+    return compute_steady_loss(dataclasses.replace(ZONE, **changes), LEAKAGE)[part]
+
+
+@pytest.mark.parametrize("cavity_r, stud_depth_in, foam_board_r", [(11, 3.5, 0), (13, 3.5, 5), (21, 5.5, 10)])
+def test_every_improvement_of_a_wall_lowers_its_loss(cavity_r, stud_depth_in, foam_board_r):
+    def compute(*construction):
+        return _compute_part("walls", walls=WallConstruction(*construction))
+
+    loss = compute(cavity_r, stud_depth_in, foam_board_r)
+    assert compute(cavity_r + 1, stud_depth_in, foam_board_r) < loss
+    assert compute(cavity_r, stud_depth_in + 1, foam_board_r) < loss
+    assert compute(cavity_r, stud_depth_in, foam_board_r + 1) < loss
+
+
+def test_wall_loss_matches_its_layers():
+    # Siding, sheathing, gypsum and the films of air come to about R-3.4. The rest is the studs beside R-20, plus foam.
+    studs = 1 / (0.22 / (5.5 * 1.25) + 0.78 / 20)
+    expected = ZONE.gross_wall_area_ft2 * 0.85 * (68 - 25) / (3.4 + studs + 20)
+    loss = _compute_part(
+        "walls", walls=WallConstruction(20, 5.5, 20), openings=(), unlisted_windows=UnlistedWindows(1.0, 0.15)
+    )
+    assert loss == pytest.approx(expected, rel=0.05)
+
+
+@pytest.mark.parametrize("kind", FoundationType)
+def test_every_step_of_insulation_lowers_the_loss(kind):
+    steps = (0, 3, 6, 9, 12, 13, 15, 19, 25, 40, 60)
+    foundation = FoundationConstruction(kind, floor_height_ft=1.0, depth_ft=6.0, wall_r=0.0, floor_insulation_r=0.0)
+    by_wall = [
+        _compute_part("foundation", foundation=dataclasses.replace(foundation, wall_r=float(r))) for r in steps[:-2]
+    ]
+    by_attic = [_compute_part("ceilings", attic=AtticConstruction(float(r))) for r in steps]
+    assert np.all(np.diff(by_wall) < 0) and np.all(np.diff(by_attic) < 0)
+    if kind is not FoundationType.SLAB:
+        by_floor = [
+            _compute_part("foundation", foundation=dataclasses.replace(foundation, floor_insulation_r=float(r)))
+            for r in steps
+        ]
+        assert np.all(np.diff(by_floor) < 0)
+
+
 def _run_house(zones, heaters, setting_f=68.0, outdoor_temp_f=0.0, warmup_h=48, hour_count=24):
     building = Building(zones, air_changes_at_50_pa=LEAKAGE)
     site = create_steady_site(outdoor_temp_f, hour_count=warmup_h + hour_count + 4)
@@ -242,7 +284,7 @@ def test_measured_air_leakage():
 def test_wide_leaky_house_without_insulation_settles():
     zone = dataclasses.replace(
         ZONE, width_ft=41, length_ft=99, stories=2, foundation=_create_foundation(FoundationType.HEATED_BASEMENT),
-        walls=WallConstruction(cavity_r=0), attic=AtticConstruction(insulation_r=0),
+        walls=WallConstruction(cavity_r=0, stud_depth_in=3.5), attic=AtticConstruction(insulation_r=0),
     )  # fmt: skip
     assert 1_500 < sum(compute_steady_loss(zone, 15.0).values()) / 68 < 2_600
 

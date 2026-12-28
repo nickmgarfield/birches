@@ -22,7 +22,7 @@ This paper asks two questions. How well does OCHRE predict measured houses? Does
 
 OCHRE represents each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately. We build one such model for each zone of a house, from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
 
-OCHRE offers insulation in fixed steps, such as R-11, R-15 and R-19 in a wall. We take the nearest. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so we estimate it from cloud cover.
+OCHRE offers insulation in fixed steps, such as R-7, R-15 and R-19 in a wall, and has no assembly for a wall better than R-19. We therefore compute the layers of each wall. Studs and the insulation between them conduct heat side by side, and foam over the studs adds its full resistance. We set the share of the wall that is framing (22%) and the resistance of an empty cavity (R-1.2) so that the result matches OCHRE's five walls, which it does within 3%. For ceilings, floors and foundations, we interpolate between OCHRE's assemblies and extend the trend beyond the best of them. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so we estimate it from cloud cover.
 
 If the meter gives the heat loss of a zone, we scale the simulated zone to match. A zone that loses 10% more heat also stores 10% more.
 
@@ -50,11 +50,11 @@ To test the planner, we invented a house: two stories of 28 by 32 ft with a wood
 
 ### Measured houses
 
-The mean error over the six measurements was 12%, and the errors ranged from -18 to 17% (Figure 1). OCHRE underestimated all three manufactured houses. It overestimated the improved stages of the wood-frame house, where a furnace warmed the basement, which the simulation leaves out.
+The mean error over the six measurements was 12%, and the errors ranged from -19 to 17% (Figure 1). OCHRE underestimated all three manufactured houses. It overestimated the improved stages of the wood-frame house, where a furnace warmed the basement, which the simulation leaves out.
 
 ![Predicted and measured heat loss of whole houses](figures/whole_houses.png)
 
-*Figure 1. OCHRE predicts the heat loss of four houses within 18%, given their air leakage. The line marks perfect agreement.*
+*Figure 1. OCHRE predicts the heat loss of four houses within 19%, given their air leakage. The line marks perfect agreement.*
 
 For air leakage, the mean error was 22%, with almost no bias on average (Figure 2). The largest misses were a house in a very windy place, underestimated by 61%, and one overestimated by 71%.
 
