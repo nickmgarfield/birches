@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from model.combustion import NATURAL_GAS, PROPANE, compute_dew_point, compute_flue_loss
-from model.ducts import DuctSystem
+from model.ducts import DuctLocation, DuctSystem
 from model.propane import CondensingBoiler, PropaneFurnace
 from model.units import BTU_PER_KWH
 from studies import validate_ducts
@@ -55,6 +55,26 @@ def test_boiler_defaults_match_the_fit():
 def test_boiler_in_another_home_is_predicted():
     predicted = validate_ducts.predict_ithaca(CondensingBoiler(85_000, fuel=NATURAL_GAS))
     assert predicted == pytest.approx(validate_ducts.ITHACA_COMBUSTION_EFFICIENCY, abs=0.015)
+
+
+@pytest.mark.parametrize("location", DuctLocation)
+@pytest.mark.parametrize("nominal_heat_btu_per_h", [30_000, 60_000, 100_000])
+def test_furnace_never_gives_negative_results(location, nominal_heat_btu_per_h):
+    ducts = DuctSystem.from_house(2_400, location)
+    furnace = PropaneFurnace(nominal_heat_btu_per_h, 0.95, ducts=ducts)
+    loads_btu_per_h = np.array([0.0, 5_000.0, 40_000.0])
+    result = furnace.run_at_load(loads_btu_per_h, np.arange(-20.0, 61.0, 10.0)[:, np.newaxis])
+    assert np.all(np.array(result) >= 0)
+    np.testing.assert_allclose(result.heat_btu_per_h + result.unmet_load_btu_per_h - loads_btu_per_h, 0, atol=1e-6)
+
+
+def test_furnace_runs_nonstop_when_its_ducts_lose_everything():
+    furnace = PropaneFurnace(40_000, 0.95, ducts=DuctSystem.from_house(2_000, DuctLocation.ATTIC))
+    result = furnace.run_at_load([0.0, 10_000.0], -10.0)
+    assert furnace.compute_max_heat(-10.0) == 0
+    np.testing.assert_array_equal(result.heat_btu_per_h, 0)
+    np.testing.assert_array_equal(result.unmet_load_btu_per_h, [0, 10_000])
+    assert result.fuel_btu_per_h[0] == 0 and result.fuel_btu_per_h[1] > 40_000
 
 
 def test_boiler_prefers_cool_water():

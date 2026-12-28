@@ -139,6 +139,9 @@ class DuctSystem:
     def run(self, heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> DuctOperatingPoint:
         """Computes the losses while the fan runs steadily.
 
+        The losses can exceed the heat, which makes the efficiencies negative, when bare ducts in an attic meet a small
+        furnace and very cold weather. No test covers uninsulated attic ducts, so take such results as a warning only.
+
         Args:
             heat_btu_per_h: Heat that the furnace or heat pump adds to the air.
             airflow_cfm: Airflow at the fan.

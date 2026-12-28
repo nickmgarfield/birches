@@ -81,13 +81,16 @@ class PropaneFurnace:
         return EnergySource.PROPANE
 
     def compute_max_heat(self, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat that reaches the rooms, after the losses of the ducts."""
+        """Computes the most heat that reaches the rooms, after the losses of the ducts.
+
+        Zero where the ducts lose more than the furnace gives, as long bare ducts in a cold attic can.
+        """
         if self.ducts is None:
             return np.full(
                 np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.nominal_heat_btu_per_h)
             )
         ducts = self.ducts.run(self.nominal_heat_btu_per_h, self.airflow_cfm, outdoor_temp_f, room_temp_f)
-        return self.nominal_heat_btu_per_h * ducts.distribution_efficiency
+        return self.nominal_heat_btu_per_h * np.maximum(ducts.distribution_efficiency, 0.0)
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
@@ -98,7 +101,8 @@ class PropaneFurnace:
             room_temp_f: Room temperature, which affects only the ducts.
 
         Returns:
-            Performance averaged over the burner's on and off periods. The heat is what benefits the house.
+            Performance averaged over the burner's on and off periods. The heat is what benefits the house. If the ducts
+            lose all of it, the furnace runs without a break and the whole load is unmet.
 
         Raises:
             ValueError: A load is negative.
@@ -108,8 +112,16 @@ class PropaneFurnace:
         )
         if np.any(load_btu_per_h < 0):
             raise ValueError("Loads must not be negative.")
-        on_fraction = np.minimum(load_btu_per_h / max_heat_btu_per_h, 1.0)
-        heat_btu_per_h = on_fraction * max_heat_btu_per_h
+        on_fraction = np.minimum(
+            np.divide(
+                load_btu_per_h,
+                max_heat_btu_per_h,
+                out=np.where(load_btu_per_h > 0, 1.0, 0.0),
+                where=max_heat_btu_per_h != 0,
+            ),
+            1.0,
+        )
+        heat_btu_per_h = np.minimum(load_btu_per_h, max_heat_btu_per_h)
         power_kw = on_fraction * self.fan_power_kw_per_cfm * self.airflow_cfm
         # The fan's electricity also ends up as heat in the air, so the burner supplies a little less.
         fuel_btu_per_h = (on_fraction * self.nominal_heat_btu_per_h - power_kw * BTU_PER_KWH) / (
