@@ -51,15 +51,18 @@ def main():
     x = features(load())
     res = run(x)
     print(
-        f"{'':28s}{'hourly R2':>10}{'daily R2':>10}{'daily miss':>12}{'bias':>7}   (miss and bias in thousands of Btu/day)"
+        f"{'':28s}{'hourly R2':>10}{'daily R2':>10}{'daily miss':>12}{'bias':>7}"
+        "   (miss and bias in thousands of Btu/day)"
     )
     for c in res.columns[3:7]:
         g = res.groupby("date").agg(y=("y", "sum"), p=(c, "sum"), n=("y", "size")).query("n >= 23") * BTU_PER_KWH / 1000
         print(
-            f"{c:28s}{r2(res.y, res[c]):10.2f}{r2(g.y, g.p):10.2f}{(g.y - g.p).abs().mean():12.1f}{(g.p - g.y).mean():7.1f}"
+            f"{c:28s}{r2(res.y, res[c]):10.2f}{r2(g.y, g.p):10.2f}"
+            f"{(g.y - g.p).abs().mean():12.1f}{(g.p - g.y).mean():7.1f}"
         )
     print(
-        f"Average day: {g.y.mean():.0f} thousand Btu. 10-90% hourly band holds {((res.y >= res.lo) & (res.y <= res.hi)).mean():.0%} of hours."
+        f"Average day: {g.y.mean():.0f} thousand Btu. "
+        f"10-90% hourly band holds {((res.y >= res.lo) & (res.y <= res.hi)).mean():.0%} of hours."
     )
 
 

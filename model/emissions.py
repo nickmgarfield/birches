@@ -1,8 +1,8 @@
 """Greenhouse gases from heating: carbon dioxide, methane and nitrous oxide, as lb of equivalent CO2 over 100 years.
 
 Emissions are those of burning the fuel and of generating the electricity. Leaks and energy use before the fuel reaches
-the house are not included. Scientists disagree about how to count the CO2 from wood, so WoodCarbon offers three published
-answers. The sources are compared in docs/emissions.md.
+the house are not included. Scientists disagree about how to count the CO2 from wood, so WoodCarbon offers three
+published answers. The sources are compared in docs/emissions.md.
 
 Typical usage example:
 
@@ -21,8 +21,8 @@ from model.units import LB_PER_KG
 _BTU_PER_MMBTU = 1e6
 _G_PER_KG = 1000
 
-# Warming by a gas over 100 years, relative to the same mass of CO2. From the Fifth Assessment Report of the IPCC, as used
-# in the Emission Factors Hub of EPA (2025),
+# Warming by a gas over 100 years, relative to the same mass of CO2. From the Fifth Assessment Report of the IPCC, as
+# used in the Emission Factors Hub of EPA (2025),
 # https://www.epa.gov/system/files/documents/2025-01/ghg-emission-factors-hub-2025.pdf.
 _METHANE_WARMING = 28
 _NITROUS_OXIDE_WARMING = 265
@@ -36,8 +36,8 @@ class _FuelGases(NamedTuple):
     nitrous_oxide_g: float
 
 
-# CO2 is from the Emission Factors Hub, Table 1. The other gases are the residential values in Table A-66 of the Inventory
-# of US Greenhouse Gas Emissions and Sinks 1990-2022, Annex 3,
+# CO2 is from the Emission Factors Hub, Table 1. The other gases are the residential values in Table A-66 of the
+# Inventory of US Greenhouse Gas Emissions and Sinks 1990-2022, Annex 3,
 # https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-annex-3-additional-source-or-sink-categories-part-a.pdf,
 # in g per GJ of lower heating value. They are converted as that report does: 1.0551 GJ per million Btu, and a lower
 # heating value of 0.95 of the higher for oil and propane, and 0.90 for gas and wood.
@@ -48,14 +48,14 @@ _FUEL_GASES = {
     EnergySource.WOOD: _FuelGases(93.80, methane_g=285.0, nitrous_oxide_g=3.8),
 }
 
-# Emissions per kWh at the outlet, from the New England rows of the Emission Factors Hub, Table 6 (eGRID2023), with its 4.2%
-# loss in the wires. The average suits a yearly footprint. The marginal value is for plants that follow demand, and suits the
-# question of what one more or one less kWh changes this year.
+# Emissions per kWh at the outlet, from the New England rows of the Emission Factors Hub, Table 6 (eGRID2023), with its
+# 4.2% loss in the wires. The average suits a yearly footprint. The marginal value is for plants that follow demand, and
+# suits the question of what one more or one less kWh changes this year.
 NEW_ENGLAND_GRID_LB_PER_KWH = 0.565
 NEW_ENGLAND_MARGINAL_GRID_LB_PER_KWH = 0.928
 
-# Warming over 100 years by a pulse of CO2 from wood, relative to fossil CO2, if the forest takes the years below to grow
-# back. Cherubini et al. (2011), https://doi.org/10.1111/j.1757-1707.2011.01102.x.
+# Warming over 100 years by a pulse of CO2 from wood, relative to fossil CO2, if the forest takes the years below to
+# grow back. Cherubini et al. (2011), https://doi.org/10.1111/j.1757-1707.2011.01102.x.
 _REGROWTH_YEARS = (1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 _REGROWTH_WARMING = (0.00, 0.04, 0.08, 0.12, 0.16, 0.21, 0.25, 0.30, 0.34, 0.39, 0.43)
 
@@ -68,7 +68,8 @@ class WoodCarbon(enum.Enum):
     """Ways to count the CO2 from burning wood. Methane and nitrous oxide count in all of them.
 
     Attributes:
-        NEUTRAL: None of it counts here, because national inventories count it as a loss of forest. IPCC guidelines (2006).
+        NEUTRAL: None of it counts here, because national inventories count it as a loss of forest. From the IPCC
+            guidelines (2006).
         REGROWTH: The share counts that warms the climate before the forest has grown back. Cherubini et al. (2011).
         STACK: All of it counts, as for a fossil fuel, unless the wood is known to be extra growth. Searchinger et al.
             (2009), https://doi.org/10.1126/science.1178797.

@@ -2,8 +2,8 @@
 
 Usage: python -m studies.create_example path/to/noaa_folder
 
-The folder holds the hourly observations of Augusta State Airport, Maine, for 2022 to 2025, from the Global Hourly dataset of
-the National Oceanic and Atmospheric Administration: 2022.csv from
+The folder holds the hourly observations of Augusta State Airport, Maine, for 2022 to 2025, from the Global Hourly
+dataset of the National Oceanic and Atmospheric Administration: 2022.csv from
 https://noaa-global-hourly-pds.s3.amazonaws.com/2022/72618514605.csv, and so on.
 
 The meter is invented. The simulator heats the example house through those winters with its heat pumps and with fires on
@@ -106,8 +106,8 @@ def main() -> None:
     _save(
         convert_weather(pathlib.Path(sys.argv[1])),
         "weather.csv",
-        "Hourly weather at Augusta State Airport, Maine, from the Global Hourly dataset of NOAA. Times are UTC, temperature is",
-        "in C, relative humidity in %, wind in km/h and cloud cover in eighths of the sky.",
+        "Hourly weather at Augusta State Airport, Maine, from the Global Hourly dataset of NOAA. Times are UTC,",
+        "temperature is in C, relative humidity in %, wind in km/h and cloud cover in eighths of the sky.",
     )
     settings = Settings.load(EXAMPLE_DIR / "house.toml")
     # The truth is the construction. The metered heat loss is what the programs should find.

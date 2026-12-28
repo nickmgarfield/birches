@@ -1,8 +1,8 @@
 """What all heating equipment has in common.
 
-Every heater answers the same two questions: how much heat can it deliver, and what does it use to meet a load? Code that
-compares equipment, such as the planner in heating/, therefore needs no knowledge of the kinds. Whatever belongs to an
-installation, such as the ducts of a furnace, is an attribute of the heater.
+Every heater answers the same two questions: how much heat can it deliver, and what does it use to meet a load? Code
+that compares equipment, such as the planner in heating/, therefore needs no knowledge of the kinds. Whatever belongs to
+an installation, such as the ducts of a furnace, is an attribute of the heater.
 
 Typical usage example:
 

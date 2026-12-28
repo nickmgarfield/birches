@@ -1,8 +1,8 @@
 """Connects the planner to the simulated house of model.house.
 
-The planner tries hundreds of schedules, so it does not run the simulator for each. It needs only what the simulator says
-about one day: the heat that holds the usual temperature, and how the rooms respond to more or less of it. Both go into
-a Day. simulate_plan() then runs the chosen schedule through the simulator, with the real heaters and thermostats.
+The planner tries hundreds of schedules, so it does not run the simulator for each. It needs only what the simulator
+says about one day: the heat that holds the usual temperature, and how the rooms respond to more or less of it. Both go
+into a Day. simulate_plan() then runs the chosen schedule through the simulator, with the real heaters and thermostats.
 
 Typical usage example:
 
@@ -48,8 +48,8 @@ class Day(NamedTuple):
         hours: Local hour of the day, from 0 to 23.
         held_heat_btu_per_h: Heat that holds each zone at the usual temperature.
         held_temp_f: Temperature of each zone with that heat, at the end of each hour. The sun can raise it.
-        heat_response_f: Rise of each zone at the end of the first, second and later hours, per Btu/h supplied during the
-            first hour alone.
+        heat_response_f: Rise of each zone at the end of the first, second and later hours, per Btu/h supplied during
+            the first hour alone.
         stove_response_f: The same for heat from the stove, part of which is radiated.
         heat_response_sum_f: Sum of the first response over all time, one value for each zone.
         stove_response_sum_f: The same for the stove.

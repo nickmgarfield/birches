@@ -82,8 +82,8 @@ def create_test_houses() -> dict[tuple[str, str], Building]:
 def compare_houses() -> pd.DataFrame:
     """Compares the predicted and measured heat loss of whole houses in Btu/h per F.
 
-    Where the measured heat loss includes air leakage, the measured rate of it is added to the prediction. The comparison
-    thus tests the walls, ceilings, windows and floors.
+    Where the measured heat loss includes air leakage, the measured rate of it is added to the prediction. The
+    comparison thus tests the walls, ceilings, windows and floors.
     """
     results = load_table("envelope_houses.csv").set_index(["source", "house"])
     houses = create_test_houses()

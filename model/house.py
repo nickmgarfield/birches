@@ -2,8 +2,8 @@
 
 OCHRE (https://doi.org/10.1016/j.apenergy.2021.116732) divides every wall, floor and ceiling into layers that store
 heat. It traces the sun through each window to the surfaces it strikes, exchanges radiation among the surfaces, and
-models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone of
-a model.building.Building, and heats it with the equipment models of this package or with a stove.
+models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone
+of a model.building.Building, and heats it with the equipment models of this package or with a stove.
 
   ZoneSimulation   One zone, stepped through the weather with heat from any source.
   HouseSimulation  All zones, with heaters that follow the thermostats.
@@ -35,7 +35,6 @@ from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
-
 import pvlib
 
 
@@ -143,9 +142,9 @@ def create_site(hours: pd.DataFrame, latitude: float, longitude: float) -> Site:
     that of Erbs. The sky temperature is that of EnergyPlus.
 
     Args:
-        hours: Hourly temp in F, wspd in mph, rhum in percent and cloud between 0 and 1. The soil temperature follows from
-            the seasons in it, so a year or more is best. If the sun was measured, sun_global, sun_direct and sun_diffuse
-            in W/m2 replace the estimate.
+        hours: Hourly temp in F, wspd in mph, rhum in percent and cloud between 0 and 1. The soil temperature follows
+            from the seasons in it, so a year or more is best. If the sun was measured, sun_global, sun_direct and
+            sun_diffuse in W/m2 replace the estimate.
         latitude: Latitude in degrees.
         longitude: Longitude in degrees.
     """
@@ -281,7 +280,7 @@ def _adjust_layers(
     return layers
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _load_layers(boundary: str, construction: str = "", finish: str = "", insulation: str = "") -> tuple[_Layer, ...]:
     """Loads an assembly from OCHRE's library. Whatever is empty is not compared."""
     assemblies, materials = _load_library()
@@ -788,9 +787,15 @@ class HouseSimulation:
     """
 
     def __init__(
-        self, building: Building, site: Site, start=None, end=None, heaters: list[tuple[Heater, list[int]]] | None = None,
-        gains_btu_per_h: list[float] | None = None, sizes: list[float] | None = None,
-    ):  # fmt: skip
+        self,
+        building: Building,
+        site: Site,
+        start=None,
+        end=None,
+        heaters: list[tuple[Heater, list[int]]] | None = None,
+        gains_btu_per_h: list[float] | None = None,
+        sizes: list[float] | None = None,
+    ):
         """Creates the house. Every attribute of the building must be known.
 
         Args:
@@ -798,8 +803,8 @@ class HouseSimulation:
             site: Its weather.
             start: First hour, or None for that of the weather.
             end: Last hour, or None for that of the weather.
-            heaters: Heaters, each with the indices of the zones it heats. Where several heat the same zone, the first in
-                the list supplies what it can and the next ones the rest, as a heat pump and its backup do. A zone
+            heaters: Heaters, each with the indices of the zones it heats. Where several heat the same zone, the first
+                in the list supplies what it can and the next ones the rest, as a heat pump and its backup do. A zone
                 without a heater gets no heat. None delivers all the heat that the thermostats ask for.
             gains_btu_per_h: Heat from people and appliances in each zone.
             sizes: Heat loss of each zone relative to that of its description, such as a value derived from the meter. A

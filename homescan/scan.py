@@ -93,8 +93,8 @@ def scan(
 
     Args:
         address: Street address in the United States.
-        known: What the owner knows about the house. Its zones are the parts of the house, largest first, or empty. Their
-            sizes come from the laser scan.
+        known: What the owner knows about the house. Its zones are the parts of the house, largest first, or empty.
+            Their sizes come from the laser scan.
         metered_loss: Heat loss in Btu/h per F, if known from the meter. None uses that of the known zones, if any.
         overhang: Distance in feet from the walls to the edge of the roof, or None to assume a typical one.
         report: Function that is told what is happening.

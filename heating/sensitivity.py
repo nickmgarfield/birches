@@ -3,8 +3,8 @@
     python -m heating.sensitivity [--rate seasonal_heat_pump] [--percentile 25] [--stove-share 0.4]
 
 Imagines the house of house.toml with other floor areas and constructions, simulates each through the latest winter, and
-compares the best day without the stove with the same day plus a fire from 4 to 10 pm. The heating system stays the same.
-Takes about a minute.
+compares the best day without the stove with the same day plus a fire from 4 to 10 pm. The heating system stays the
+same. Takes about a minute.
 """
 
 import argparse
@@ -127,7 +127,7 @@ def _find_breakeven(results: pd.DataFrame) -> float | None:
 
 
 def set_heat_loss(building: Building, ua_btu_per_h_per_f: float, stove_share: float | None = None) -> Building:
-    """Replaces the heat loss of the house. The zones keep their shares, unless a share is given for that of the stove."""
+    """Replaces the heat loss of the house. The zones keep their shares, unless the stove zone is given one."""
     uas = compute_zone_ua(building)
     total = sum(uas.values())
     zones = []

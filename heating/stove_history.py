@@ -95,9 +95,9 @@ _START = HouseFit(500.0, 0.67, (0.5, 0.5, 0.5, 0.7), 0.6, 0.5, 0.08, 0.12)
 def simulate_loads(hours: pd.DataFrame, settings: Settings) -> pd.DataFrame:
     """Simulates the heat that each winter hour demands, and adds it to the table.
 
-    The new columns stove_load_f and other_load_f describe the zones with and without a stove. They hold the heat divided
-    by the heat loss per F, so they depend on the construction of a zone but not on its total heat loss. They exclude the
-    heat from people and appliances.
+    The new columns stove_load_f and other_load_f describe the zones with and without a stove. They hold the heat
+    divided by the heat loss per F, so they depend on the construction of a zone but not on its total heat loss. They
+    exclude the heat from people and appliances.
     """
     house = House(dataclasses.replace(settings, internal_gain_btu_per_h=0.0))
     known = hours[["kwh", "temp"]].notna().all(axis=1)

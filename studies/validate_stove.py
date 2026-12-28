@@ -1,7 +1,7 @@
 """Fits the wood stove model to laboratory tests and compares it with tests it has not seen.
 
-Running `python -m studies.validate_stove` prints the constants in model/stove.py and the accuracy of the model. It takes
-a few seconds. Errors are in percentage points of efficiency, unless stated otherwise.
+Running `python -m studies.validate_stove` prints the constants in model/stove.py and the accuracy of the model. It
+takes a few seconds. Errors are in percentage points of efficiency, unless stated otherwise.
 """
 
 import dataclasses

@@ -5,10 +5,10 @@ respond to more or less. The temperature of a zone is then
 
   held temperature + responses to all heat added or left out so far + responses to the stove
 
-The stove burns at a constant rate, whatever the temperature, and heats only its own zone. Heat pumps there stay off until
-the zone cools to their setting. The planner minimizes the cost of electricity, fuel and wood within the comfort limits.
-A plan cannot save money by handing over a cold house: heat missing from the rooms, walls and floors at the end of the day
-is charged at the average price of the day, and heat left over is credited.
+The stove burns at a constant rate, whatever the temperature, and heats only its own zone. Heat pumps there stay off
+until the zone cools to their setting. The planner minimizes the cost of electricity, fuel and wood within the comfort
+limits. A plan cannot save money by handing over a cold house: heat missing from the rooms, walls and floors at the end
+of the day is charged at the average price of the day, and heat left over is credited.
 
 Typical usage example:
 

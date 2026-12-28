@@ -70,8 +70,8 @@ _FROST_HEAT_FACTORS = (0.973, 0.96, 1.0)
 # and off. Midpoint of two measurements (https://doi.org/10.2172/1219231).
 _CYCLING_LOSS = 0.36
 
-# Electricity of the electronics and the heater of the compressor's oil while no heat is delivered. At about 30 F, twelve
-# ducted units drew from 0 to 80 W, with a median of about 39 W (read from Figure 56 of
+# Electricity of the electronics and the heater of the compressor's oil while no heat is delivered. At about 30 F,
+# twelve ducted units drew from 0 to 80 W, with a median of about 39 W (read from Figure 56 of
 # https://docs.nlr.gov/docs/fy23osti/84745.pdf). The ten ductless units in data/field_hours.csv that were idle for at
 # least 50 hours drew a median of 32 W. Federal rules allow new units 33 W on average (10 CFR 430.32).
 TYPICAL_IDLE_POWER_KW = 0.040

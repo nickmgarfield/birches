@@ -97,8 +97,8 @@ class FoundationConstruction:
 
     Attributes:
         kind: Basement, crawlspace or slab.
-        floor_height_ft: Height of the first floor above the ground. The foundation wall and the edge of the floor framing
-            both lose heat along this height, and are treated alike.
+        floor_height_ft: Height of the first floor above the ground. The foundation wall and the edge of the floor
+            framing both lose heat along this height, and are treated alike.
         depth_ft: Depth of the basement or crawlspace below the ground.
         wall_r: Insulation on the foundation wall.
         floor_insulation_r: Insulation below the first floor.

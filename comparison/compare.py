@@ -2,8 +2,8 @@
 
 Usage: python -m comparison.compare "address" [--year 1900] [--wood-carbon neutral|regrowth|stack]
 
-The web page of homescan shows the same costs, with prices that can be changed. Electricity is counted as in New England.
-For the ways to count wood, see docs/emissions.md.
+The web page of homescan shows the same costs, with prices that can be changed. Electricity is counted as in New
+England. For the ways to count wood, see docs/emissions.md.
 """
 
 import argparse
@@ -24,6 +24,9 @@ from studies import DATA_DIR
 _WOOD_CORD = 350.0
 FUELS = ("electricity_kwh", "gas_therm", "oil_gallon", "propane_gallon", "wood_cord")
 RANGE = ("low", "middle", "high")
+_REGIONS = (
+    "United States", "New England", "Central Atlantic", "Lower Atlantic", "Midwest", "Gulf Coast", "Rocky Mountain",
+)  # fmt: skip
 
 
 class LocalPrices(NamedTuple):
@@ -51,8 +54,8 @@ def load_prices(state: str) -> LocalPrices:
     areas = {
         fuel: row[area]
         for fuel, area in (("oil_gallon", "oil_area"), ("propane_gallon", "propane_area"), ("gas_therm", "gas_area"))
-        if row[area] in ("United States", "New England", "Central Atlantic", "Lower Atlantic", "Midwest", "Gulf Coast", "Rocky Mountain")
-    }  # fmt: skip
+        if row[area] in _REGIONS
+    }
     dollars = {fuel: float(row[fuel]) for fuel in FUELS if fuel in row} | {"wood_cord": _WOOD_CORD}
     return LocalPrices(dollars, areas, notes)
 
@@ -135,9 +138,8 @@ def main() -> None:
         raise SystemExit("There is no weather file for this county.")
     dollars = result["prices"]["dollars"]
     heat = result["heat_btu"]
-    print(
-        f"Heat needed in a year: {heat['middle'] / 1e6:.0f} million Btu ({heat['low'] / 1e6:.0f} to {heat['high'] / 1e6:.0f})"
-    )
+    low, middle, high = (heat[name] / 1e6 for name in RANGE)
+    print(f"Heat needed in a year: {middle:.0f} million Btu ({low:.0f} to {high:.0f})")
     rows = [
         (
             entry["name"],

@@ -1,8 +1,8 @@
 """Computes the heat loss of the house from its construction, and compares it with the value that the meter implies.
 
 Running `python -m heating.envelope [path/to/file.toml]` prints where the heat goes and what common improvements
-would save. The file, by default the one of the current house, describes the house in its table [building]. Attributes that it leaves out
-are taken from TYPICAL.
+would save. The file, by default the one of the current house, describes the house in its table [building]. Attributes
+that it leaves out are taken from TYPICAL.
 """
 
 import dataclasses

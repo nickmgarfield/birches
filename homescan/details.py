@@ -1,8 +1,8 @@
 """Finds porches, decks and chimneys in the laser scan, and places windows.
 
 Porches, decks and chimneys are measured. They are drawn but do not change the heat loss. Windows cannot be seen from
-above. They are measured on photos or entered by the user, and assumed on the other walls. Only their area matters for the
-heat loss.
+above. They are measured on photos or entered by the user, and assumed on the other walls. Only their area matters for
+the heat loss.
 """
 
 import dataclasses

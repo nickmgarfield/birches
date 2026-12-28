@@ -1,7 +1,7 @@
 """Measures how well the duct and propane models predict tests in homes and laboratories.
 
-Running `python -m studies.validate_ducts` prints the results. It takes a few seconds. Errors are predicted less measured,
-in percentage points.
+Running `python -m studies.validate_ducts` prints the results. It takes a few seconds. Errors are predicted less
+measured, in percentage points.
 """
 
 import dataclasses

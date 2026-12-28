@@ -9,8 +9,8 @@ The folder holds four files of the Energy Information Administration, all with p
   gas.xls            https://www.eia.gov/dnav/ng/xls/NG_PRI_SUM_A_EPG0_PRS_DMCF_M.xls
   electricity.xlsx   https://www.eia.gov/electricity/monthly/xls/table_5_06_b.xlsx
 
-Reading the .xls files needs the package xlrd. The weekly surveys of oil and propane leave out many states. Those get the
-average of the smallest surveyed region around them, and the file says which.
+Reading the .xls files needs the package xlrd. The weekly surveys of oil and propane leave out many states. Those get
+the average of the smallest surveyed region around them, and the file says which.
 """
 
 import pathlib
@@ -80,7 +80,8 @@ def main() -> None:
     for name, code in _STATES.items():
         oil_price, oil_area = _find_price(oil.iloc[-1], name, code)
         propane_price, propane_area = _find_price(propane.iloc[-1], name, code)
-        gas_price = gas_prices.get(name, float("nan")) / _THERMS_PER_THOUSAND_FT3
+        has_gas_price = pd.notna(gas_prices.get(name))
+        gas_price = gas_prices[name if has_gas_price else "U.S."] / _THERMS_PER_THOUSAND_FT3
         rows.append(
             {
                 "state": code,
@@ -89,8 +90,8 @@ def main() -> None:
                 "oil_area": oil_area,
                 "propane_gallon": round(propane_price, 2),
                 "propane_area": propane_area,
-                "gas_therm": round(gas_price if pd.notna(gas_price) else gas_prices["U.S."] / _THERMS_PER_THOUSAND_FT3, 2),
-                "gas_area": name if pd.notna(gas_price) else "United States",
+                "gas_therm": round(gas_price, 2),
+                "gas_area": name if has_gas_price else "United States",
             }
         )  # fmt: skip
     notes = [
