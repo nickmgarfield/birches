@@ -20,6 +20,7 @@ import pandas as pd
 import requests
 import shapely
 
+from comparison.compare import compare
 from homescan import construction, details, shape, sources
 from model.building import Building, Zone
 
@@ -140,9 +141,17 @@ def scan(
     walls = details.describe_walls(sections, angle)
     try:
         building_known = construction.describe_building(sections, known)
-        estimate = construction.estimate(building_known, homes, metered_loss)
+        estimate, examples = construction.estimate(building_known, homes, metered_loss)
     except ValueError as error:
         raise sources.ScanError(str(error)) from error
+
+    report("Simulating a year of heating")
+    typical_year = sources.load_typical_year(place)
+    heating = (
+        None if typical_year is None
+        else compare(examples, typical_year, place.latitude, place.longitude, place.state)
+        | {"gas_share": construction.compute_gas_share(homes)}
+    )  # fmt: skip
 
     report("Downloading the aerial photo")
     try:
@@ -160,6 +169,7 @@ def scan(
     return {
         "address": place.matched_address,
         "fit_share": fit_share,
+        "heating": heating,
         "is_good_fit": fit_share >= _GOOD_FIT_SHARE,
         "place": {
             "is_surveyed": is_surveyed,
@@ -210,7 +220,7 @@ def build_page(result: dict | None = None) -> str:
         return "data:text/javascript;base64," + base64.b64encode((folder / "vendor" / name).read_bytes()).decode()
 
     imports = {"three": encode("three.module.min.js"), "orbit-controls": encode("OrbitControls.js")}
-    imports |= {name: encode(f"../{name}.js") for name in ("building", "photo", "photo-panel")}
+    imports |= {name: encode(f"../{name}.js") for name in ("building", "costs", "photo", "photo-panel")}
     page = (folder / "index.html").read_text()
     # Escaping "<" keeps any text in the data from ending the script element.
     data = json.dumps(result).replace("<", "\\u003c")

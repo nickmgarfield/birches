@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'orbit-controls';
 import { roofHeight, toAlong, wallTop } from 'photo';
 import { createBuilding } from 'building';
+import { showCosts } from 'costs';
 import { createPanel, listTextures, loadState, saveState } from 'photo-panel';
 
 const $ = id => document.getElementById(id);
@@ -563,7 +564,7 @@ function showSteps(result) {
 function drawSteps() { for (const item of $('steps').children) for (const draw of item.draw || []) draw(); }
 
 function selectTab(name) {
-  for (const tab of ['house', 'photos', 'steps']) {
+  for (const tab of ['house', 'costs', 'photos', 'steps']) {
     $(`tab-${tab}`).setAttribute('aria-selected', tab === name);
     $(`panel-${tab}`).hidden = tab !== name;
   }
@@ -571,6 +572,8 @@ function selectTab(name) {
   if (name === 'photos') panel?.redraw();
 }
 $('tab-house').onclick = () => selectTab('house');
+$('tab-costs').onclick = () => selectTab('costs');
+$('cost-form').onsubmit = event => event.preventDefault();
 $('tab-photos').onclick = () => selectTab('photos');
 $('tab-steps').onclick = () => selectTab('steps');
 let resizing;
@@ -587,6 +590,7 @@ function show(result) {
   $('warning').hidden = !warnings.length;
   $('warning').textContent = warnings.join(' ');
   selectTab('house');
+  showCosts(result);
   showHouse(result);
   showFacts(result);
   showSteps(result);

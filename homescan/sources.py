@@ -9,7 +9,8 @@ Sources:
     Microsoft and local governments.
   USGS 3D Elevation Program: laser scans from aircraft, on Amazon's public data service.
   USGS NAIP: aerial photos.
-  NREL ResStock (https://resstock.nrel.gov): a statistical sample of the homes in each state.
+  NREL ResStock (https://resstock.nrel.gov): a statistical sample of the homes in each state, and the weather of a
+    typical year in each county.
 """
 
 import concurrent.futures
@@ -36,7 +37,7 @@ import urllib3
 CACHE_DIR = pathlib.Path(__file__).resolve().parents[1] / "data" / "homescan"
 FT_PER_M = 3.28084
 
-_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
+_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
 _LIDAR_INDEX_URL = "https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson"
 _PHOTO_URL = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage"
 _OVERTURE_BUCKET = "overturemaps-us-west-2/release"
@@ -44,6 +45,10 @@ _RESSTOCK_URL = (
     "https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/"
     "resstock_amy2018_release_2/metadata_and_annual_results/by_state/state%3D{state}/parquet/"
     "{state}_baseline_metadata_and_annual_results.parquet"
+)
+_COUNTY_WEATHER_URL = (
+    "https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/"
+    "resstock_tmy3_release_2/weather/state%3D{state}/G{state_code}0{county_code}0_TMY3.csv"
 )
 _TIMEOUT_S = 60
 _NOISE_CLASSES = (7, 18)
@@ -55,7 +60,7 @@ class ScanError(Exception):
 
 
 class Place(NamedTuple):
-    """Coordinates of an address, in degrees."""
+    """Coordinates of an address, in degrees. The county is its five-digit federal code, or empty if unknown."""
 
     matched_address: str
     number: str
@@ -63,6 +68,7 @@ class Place(NamedTuple):
     state: str
     longitude: float
     latitude: float
+    county: str = ""
 
 
 class LocalMap:
@@ -121,7 +127,11 @@ def _cached(name: str, url: str) -> pathlib.Path:
 
 def find_place(address: str) -> Place:
     """Finds the approximate coordinates of an address with the Census Bureau's geocoder."""
-    reply = _get(_GEOCODER_URL, address=address, benchmark="Public_AR_Current", format="json").json()
+    # The weather files use the counties of 2020.
+    reply = _get(
+        _GEOCODER_URL, address=address, benchmark="Public_AR_Current", vintage="Census2020_Current", layers="Counties",
+        format="json",
+    ).json()  # fmt: skip
     matches = reply["result"]["addressMatches"]
     if not matches:
         raise ScanError("The Census Bureau does not know this address. Try adding the town, state and ZIP code.")
@@ -130,7 +140,8 @@ def find_place(address: str) -> Place:
     line = matched.split(",")[0]
     number, _, street = line.partition(" ")
     point = match["coordinates"]
-    return Place(matched, number, street, parts["state"], point["x"], point["y"])
+    counties = match.get("geographies", {}).get("Counties") or [{}]
+    return Place(matched, number, street, parts["state"], point["x"], point["y"], counties[0].get("GEOID", ""))
 
 
 def _overture_filesystem() -> s3fs.S3FileSystem:
@@ -334,6 +345,17 @@ def load_state_homes(state: str) -> pd.DataFrame:
     path = _cached(f"resstock-{state}.parquet", _RESSTOCK_URL.format(state=urllib.parse.quote(state)))
     homes = pd.read_parquet(path)
     return homes[[name for name in homes if name.startswith("in.")]]
+
+
+def load_typical_year(place: Place) -> pd.DataFrame | None:
+    """Loads the hourly weather of a typical year in the county, or None if there is no file for it."""
+    if not re.fullmatch(r"[0-9]{5}", place.county) or not re.fullmatch(r"[A-Z]{2}", place.state):
+        return None
+    url = _COUNTY_WEATHER_URL.format(state=place.state, state_code=place.county[:2], county_code=place.county[2:])
+    try:
+        return pd.read_csv(_cached(f"weather-{place.county}.csv", url))
+    except requests.HTTPError:
+        return None
 
 
 def compute_distance_ft(first: Place, second: Place) -> float:

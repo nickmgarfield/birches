@@ -38,8 +38,8 @@ summer = 0.119590
 free_kwh = 50
 
 [location]             # used only for the angle of the sun
-latitude  = 43.65      # Portland, Maine, where the example weather was measured
-longitude = -70.3
+latitude  = 44.32      # Augusta, Maine, where the example weather was measured
+longitude = -69.8
 
 [comfort]
 usual    = 68          # the "do nothing" comparison setpoint

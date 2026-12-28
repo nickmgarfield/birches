@@ -115,15 +115,15 @@ For single-zone units, we took the range from the Maine study instead, because e
 
 ### What this means for a homeowner
 
-Table 4 applies the model to a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F, in the weather of Portland, Maine, over the year ending in June 2025. The house needs about 60 million Btu of heat. The same heat pump would use about 5,200 kWh if it performed as in the laboratory.
+Table 4 applies the model to a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F, in the weather of Augusta, Maine, over the year ending in June 2025. The house needs about 62 million Btu of heat. The same heat pump would use about 5,500 kWh if it performed as in the laboratory.
 
 *Table 4. Estimated heating electricity for an average Maine home.*
 
 | System | Typical COP | Range of COP | Typical electricity, kWh | Range, kWh |
 |---|---|---|---|---|
-| Ductless, single-zone | 3.3 | 2.7 to 3.8 | 5,300 | 4,600 to 6,500 |
-| Ductless, multi-zone | 2.4 | 1.9 to 3.4 | 7,200 | 5,200 to 9,400 |
-| Ducted | 2.5 | 2.0 to 2.8 | 7,100 | 6,200 to 8,900 |
+| Ductless, single-zone | 3.3 | 2.6 to 3.8 | 5,500 | 4,800 to 6,900 |
+| Ductless, multi-zone | 2.4 | 1.8 to 3.3 | 7,600 | 5,500 to 9,900 |
+| Ducted | 2.4 | 1.9 to 2.8 | 7,500 | 6,500 to 9,400 |
 
 *Ranges cover the middle half of installations. Resistance heat is not included.*
 

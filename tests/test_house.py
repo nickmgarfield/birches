@@ -11,7 +11,15 @@ from heating.envelope import TYPICAL
 from heating.house import House
 from heating.planner import Planner
 from heating.settings import Settings, System
-from model.building import Building, FoundationConstruction, FoundationType, UnlistedWindows, WindowOrDoor
+from model.building import (
+    AtticConstruction,
+    Building,
+    FoundationConstruction,
+    FoundationType,
+    UnlistedWindows,
+    WallConstruction,
+    WindowOrDoor,
+)
 from model.heat_pump import HeatPump
 from model.house import (
     PARTS,
@@ -105,7 +113,7 @@ def _create_winter_weather(day_count: int, cloud: float) -> pd.DataFrame:
 def test_sun_replaces_heat_and_new_year_is_no_obstacle():
     heat = {}
     for cloud in (0.0, 1.0):
-        site = create_site(_create_winter_weather(16, cloud), 43.65, -70.3)
+        site = create_site(_create_winter_weather(16, cloud), 44.32, -69.8)
         simulation = ZoneSimulation(ZONE, LEAKAGE, site)
         heat[cloud] = sum(simulation.step() for _ in simulation.index)
         assert len(simulation.index) == 16 * 24
@@ -173,3 +181,11 @@ def test_measured_houses_are_predicted_within_a_fifth():
 def test_measured_air_leakage():
     errors = validate_house.compare_air_leakage()["error_pct"]
     assert errors.abs().mean() < 26 and abs(errors.mean()) < 10
+
+
+def test_wide_leaky_house_without_insulation_settles():
+    zone = dataclasses.replace(
+        ZONE, width_ft=41, length_ft=99, stories=2, foundation=_create_foundation(FoundationType.HEATED_BASEMENT),
+        walls=WallConstruction(cavity_r=0), attic=AtticConstruction(insulation_r=0),
+    )  # fmt: skip
+    assert 1_500 < sum(compute_steady_loss(zone, 15.0).values()) / 68 < 2_600

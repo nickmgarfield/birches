@@ -4,8 +4,8 @@ Compares ways to heat a house: heat pumps, oil, propane and wood. The equipment 
 measurements, and the house is simulated by [OCHRE](https://github.com/NREL/OCHRE), from a national laboratory. Heat is in
 Btu, temperature in °F and money in dollars.
 
-This is a proof of concept. It plans the cheapest day of heating for one house, and estimates the heat loss of any US address
-from public data. It does not yet compare yearly costs for an address.
+This is a proof of concept. It estimates the heat loss of a US address from public data, and compares what a year of heating
+would cost there with each system. For one house in detail, it plans the cheapest day of heating.
 
 ## Try it
 
@@ -14,7 +14,8 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
     poetry install
     poetry run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
     poetry run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
-    poetry run python -m homescan.server                   # 3D model and heat loss from an address, in the browser
+    poetry run python -m homescan.server                   # 3D model and yearly costs for an address, in the browser
+    poetry run python -m comparison.compare "address"      # the yearly costs alone, as text
     poetry run python -m pytest tests
 
 ## What is where
@@ -22,6 +23,7 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
 | Folder | What it holds |
 |---|---|
 | `model/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses |
+| `comparison/` | Yearly cost of each heating system for one house |
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
 | `homescan/` | A 3D model and heat-loss estimate from an address |
 | `example/` | An invented house, with real weather and a simulated meter |
@@ -31,6 +33,16 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
 
 To describe your own house, copy `example/` to `my-house/`. Git ignores that folder. See `heating/README.md`.
 
+## How the yearly comparison works
+
+1. The scan gives a low, a middle and a high estimate of the heat loss. See `homescan/`.
+2. OCHRE heats each version to 68 °F through a typical year of weather in that county.
+3. Each system is sized for the house. The equipment models give the fuel and electricity it uses in every hour.
+4. Average prices for homes in the state turn that into dollars. You can change them on the page.
+
+It covers energy alone: no equipment, installation, service or hot water. Nobody has checked it against yearly bills yet.
+Prices are in `data/fuel_prices.csv`, and `studies/create_fuel_prices.py` updates them.
+
 ## The papers
 
 - [Heat pumps in the laboratory](docs/heat-pump-model.md)
@@ -39,3 +51,7 @@ To describe your own house, copy `example/` to `my-house/`. Git ignores that fol
 - [Wood stoves](docs/wood-stove-model.md)
 - [Ducts and propane](docs/ducts-and-propane.md)
 - [The house and the planner](docs/house-model.md)
+
+## License
+
+[MIT](LICENSE)

@@ -44,7 +44,7 @@ A schedule could appear to save money by leaving the walls cold for the next day
 
 We compared OCHRE with six measurements of heat loss: a wood-frame house near Washington, DC, in three stages of improvement [3], and three manufactured houses in Alabama [4]. Air leakage had been measured in both studies, so the comparison covers only conduction. A mobile home from a third study was left out, because OCHRE has no assemblies like its thin walls. For air leakage, we used ten homes with both a blower door test and a tracer gas measurement [5].
 
-To test the planner, we invented a house: two stories of 28 by 32 ft with a wood stove and two heat pumps, and a one-story addition with a third heat pump. We took every fifth day of the winter of 2024–25 in Portland, Maine. We left out two days on which the heat pumps could not hold 68 °F, because the schedules would then differ in comfort. For each of the other 28, we ran the planned thermostat settings through the full simulation, followed by a day at 68 °F that repays or uses the heat left in the walls. The saving is the difference from two days at 68 °F.
+To test the planner, we invented a house: two stories of 28 by 32 ft with a wood stove and two heat pumps, and a one-story addition with a third heat pump. We took every fifth day of the winter of 2024–25 in Augusta, Maine. Days on which the heat pumps could not hold 68 °F were left out, because the schedules would then differ in comfort. For each of the other 29, we ran the planned thermostat settings through the full simulation, followed by a day at 68 °F that repays or uses the heat left in the walls. The saving is the difference from two days at 68 °F.
 
 ## Results
 
@@ -64,7 +64,7 @@ For air leakage, the mean error was 22%, with almost no bias on average (Figure 
 
 ### Plans in the simulator
 
-The planner expected holding 68 °F to cost $9.36 per day, and the simulator $9.34. For the best thermostat settings, it expected a saving of $0.64 per day, and the simulator found $0.80 (Figure 3). An evening fire from 4 to 10 p.m. cost $2.03 per day more than it saved according to the planner, and $1.83 more according to the simulator. The planner is thus slightly pessimistic about both. The two agreed on every day whether a schedule pays.
+The planner expected holding 68 °F to cost $10.28 per day, and the simulator $10.27. For the best thermostat settings, it expected a saving of $0.67 per day, and the simulator found $0.84 (Figure 3). An evening fire from 4 to 10 p.m. cost $1.84 per day more than it saved according to the planner, and $1.64 more according to the simulator. The planner is thus slightly pessimistic about both. The two agreed on every day whether a schedule pays.
 
 ![Savings expected by the planner and found in the simulator](figures/plan_check.png)
 

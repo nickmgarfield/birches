@@ -79,7 +79,7 @@ def sunshine(index, cloud, lat, lon):
     return np.clip(elev, 0, 1) * (1 - 0.75 * np.nan_to_num(cloud, nan=0.5) ** 3.4)
 
 
-def features(d: pd.DataFrame, lat=43.65, lon=-70.3) -> pd.DataFrame:
+def features(d: pd.DataFrame, lat=44.32, lon=-69.8) -> pd.DataFrame:
     """d: UTC hourly temp (F), wspd (mph), rhum, cloud (0-1), kwh (NaN where unknown)."""
     x = d.copy()
     local = x.index.tz_convert(TZ)

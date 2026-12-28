@@ -97,6 +97,12 @@ def choose_similar_homes(homes: pd.DataFrame, year_built: int | None) -> tuple[p
     return similar, label
 
 
+def compute_gas_share(homes: pd.DataFrame) -> float:
+    """Computes the share of detached homes that heat with natural gas."""
+    detached, _ = choose_similar_homes(homes, None)
+    return float((detached["in.heating_fuel"] == "Natural Gas").mean())
+
+
 class Guess(NamedTuple):
     """One possible construction of a house.
 
@@ -298,7 +304,19 @@ def _summarize_construction(building: Building, completed: list[Building], weigh
     }
 
 
-def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None = None) -> dict:
+class Estimate(NamedTuple):
+    """What is likely about a house.
+
+    Attributes:
+        summary: Heat loss, its parts and the odds of each kind of construction, for the web page.
+        examples: Complete versions of the house with a low, middle and high heat loss.
+    """
+
+    summary: dict
+    examples: dict[str, Building]
+
+
+def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None = None) -> Estimate:
     """Estimates the heat loss of a house and the odds of each kind of construction.
 
     Args:
@@ -325,11 +343,17 @@ def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None
         [[zone.unlisted_windows.window_share for zone in house.zones] for house in completed]
     )
     topics = ("Walls", "Attic", "Windows and doors", "Foundation", "Air leaks")
-    return {
+    quantiles = {name: _compute_quantile(totals, weights, share) for name, share in _RANGE.items()}
+    # The versions of the house that the meter rules out are no examples of it.
+    distance = {
+        name: np.where(weights >= weights.mean() / 10, abs(totals - value), np.inf) for name, value in quantiles.items()
+    }
+    examples = {name: completed[int(np.argmin(values))] for name, values in distance.items()}
+    summary = {
         "similar_homes": label,
         "similar_count": len(similar),
         "before_meter": {q: _compute_quantile(totals, prior, share) for q, share in _RANGE.items()},
-        "heat_loss": {q: _compute_quantile(totals, weights, share) for q, share in _RANGE.items()},
+        "heat_loss": quantiles,
         "metered_loss": metered_loss,
         "uses_meter": weights is not prior,
         "agreeing_share": agreeing,
@@ -339,6 +363,7 @@ def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None
         "histogram": _compute_histogram(totals, prior, weights),
         "construction": _summarize_construction(building, completed, weights),
     }
+    return Estimate(summary, examples)
 
 
 _RANGE = {"low": 0.1, "middle": 0.5, "high": 0.9}

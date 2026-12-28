@@ -12,7 +12,7 @@ a model.building.Building, and heats it with the equipment models of this packag
 
 Typical usage example:
 
-  site = create_site(hours, latitude=43.65, longitude=-70.3)
+  site = create_site(hours, latitude=44.32, longitude=-69.8)
   house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
   result = house.run(setting_f=np.full((1, 24), 68.0))
 
@@ -121,7 +121,8 @@ def create_site(hours: pd.DataFrame, latitude: float, longitude: float) -> Site:
 
     Args:
         hours: Hourly temp in F, wspd in mph, rhum in percent and cloud between 0 and 1. The soil temperature follows from
-            the seasons in it, so a year or more is best.
+            the seasons in it, so a year or more is best. If the sun was measured, sun_global, sun_direct and sun_diffuse
+            in W/m2 replace the estimate.
         latitude: Latitude in degrees.
         longitude: Longitude in degrees.
     """
@@ -130,8 +131,12 @@ def create_site(hours: pd.DataFrame, latitude: float, longitude: float) -> Site:
     sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
     sun.index = table.index
     clear = np.clip(910 * np.sin(np.radians(sun["apparent_elevation"])) - 30, 0, None)
-    global_w = clear * (1 - 0.75 * table["cloud"] ** 3.4)
-    split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
+    if "sun_global" in hours:
+        global_w = hours["sun_global"]
+        split = {"dni": hours["sun_direct"], "dhi": hours["sun_diffuse"]}
+    else:
+        global_w = clear * (1 - 0.75 * table["cloud"] ** 3.4)
+        split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
 
     # Magnus formula for the pressure of water vapor.
     vapor_pa = table["rhum"] / 100 * 610.94 * np.exp(17.625 * temp_c / (temp_c + 243.04))
@@ -487,7 +492,8 @@ class ZoneSimulation:
         for _ in range(_SETTLING_STEPS):
             heat = self.step()
             target = np.append(envelope.B @ envelope.inputs, (ROOM_TEMP_F - 32) / 1.8)
-            envelope.next_states = np.linalg.solve(system, target)[:count]
+            # Halfway, because the attic of a wide house without insulation would otherwise swing ever more.
+            envelope.next_states = (envelope.states + np.linalg.solve(system, target)[:count]) / 2
             envelope.next_outputs = envelope.C @ envelope.next_states + envelope.D @ envelope.inputs
             envelope.update_results()
         for _ in range(2):

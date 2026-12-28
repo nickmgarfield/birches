@@ -22,7 +22,7 @@ Run from the repo root, after `poetry install` with Python 3.11 or 3.12. OCHRE d
 ## Example and your own house
 
 The programs read one folder: `house.toml`, `meter*.csv` and `weather*.csv`. Without anything else, that is `example/`,
-an invented house in Portland, Maine. Its weather is real, and its meter readings are simulated
+an invented house in Augusta, Maine. Its weather is real, and its meter readings are simulated
 (`studies/create_example.py`).
 
 To use your own house, copy the folder to `my-house/`, which git ignores, and replace what is in it. The programs then use it

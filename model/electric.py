@@ -1,0 +1,36 @@
+"""Electric baseboards and other resistance heaters, which turn all their electricity into heat."""
+
+import dataclasses
+
+import numpy as np
+
+from model.equipment import DEFAULT_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.units import BTU_PER_KWH
+
+
+@dataclasses.dataclass(frozen=True)
+class ElectricHeater:
+    """Resistance heaters in the rooms.
+
+    Attributes:
+        max_heat_btu_per_h: Heat output of all of them together.
+    """
+
+    max_heat_btu_per_h: float
+
+    @property
+    def energy_source(self) -> EnergySource:
+        """Main source of energy."""
+        return EnergySource.ELECTRICITY
+
+    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> np.ndarray:
+        """Computes the most heat the heaters can deliver. The temperatures do not matter."""
+        return np.full(np.shape(outdoor_temp_f), float(self.max_heat_btu_per_h))
+
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=DEFAULT_ROOM_TEMP_F) -> OperatingPoint:
+        """Computes performance while meeting a load. Raises ValueError if a load is negative."""
+        load = np.asarray(load_btu_per_h, dtype=float)
+        if np.any(load < 0):
+            raise ValueError("Loads must not be negative.")
+        heat = np.minimum(load, self.max_heat_btu_per_h)
+        return OperatingPoint(heat, heat / BTU_PER_KWH, np.zeros(load.shape), load - heat)

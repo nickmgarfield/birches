@@ -111,7 +111,7 @@ def _make_homes(count=200):
 
 def _estimate(sections, homes, year_built=1900, metered_loss=None, zones=()):
     building = construction.describe_building(sections, Building(tuple(zones), year_built=year_built))
-    return construction.estimate(building, homes, metered_loss)
+    return construction.estimate(building, homes, metered_loss).summary
 
 
 def test_meter_pulls_the_estimate_and_favors_insulation(sections):
