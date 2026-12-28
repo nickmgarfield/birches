@@ -21,6 +21,7 @@ Zones exchange no heat with each other. OCHRE knows insulation in steps, so the 
 OCHRE works in metric units. They stay inside this module.
 """
 
+import contextlib
 import datetime
 import functools
 import importlib.util
@@ -32,15 +33,32 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-if importlib.util.find_spec("tkinter") is None:
-    # OCHRE imports its windowed interface even if nobody uses it.
-    for _name in ("tkinter", "tkinter.filedialog"):
-        sys.modules[_name] = types.ModuleType(_name)
-    sys.modules["tkinter"].filedialog = sys.modules["tkinter.filedialog"]
-
 import pvlib
-from ochre.Models import Envelope
-from ochre.utils import envelope as ochre_envelope
+
+
+@contextlib.contextmanager
+def _replace_missing_tkinter():
+    """Lets OCHRE be imported without tkinter, which it needs only for windows that nobody opens here.
+
+    The substitute is removed again, because other libraries take any module of that name for the real one.
+    """
+    if importlib.util.find_spec("tkinter") is not None:
+        yield
+        return
+    names = ("tkinter", "tkinter.filedialog")
+    for name in names:
+        sys.modules[name] = types.ModuleType(name)
+    sys.modules["tkinter"].filedialog = sys.modules["tkinter.filedialog"]
+    try:
+        yield
+    finally:
+        for name in names:
+            del sys.modules[name]
+
+
+with _replace_missing_tkinter():
+    from ochre.Models import Envelope
+    from ochre.utils import envelope as ochre_envelope
 
 from model.building import Building, FoundationType, WindowType, Zone
 from model.parallel import run_all

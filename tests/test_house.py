@@ -1,6 +1,9 @@
 """Tests of the simulated house: its engine, the equipment that heats it and the plans that run in it."""
 
 import dataclasses
+import pathlib
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -189,3 +192,17 @@ def test_wide_leaky_house_without_insulation_settles():
         walls=WallConstruction(cavity_r=0), attic=AtticConstruction(insulation_r=0),
     )  # fmt: skip
     assert 1_500 < sum(compute_steady_loss(zone, 15.0).values()) / 68 < 2_600
+
+
+def test_tkinter_is_left_alone():
+    # A process of its own, because this one has imported the simulator already.
+    program = """
+import importlib.util, sys
+real_find_spec = importlib.util.find_spec
+importlib.util.find_spec = lambda name, *rest: None if name == "tkinter" else real_find_spec(name, *rest)
+import model.house
+assert "tkinter" not in sys.modules
+from matplotlib import pyplot
+pyplot.figure()
+"""
+    subprocess.run([sys.executable, "-c", program], check=True, cwd=pathlib.Path(__file__).parents[1])
