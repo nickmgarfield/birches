@@ -1,0 +1,15 @@
+# Air leakage and natural air exchange of ten homes in the Northwest and California, from Tables 1, 2, 3, 7, 8 and 10 of Francisco and Palmiter (1996),
+# https://www.aceee.org/files/proceedings/1996/data/papers/SS96_Panel1_Paper11.pdf. Conditions are averages over about a week.
+# measured_ach was measured with tracer gases while all fans were off, and includes air that entered through attics, garages and crawlspaces.
+# Site 8 is the test with the coldest weather. Site 7 is in a very windy place. The wind was measured at each site, at an unstated height.
+site,volume_ft3,height_ft,cfm50,leakage_area_in2,indoor_temp_f,outdoor_temp_f,wind_mph,measured_ach
+1,12367,16.25,1492,86.8,72.4,52.8,1.53,0.286
+2,17589,16.25,2962,159.9,70.1,51.6,2.06,0.445
+3,14226,16.25,3033,163.4,69.6,55.1,1.60,0.363
+4,9496,9.33,792,44.3,85.4,54.7,1.10,0.144
+5,28510,17.70,3400,189.7,71.2,47.5,3.52,0.287
+6,14876,16.30,2616,158.6,68.9,44.8,1.91,0.377
+7,9746,9.40,1141,59.6,69.8,42.8,11.77,0.661
+8,28003,19.00,2676,113.9,78.4,53.7,3.58,0.222
+9,10630,15.75,2298,148.2,80.2,49.6,2.04,0.559
+10,16951,16.21,2500,124.3,80.2,46.8,1.74,0.259

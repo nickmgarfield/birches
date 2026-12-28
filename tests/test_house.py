@@ -1,0 +1,175 @@
+"""Tests of the simulated house: its engine, the equipment that heats it and the plans that run in it."""
+
+import dataclasses
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from heating.data import features, load
+from heating.envelope import TYPICAL
+from heating.house import House
+from heating.planner import Planner
+from heating.settings import Settings, System
+from model.building import Building, FoundationConstruction, FoundationType, UnlistedWindows, WindowOrDoor
+from model.heat_pump import HeatPump
+from model.house import (
+    PARTS,
+    HouseSimulation,
+    ZoneSimulation,
+    compute_losses,
+    compute_steady_loss,
+    compute_steady_state,
+    create_site,
+    create_steady_site,
+)
+from studies import validate_house
+
+ZONE = dataclasses.replace(TYPICAL, name="house", unlisted_windows=UnlistedWindows(1.0, 0.12))
+LEAKAGE = 9.0
+
+
+def _create_foundation(kind):
+    depth_ft = {FoundationType.SLAB: 0.0}.get(kind, 5.5 if "basement" in kind.value else 2.0)
+    return FoundationConstruction(kind, 1.5, depth_ft, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("kind", FoundationType)
+def test_every_foundation_can_be_simulated(kind):
+    zone = dataclasses.replace(ZONE, foundation=_create_foundation(kind))
+    losses = compute_steady_loss(zone, LEAKAGE)
+    assert set(losses) == set(PARTS)
+    assert all(loss > 0 for loss in losses.values())
+    assert 350 < sum(losses.values()) / 43 < 650
+
+
+def test_better_construction_lowers_its_own_part_of_the_loss():
+    def compute(zone, leakage=LEAKAGE):
+        return compute_steady_loss(zone, leakage)
+
+    before = compute(ZONE)
+    for part, after in (
+        ("walls", compute(dataclasses.replace(ZONE, walls=dataclasses.replace(ZONE.walls, cavity_r=19)))),
+        ("ceilings", compute(dataclasses.replace(ZONE, attic=dataclasses.replace(ZONE.attic, insulation_r=60)))),
+        ("openings", compute(dataclasses.replace(ZONE, glazing=0.25))),
+        ("foundation", compute(dataclasses.replace(ZONE, foundation=dataclasses.replace(ZONE.foundation, wall_r=15)))),
+        ("air_leakage", compute(ZONE, LEAKAGE / 2)),
+    ):
+        assert after[part] < 0.9 * before[part], part
+
+
+def test_windows_larger_than_the_walls_are_rejected():
+    zone = dataclasses.replace(ZONE, openings=(WindowOrDoor("window", 100, 100),))
+    with pytest.raises(ValueError, match="larger than its walls"):
+        compute_steady_loss(zone, LEAKAGE)
+
+
+def test_unknown_attributes_are_named():
+    building = Building((dataclasses.replace(ZONE, glazing=None),), air_changes_at_50_pa=LEAKAGE)
+    with pytest.raises(ValueError, match="house: glazing"):
+        HouseSimulation(building, create_steady_site(20))
+
+
+def test_steady_loss_has_settled_and_does_not_depend_on_the_order():
+    longer = ZoneSimulation(ZONE, LEAKAGE, create_steady_site(25, hour_count=900))
+    for _ in range(850):
+        heat = longer.step()
+    assert sum(compute_steady_loss(ZONE, LEAKAGE).values()) == pytest.approx(heat, rel=0.01)
+    leaky, tight = (Building((ZONE,), air_changes_at_50_pa=value) for value in (12.0, 4.0))
+    losses = compute_losses([leaky, tight, leaky])
+    assert losses.shape == (3, 1, len(PARTS))
+    assert np.array_equal(losses[0], losses[2]) and losses[1].sum() < losses[0].sum()
+
+
+def test_house_is_linear_enough_for_responses_to_add_up():
+    state = compute_steady_state(ZONE, LEAKAGE)
+    simulation = ZoneSimulation(ZONE, LEAKAGE, create_steady_site(25, hour_count=400))
+    for _ in range(300):
+        heat = simulation.step()
+    left_out = np.array([0.8] * 5 + [0.0] * 5) * heat
+    temps_f = []
+    for hour in range(10):
+        simulation.step(heat - left_out[hour])
+        temps_f.append(simulation.room_temp_f)
+    expected = [68 - left_out[: hour + 1][::-1] @ state.heat_response_f[: hour + 1] for hour in range(10)]
+    assert temps_f == pytest.approx(expected, abs=1.0)
+    # Radiated heat first warms the surfaces.
+    assert state.stove_response_f[0] < state.heat_response_f[0]
+
+
+def _create_winter_weather(day_count: int, cloud: float) -> pd.DataFrame:
+    index = pd.date_range("2025-12-20", periods=24 * day_count, freq="h", tz="UTC")
+    return pd.DataFrame({"temp": 20.0, "wspd": 5.0, "rhum": 60.0, "cloud": cloud}, index=index)
+
+
+def test_sun_replaces_heat_and_new_year_is_no_obstacle():
+    heat = {}
+    for cloud in (0.0, 1.0):
+        site = create_site(_create_winter_weather(16, cloud), 43.65, -70.3)
+        simulation = ZoneSimulation(ZONE, LEAKAGE, site)
+        heat[cloud] = sum(simulation.step() for _ in simulation.index)
+        assert len(simulation.index) == 16 * 24
+    assert 0.6 < heat[0.0] / heat[1.0] < 0.97
+
+
+def test_small_heat_pump_lets_the_house_cool():
+    building = Building((ZONE,), air_changes_at_50_pa=LEAKAGE)
+    results = []
+    for size in (12_000, 60_000):
+        heaters = [(HeatPump(size), [0])]
+        house = HouseSimulation(building, create_steady_site(0, hour_count=100), heaters=heaters)
+        house.warm_up(48)
+        results.append(house.run(np.full((1, 24), 68.0)))
+    small, large = results
+    assert large.room_temp_f == pytest.approx(np.full((1, 24), 68.0), abs=0.01) and large.unmet_btu_per_h.max() < 1
+    assert small.room_temp_f[0, -1] < 60 and small.unmet_btu_per_h.min() > 0
+    assert 1.2 < large.heat_btu_per_h.sum() / (large.power_kw.sum() * 3412) < 4
+
+
+@pytest.fixture(scope="module")
+def hours():
+    return features(load()).loc["2024-06-01":]
+
+
+@pytest.mark.parametrize("system", System, ids=lambda system: system.name.lower())
+def test_plan_does_what_it_promises_in_the_simulator(system, hours):
+    settings = dataclasses.replace(Settings.load(), system=system)
+    house = House(settings)
+    start = pd.Timestamp("2025-02-10 11:00", tz="UTC")
+    (day,) = house.create_days(hours, [start])
+    planner = Planner(settings, day)
+    fire = planner.light_fire(10, 6)
+    plan = planner.solve(fire)
+    thermostats = np.array([planner.compute_thermostat(plan, zone) for zone in range(2)])
+    check = house.simulate_plan(hours, start, thermostats, np.outer([1, 0], fire.heat_btu_per_h))
+    paid = plan.energy_btu_per_h.sum()
+    used = check.result.power_kw.sum() * 3412 + check.result.fuel_btu_per_h.sum()
+    assert used == pytest.approx(paid, rel=0.12)
+    assert np.abs(check.result.room_temp_f - plan.indoor_temp_f).mean() < 2
+
+
+def test_metered_loss_scales_the_house(hours):
+    settings = Settings.load()
+    start = pd.Timestamp("2025-01-10 11:00", tz="UTC")
+    doubled = settings.building.replace_zones(
+        lambda zone: dataclasses.replace(zone, metered_ua_btu_per_h_per_f=2 * zone.metered_ua_btu_per_h_per_f)
+    )
+    cases = (
+        dataclasses.replace(settings, building=building, internal_gain_btu_per_h=0.0)
+        for building in (settings.building, doubled)
+    )
+    once, twice = (House(case).create_days(hours, [start])[0] for case in cases)
+    assert twice.held_heat_btu_per_h == pytest.approx(2 * once.held_heat_btu_per_h, rel=1e-6)
+    assert twice.heat_response_f == pytest.approx(once.heat_response_f / 2)
+
+
+def test_measured_houses_are_predicted_within_a_fifth():
+    results = validate_house.compare_houses()
+    assert len(results) == 6
+    assert results["error_pct"].abs().max() < 20
+    assert results["error_pct"].abs().mean() < 14
+
+
+def test_measured_air_leakage():
+    errors = validate_house.compare_air_leakage()["error_pct"]
+    assert errors.abs().mean() < 26 and abs(errors.mean()) < 10

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home heat-loss scan</title>
+<style>__STYLE__</style>
+<script type="importmap">__IMPORT_MAP__</script>
+</head>
+<body>
+<header>
+  <h1>Home heat-loss scan</h1>
+  <form id="form">
+    <label class="wide">Address<input id="address" autocomplete="street-address" required minlength="5" placeholder="Number, street, town, state"></label>
+    <label>Year built<input id="year" inputmode="numeric" pattern="[0-9]{4}" placeholder="if known"></label>
+    <label title="Btu/h per °F, worked out from the electricity meter or fuel bills">Metered heat loss<input id="meter" inputmode="decimal" pattern="[0-9.]+" placeholder="if known"></label>
+    <button id="go">Scan</button>
+  </form>
+  <p id="status" role="status"></p>
+</header>
+<main id="result" hidden>
+  <div class="title-row">
+    <h2 id="place"></h2>
+    <button type="button" id="save-page">Save as a page</button>
+    <nav role="tablist">
+      <button role="tab" id="tab-house" aria-controls="panel-house" aria-selected="true">House</button>
+      <button role="tab" id="tab-photos" aria-controls="panel-photos" aria-selected="false">Add photos</button>
+      <button role="tab" id="tab-steps" aria-controls="panel-steps" aria-selected="false">How it was made</button>
+    </nav>
+  </div>
+  <p id="warning" role="alert" hidden></p>
+  <section id="panel-house" role="tabpanel" aria-labelledby="tab-house">
+    <div class="house-grid">
+      <div>
+        <div id="view"><div id="view-tools">
+          <label><input type="checkbox" id="show-photo" checked> Aerial photo</label>
+          <label><input type="checkbox" id="show-points"> Laser points</label>
+          <label><input type="checkbox" id="show-windows" checked> Assumed windows</label>
+          <label id="photos-toggle" hidden><input type="checkbox" id="show-photos" checked> Photos on walls</label>
+          <button type="button" id="reset-view">Reset view</button>
+        </div></div>
+        <p class="note">Drag to turn, scroll to zoom. Walls, roofs, porches, decks and chimneys come from the laser scan. <span id="windows-note"></span></p>
+        <table id="sections"></table>
+        <form id="facts">
+          <h3>What you know</h3>
+          <p class="note">Leave blank what you do not know. Odds from similar homes fill the gaps.</p>
+          <table id="facts-table"></table>
+          <label class="inline" title="Result of a blower door test, in air changes per hour at 50 Pa">Blower door, air changes per hour<input id="blower-door" type="number" min="0.5" max="60" step="0.1"></label>
+          <button id="facts-apply" class="primary">Update the model</button>
+          <button type="button" id="save-building" title="The table [building] of heating/house.toml">Save as building.toml</button>
+        </form>
+      </div>
+      <div>
+        <div class="figure"><span id="loss"></span><span class="unit">Btu/h per °F</span></div>
+        <p id="loss-note"></p>
+        <h3>Where the heat goes</h3>
+        <div id="parts" class="bars"></div>
+        <h3>Construction of the main house</h3>
+        <p class="note" id="odds-note"></p>
+        <div id="odds"></div>
+      </div>
+    </div>
+  </section>
+  <section id="panel-photos" role="tabpanel" aria-labelledby="tab-photos" hidden>
+    <p class="intro">Photograph the house from the ground, from far enough back that the corners of the roof are in the picture. A photo of a corner of the house covers two walls at once. The photos stay in this browser.</p>
+    <label>Add a photo<input type="file" id="photo-file" accept="image/*"></label>
+    <div id="photo-list"></div>
+    <p id="photo-status" role="status"></p>
+    <div id="photo-editor" hidden>
+      <h3>1. Line up the photo</h3>
+      <label>Wall it mainly shows<select id="photo-main"></select></label>
+      <p>Drag at least three circles onto the same corners in the photo: ends of the ridge, corners of the roof edge, or the foot of the wall. Leave the hidden ones. More corners, and corners far apart, fit better. A click on a placed circle lets go of it.</p>
+      <canvas id="photo-canvas" role="img" aria-label="Photo with the corners of the house to drag"></canvas>
+      <p id="photo-fit" role="status"></p>
+      <label title="Distance from the wall to the edge of the roof">Roof overhang in feet. The pink outline should follow the corners of the wall.<input type="number" id="photo-overhang" min="0" max="4" step="0.1" required></label>
+      <div id="photo-walls" hidden>
+        <h3>2. Choose a wall to measure</h3>
+        <div id="wall-list"></div>
+      </div>
+      <div id="photo-mark" hidden>
+        <h3 id="mark-title"></h3>
+        <p>Drag a box around each window and door. A click on bare wall repeats the last size.</p>
+        <div class="tools">
+          <label><input type="radio" name="mark-kind" value="window" checked> Window</label>
+          <label><input type="radio" name="mark-kind" value="door"> Door</label>
+          <button type="button" id="mark-delete" disabled>Delete selected</button>
+          <span id="mark-note" role="status"></span>
+        </div>
+        <canvas id="wall-canvas" tabindex="0" role="img" aria-label="Straightened photo of the wall"></canvas>
+        <button type="button" id="wall-save" class="primary">Keep these marks</button>
+        <button type="button" id="wall-remove">Clear this wall</button>
+      </div>
+    </div>
+    <h3>Walls without a photo</h3>
+    <div id="other-walls"></div>
+    <div class="tools" id="photo-actions">
+      <button type="button" id="photo-apply" class="primary">Update the model</button>
+      <button type="button" id="photo-remove">Remove this photo</button>
+    </div>
+  </section>
+  <section id="panel-steps" role="tabpanel" aria-labelledby="tab-steps" hidden><ol id="steps"></ol></section>
+</main>
+<script type="application/json" id="data">__RESULT__</script>
+<script type="module">__APP__</script>
+</body>
+</html>

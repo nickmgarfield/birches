@@ -1,0 +1,33 @@
+[tool.poetry]
+name = "which-heat"
+version = "0.1.0"
+description = "Compares ways to heat a house, with models tested on published measurements"
+authors = []
+package-mode = false
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.13"   # the newest that OCHRE supports
+pandas = "^2.3"
+scikit-learn = "^1.8.0"
+matplotlib = "^3.10.8"
+scipy = "^1.17.0"
+# The house simulator behind model/house.py. It needs NumPy 1 and pandas 2.
+ochre-nrel = "0.9.2"
+# For homescan
+laspy = {version = "^2.5", extras = ["lazrs"]}
+pyarrow = ">=17,<20"      # newer ones need NumPy 2
+pyproj = "^3.7"
+requests = "^2.32"
+s3fs = ">=2024.6"
+shapely = "^2.1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0.0"
+coolprop = "^8.0.0"
+openpyxl = "^3.1.0"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

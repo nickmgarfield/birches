@@ -1,0 +1,709 @@
+"""Simulates a house with OCHRE, the residential model of the National Renewable Energy Laboratory.
+
+OCHRE (https://doi.org/10.1016/j.apenergy.2021.116732) divides every wall, floor and ceiling into layers that store
+heat. It traces the sun through each window to the surfaces it strikes, exchanges radiation among the surfaces, and
+models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone of
+a model.building.Building, and heats it with the equipment models of this package or with a stove.
+
+  ZoneSimulation   One zone, stepped through the weather with heat from any source.
+  HouseSimulation  All zones, with heaters that follow the thermostats.
+  compute_losses   The steady heat loss of one or many buildings, by zone and part.
+  compute_steady_state  The heat loss of a zone, and how its temperature responds to heat.
+
+Typical usage example:
+
+  site = create_site(hours, latitude=43.65, longitude=-70.3)
+  house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
+  result = house.run(setting_f=np.full((1, 24), 68.0))
+
+Zones exchange no heat with each other. OCHRE knows insulation in steps, so the nearest of its assemblies is used.
+
+OCHRE works in metric units. They stay inside this module.
+"""
+
+import datetime
+import functools
+import importlib.util
+import math
+import sys
+import types
+from typing import NamedTuple
+
+import numpy as np
+import pandas as pd
+
+if importlib.util.find_spec("tkinter") is None:
+    # OCHRE imports its windowed interface even if nobody uses it.
+    for _name in ("tkinter", "tkinter.filedialog"):
+        sys.modules[_name] = types.ModuleType(_name)
+    sys.modules["tkinter"].filedialog = sys.modules["tkinter.filedialog"]
+
+import pvlib
+from ochre.Models import Envelope
+from ochre.utils import envelope as ochre_envelope
+
+from model.building import Building, FoundationType, WindowType, Zone
+from model.parallel import run_all
+
+# Conditions of a typical winter day in Maine, for the steady heat loss.
+OUTDOOR_TEMP_F = 25.0
+WIND_MPH = 7.0
+ROOM_TEMP_F = 68.0
+
+# Hours that the heat of the season needs to settle in the walls, before a simulation can be trusted.
+WARMUP_H = 21 * 24
+
+_M_PER_FT = 0.3048
+_M2_PER_FT2 = _M_PER_FT**2
+_W_PER_BTU_PER_H = 0.293071
+_U_METRIC_PER_US = 5.678
+_M_PER_S_PER_MPH = 0.44704
+_AZIMUTHS = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+# Solar heat gain of usual wood windows, and what curtains and shades let through, as OCHRE's example houses assume.
+_SOLAR_HEAT_GAIN = {
+    WindowType.SINGLE: 0.64,
+    WindowType.SINGLE_WITH_STORM: 0.56,
+    WindowType.SINGLE_WITH_LOW_E_STORM: 0.46,
+    WindowType.DOUBLE: 0.56,
+    WindowType.DOUBLE_LOW_E: 0.42,
+}
+# A window known only by its U-value counts as coated below this value.
+_COATED_BELOW_U = 0.42
+_SHADING = 0.7
+
+# ASSUMED: pitch of the roof, and the vents of the attic over its floor area.
+_ROOF_PITCH_DEG = 35.0
+_ATTIC_VENT_SHARE = 1 / 300
+# ASSUMED: air changes per hour below the floor.
+_AIR_CHANGES_BELOW = {FoundationType.VENTED_CRAWLSPACE: 2.0, FoundationType.HEATED_BASEMENT: 0.1}
+_USUAL_AIR_CHANGES_BELOW = 0.3
+# Share of the heat that goes to a heated basement, as OCHRE assumes.
+_BASEMENT_HEAT_SHARE = 0.2
+
+# OCHRE's assemblies, by their insulation.
+_WALLS = {0: "Uninsulated", 7: "R-7", 11: "R-11", 15: "R-15", 19: "R-19"}
+_ATTICS = {0: "Uninsulated", 7: "R-7", 13: "R-13", 19: "R-19", 30: "R-30", 38: "R-38", 49: "R-49", 60: "R-60"}
+_FLOORS = {0: "Uninsulated", 13: "Ceiling R-13", 19: "Ceiling R-19", 30: "Ceiling R-30", 38: "Ceiling R-38"}
+_FOUNDATION_WALLS = {0: "Uninsulated", 5: "R5", 10: "R10", 13: "R13", 15: "R15"}
+_RIM_JOISTS = {0: "Uninsulated", 5: "R-5, Exterior", 10: "R-10, Exterior", 13: "R-13, Interior", 15: "R-15, Exterior"}
+_SLABS = {0: "Uninsulated", 5: "2ft R5 Exterior", 10: "2ft R10 Exterior"}
+_FOUNDATION_NAMES = {
+    FoundationType.HEATED_BASEMENT: "Finished Basement",
+    FoundationType.UNHEATED_BASEMENT: "Unfinished Basement",
+    FoundationType.VENTED_CRAWLSPACE: "Crawlspace",
+    FoundationType.SEALED_CRAWLSPACE: "Crawlspace",
+}
+
+# Surfaces that the sun can reach.
+_OUTDOOR_SURFACES = ("Exterior Wall", "Window", "Door", "Attic Wall", "Attic Roof", "Rim Joist")
+_SUN_COLUMNS = ("GHI (W/m^2)", "DNI (W/m^2)", "DHI (W/m^2)")
+
+
+class Site(NamedTuple):
+    """Weather and position of the house.
+
+    Attributes:
+        weather: Hourly metric weather with the names that OCHRE expects. The index is in UTC.
+        location: Latitude, longitude and the averages that OCHRE uses for the films of air on surfaces.
+    """
+
+    weather: pd.DataFrame
+    location: dict
+
+
+def create_site(hours: pd.DataFrame, latitude: float, longitude: float) -> Site:
+    """Turns hourly observations into weather for OCHRE.
+
+    The sun and the sky are estimated from the cloud cover, because weather stations rarely measure them. The clear-sky
+    strength and its dimming by clouds are those of Kasten and Czeplak, and the split into direct and diffuse light is
+    that of Erbs. The sky temperature is that of EnergyPlus.
+
+    Args:
+        hours: Hourly temp in F, wspd in mph, rhum in percent and cloud between 0 and 1. The soil temperature follows from
+            the seasons in it, so a year or more is best.
+        latitude: Latitude in degrees.
+        longitude: Longitude in degrees.
+    """
+    table = hours[["temp", "wspd", "rhum", "cloud"]].interpolate(limit_direction="both")
+    temp_c = (table["temp"] - 32) / 1.8
+    sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
+    sun.index = table.index
+    clear = np.clip(910 * np.sin(np.radians(sun["apparent_elevation"])) - 30, 0, None)
+    global_w = clear * (1 - 0.75 * table["cloud"] ** 3.4)
+    split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
+
+    # Magnus formula for the pressure of water vapor.
+    vapor_pa = table["rhum"] / 100 * 610.94 * np.exp(17.625 * temp_c / (temp_c + 243.04))
+    ratio = np.log(vapor_pa.clip(lower=1) / 610.94)
+    dew_point_k = 243.04 * ratio / (17.625 - ratio) + 273.15
+    tenths = 10 * table["cloud"]
+    cloudiness = 1 + 0.0224 * tenths - 0.0035 * tenths**2 + 0.00028 * tenths**3
+    emissivity = (0.787 + 0.764 * np.log(dew_point_k / 273.15)) * cloudiness
+
+    weather = pd.DataFrame(
+        {
+            "Ambient Dry Bulb (C)": temp_c,
+            "Ambient Humidity Ratio (-)": 0.622 * vapor_pa / (101325 - vapor_pa),
+            "Ambient Pressure (kPa)": 101.325,
+            "Wind Speed (m/s)": table["wspd"] * _M_PER_S_PER_MPH,
+            "Sky Temperature (C)": emissivity.clip(upper=1) ** 0.25 * (temp_c + 273.15) - 273.15,
+            "GHI (W/m^2)": global_w,
+            "DNI (W/m^2)": split["dni"],
+            "DHI (W/m^2)": split["dhi"],
+            "Ground Temperature (C)": (_compute_ground_temp_f(table["temp"]) - 32) / 1.8,
+        }
+    )
+    return Site(weather, _create_location(weather, latitude, longitude))
+
+
+def create_steady_site(outdoor_temp_f: float, wind_mph: float = WIND_MPH, hour_count: int = 500) -> Site:
+    """Creates unchanging weather without sun, with the soil and the sky as warm as the air."""
+    temp_c = (outdoor_temp_f - 32) / 1.8
+    values = {
+        "Ambient Dry Bulb (C)": temp_c,
+        "Ambient Humidity Ratio (-)": 0.002,
+        "Ambient Pressure (kPa)": 101.325,
+        "Wind Speed (m/s)": wind_mph * _M_PER_S_PER_MPH,
+        "Sky Temperature (C)": temp_c,
+        "Ground Temperature (C)": temp_c,
+    } | dict.fromkeys(_SUN_COLUMNS, 0.0)
+    weather = pd.DataFrame(values, index=pd.date_range("2025-01-01", periods=hour_count, freq="h", tz="UTC"))
+    return Site(weather, _create_location(weather, 45.0, -70.0))
+
+
+def _create_location(weather: pd.DataFrame, latitude: float, longitude: float) -> dict:
+    means = weather.mean()
+    return {
+        "latitude": latitude,
+        "longitude": longitude,
+        "Average Wind Speed (m/s)": float(means["Wind Speed (m/s)"]),
+        "Average Ambient Temperature (C)": float(means["Ambient Dry Bulb (C)"]),
+        "Average Ground Temperature (C)": float(means["Ground Temperature (C)"]),
+    }
+
+
+def _compute_ground_temp_f(temps_f: pd.Series) -> np.ndarray:
+    """Computes the temperature of the soil with the correlation of DOE-2 that OCHRE uses, but without monthly steps."""
+    monthly = temps_f.groupby(temps_f.index.month).mean()
+    swing_f = (monthly.max() - monthly.min()) / 2
+    beta = math.sqrt(math.pi / (8760 * 0.025)) * 10
+    x = math.exp(-beta)
+    damping = math.sqrt((x**2 - 2 * x * math.cos(beta) + 1) / (2 * beta**2))
+    z = (1 - x * (math.cos(beta) + math.sin(beta))) / (1 - x * (math.cos(beta) - math.sin(beta)))
+    phase = 2 * np.pi / 365 * temps_f.index.day_of_year.to_numpy() - 0.6 - math.atan(z)
+    return monthly.mean() - swing_f * damping * np.cos(phase)
+
+
+def _choose(assemblies: dict[int, str], insulation_r: float) -> str:
+    """Chooses the assembly with the nearest insulation, and the lesser of two equally near."""
+    return assemblies[min(assemblies, key=lambda r: (abs(r - insulation_r), r))]
+
+
+def _describe_surface(areas_ft2, azimuths=None, **construction) -> dict:
+    surface = {"Area (m^2)": [area * _M2_PER_FT2 for area in areas_ft2]}
+    if azimuths is not None:
+        surface["Azimuth (deg)"] = list(azimuths)
+    names = {
+        "insulation": "Insulation Details",
+        "finish": "Finish Type",
+        "construction": "Construction Type",
+        "u_value": "U Factor (W/m^2-K)",
+        "solar_heat_gain": "SHGC (-)",
+        "shading": "Shading Fraction (-)",
+        "tilt": "Tilt (deg)",
+    }
+    return surface | {names[key]: value for key, value in construction.items()}
+
+
+def _get_solar_heat_gain(glazing: WindowType | float) -> float:
+    if isinstance(glazing, WindowType):
+        return _SOLAR_HEAT_GAIN[glazing]
+    return _SOLAR_HEAT_GAIN[WindowType.DOUBLE_LOW_E if glazing < _COATED_BELOW_U else WindowType.DOUBLE]
+
+
+def _create_boundaries(zone: Zone) -> dict[str, dict]:
+    """Lists the surfaces of a zone, each with the assembly from OCHRE's library that matches it."""
+    foundation = zone.foundation
+    windows = [(item, item.glazing or zone.glazing) for item in zone.heated_openings if item.kind == "window"]
+    door_ft2 = sum(item.area_ft2 for item in zone.heated_openings if item.kind == "door")
+    unlisted_ft2 = zone.unlisted_windows.share_of_walls * zone.gross_wall_area_ft2
+    # Windows whose side is unknown count as spread over all sides.
+    spread_ft2 = unlisted_ft2 + sum(item.area_ft2 for item, _ in windows if item.side is None)
+    by_side = dict.fromkeys(_AZIMUTHS, spread_ft2 / 4)
+    for item, _ in windows:
+        if item.side is not None:
+            by_side[item.side] += item.area_ft2
+    window_ft2 = sum(by_side.values())
+    wall_ft2 = zone.gross_wall_area_ft2 - door_ft2 - window_ft2
+    if wall_ft2 <= 0:
+        raise ValueError(f"The windows and doors of the {zone.name} are larger than its walls.")
+
+    width_ft = min(zone.width_ft, zone.length_ft)
+    gable_ft2 = (width_ft / 2) ** 2 * math.tan(math.radians(_ROOF_PITCH_DEG))
+    roof_ft2 = zone.footprint_ft2 / math.cos(math.radians(_ROOF_PITCH_DEG))
+    # The sides share the walls equally. Their orientation hardly matters, because little sun passes an opaque wall.
+    sides = _AZIMUTHS.values()
+    describe = _describe_surface
+    siding = {"finish": "wood siding"}
+    surfaces = {
+        "Exterior Wall": describe(
+            [wall_ft2 / 4] * 4, sides, construction="WoodStud", **siding,
+            insulation=_choose(_WALLS, zone.walls.cavity_r + zone.walls.foam_board_r),
+        ),
+        "Attic Floor": describe([zone.footprint_ft2], insulation=_choose(_ATTICS, zone.attic.insulation_r)),
+        "Attic Wall": describe([gable_ft2] * 2, (90, 270), construction="WoodStud", **siding, insulation="Est. R-3.1"),
+        "Attic Roof": describe(
+            [roof_ft2 / 2] * 2, (0, 180), construction="Pitched", finish="asphalt or fiberglass shingles",
+            tilt=_ROOF_PITCH_DEG,
+        ),
+        "Interior Wall": describe([zone.floor_area_ft2]),
+        "Indoor Furniture": describe([0.4 * zone.floor_area_ft2]),
+    }  # fmt: skip
+    if window_ft2:
+        weighted = [(item.area_ft2, glazing) for item, glazing in windows] + [(unlisted_ft2, zone.glazing)]
+        u_value = sum(area * _get_u_value(glazing) for area, glazing in weighted) / window_ft2
+        solar_heat_gain = sum(area * _get_solar_heat_gain(glazing) for area, glazing in weighted) / window_ft2
+        used = {side: area for side, area in by_side.items() if area}
+        surfaces["Window"] = describe(
+            used.values(), [_AZIMUTHS[side] for side in used], u_value=u_value * _U_METRIC_PER_US,
+            solar_heat_gain=solar_heat_gain, shading=_SHADING,
+        )  # fmt: skip
+    if door_ft2:
+        surfaces["Door"] = describe([door_ft2], [0], insulation="R-2.1")
+    if zone.shared_wall_ft:
+        neighbor_ft2 = zone.shared_wall_ft * zone.height_ft - zone.wall_above_neighbor_ft2
+        surfaces["Adjacent Wall"] = describe([neighbor_ft2], construction="WoodStud")
+
+    if foundation.kind is FoundationType.SLAB:
+        surfaces["Floor"] = describe([zone.footprint_ft2], insulation=_choose(_SLABS, foundation.wall_r))
+    else:
+        surfaces |= {
+            "Foundation Ceiling": describe(
+                [zone.footprint_ft2], insulation=_choose(_FLOORS, foundation.floor_insulation_r)
+            ),
+            "Foundation Floor": describe([zone.footprint_ft2], insulation="Uninsulated"),
+            "Foundation Wall": describe(
+                [zone.exposed_perimeter_ft * foundation.depth_ft], construction=_FOUNDATION_NAMES[foundation.kind],
+                insulation=_choose(_FOUNDATION_WALLS, foundation.wall_r),
+            ),
+            # OCHRE has no foundation wall above the ground. It treats that part as the edge of the floor framing.
+            "Rim Joist": describe(
+                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4, sides, **siding,
+                insulation=_choose(_RIM_JOISTS, foundation.wall_r),
+            ),
+            "Foundation Furniture": describe([0.4 * zone.footprint_ft2]),
+        }  # fmt: skip
+    for name, surface in surfaces.items():
+        surface["Exterior Zone"] = "Outdoor" if name in _OUTDOOR_SURFACES else "Elsewhere"
+    return surfaces
+
+
+def _get_u_value(glazing: WindowType | float) -> float:
+    return glazing.value if isinstance(glazing, WindowType) else glazing
+
+
+def _create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
+    """Describes the volume and air leakage of the rooms, the attic and the space below the floor."""
+    foundation = zone.foundation
+    width_ft = min(zone.width_ft, zone.length_ft)
+    attic_height_ft = width_ft / 2 * math.tan(math.radians(_ROOF_PITCH_DEG))
+    footprint_m2 = zone.footprint_ft2 * _M2_PER_FT2
+    construction = {
+        "Conditioned Volume (m^3)": zone.volume_ft3 * _M_PER_FT**3,
+        "Indoor Floor Area (m^2)": zone.floor_area_ft2 * _M2_PER_FT2,
+        "Ceiling Height (m)": zone.ceiling_height_ft * _M_PER_FT,
+        "Indoor Floors": zone.stories,
+        # OCHRE spreads the leaks of a house on a vented crawlspace differently.
+        "Foundation Type": "Crawlspace" if foundation.kind is FoundationType.VENTED_CRAWLSPACE else None,
+    }
+    spaces = {
+        "Indoor": {
+            "Zone Area (m^2)": construction["Indoor Floor Area (m^2)"],
+            "Volume (m^3)": construction["Conditioned Volume (m^3)"],
+            **_compute_infiltration(zone, construction, air_changes_at_50_pa),
+        },
+        "Attic": {
+            "Zone Area (m^2)": footprint_m2,
+            "Volume (m^3)": footprint_m2 * attic_height_ft * _M_PER_FT / 2,
+            "Infiltration Method": "ELA",
+            "ELA (cm^2)": _ATTIC_VENT_SHARE * footprint_m2 * 1e4,
+            **ochre_envelope.calculate_ela_coefficients(
+                "Attic", attic_height_ft * _M_PER_FT, zone.height_ft * _M_PER_FT
+            ),
+        },
+    }
+    if foundation.kind is not FoundationType.SLAB:
+        spaces["Foundation"] = {
+            "Zone Type": _FOUNDATION_NAMES[foundation.kind],
+            "Zone Area (m^2)": footprint_m2,
+            "Volume (m^3)": footprint_m2 * (foundation.floor_height_ft + foundation.depth_ft) * _M_PER_FT,
+            "Infiltration Method": "ACH",
+            "Air Changes (1/hour)": _AIR_CHANGES_BELOW.get(foundation.kind, _USUAL_AIR_CHANGES_BELOW),
+        }
+    return spaces
+
+
+def _compute_infiltration(zone: Zone, construction: dict, air_changes_at_50_pa: float) -> dict:
+    return ochre_envelope.calculate_ashrae_infiltration_params(
+        {
+            "HousePressure": 50,
+            "BuildingAirLeakage": {"UnitofMeasure": "ACH", "AirLeakage": air_changes_at_50_pa},
+            "InfiltrationHeight": zone.height_ft,
+        },
+        construction,
+        site={},
+        has_flue_or_chimney=False,
+    )
+
+
+class ZoneSimulation:
+    """A zone that is stepped through the weather hour by hour.
+
+    Each hour has two halves. begin_hour() takes the gains and says how much heat the thermostat asks for. end_hour()
+    takes the heat that the equipment delivers. A single step() does both for equipment of any size.
+
+    Attributes:
+        index: Start of each hour.
+        room_temp_f: Current temperature of the rooms.
+    """
+
+    def __init__(self, zone: Zone, air_changes_at_50_pa: float, site: Site, start=None, end=None):
+        """Creates the zone in balance with the weather at the start, at the usual room temperature."""
+        boundaries = _create_boundaries(zone)
+        weather = site.weather.loc[start:end]
+        self.index = weather.index
+        weather = weather.tz_localize(None)
+        if (weather[list(_SUN_COLUMNS)] > 0).any(axis=None):
+            weather = ochre_envelope.calculate_solar_irradiance(weather, "UTC", site.location, boundaries, verbosity=1)
+        else:
+            dark = {f"{name} Irradiance (W)": 0.0 for name in boundaries if name in _OUTDOOR_SURFACES}
+            weather = weather.assign(**dark)
+        # People are part of the gains given to begin_hour.
+        weather["Occupancy (Persons)"] = 0.0
+        # OCHRE leaves out the last hour that it is given.
+        weather = pd.concat([weather, weather.iloc[-1:]])
+        # OCHRE cannot simulate across New Year's Day, and once the sun is known, the date no longer matters.
+        weather.index = pd.date_range("2001-01-01", periods=len(weather), freq="h")
+        self._envelope = Envelope(
+            zones=_create_spaces(zone, air_changes_at_50_pa),
+            boundaries=boundaries,
+            location=site.location,
+            schedule=weather,
+            initial_schedule=weather.iloc[0].to_dict(),
+            initial_temp_setpoint=(ROOM_TEMP_F - 32) / 1.8,
+            start_time=weather.index[0].to_pydatetime(),
+            time_res=datetime.timedelta(hours=1),
+            duration=datetime.timedelta(hours=len(weather) - 1),
+            save_results=False,
+            main_sim_name="house",
+            verbosity=0,
+        )
+        self._rooms = self._envelope.indoor_zone
+        self._rooms.open_window_area = None  # Nobody opens a window.
+        self._basement = (
+            self._envelope.zones.get("Foundation") if (zone.foundation.kind is FoundationType.HEATED_BASEMENT) else None
+        )
+        self.room_temp_f = ROOM_TEMP_F
+
+    @property
+    def has_heated_basement(self) -> bool:
+        """Whether part of the heat goes to a basement."""
+        return self._basement is not None
+
+    def begin_hour(
+        self, setting_f: float = ROOM_TEMP_F, gain_btu_per_h: float = 0.0, stove_btu_per_h: float = 0.0,
+        radiant_share: float = 0.5,
+    ) -> float:  # fmt: skip
+        """Starts an hour, and computes the heat that a perfect thermostat asks for during it.
+
+        Args:
+            setting_f: Setting of the thermostat.
+            gain_btu_per_h: Heat from people and appliances, given to the air.
+            stove_btu_per_h: Heat from a stove.
+            radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+        """
+        envelope, rooms = self._envelope, self._rooms
+        envelope.update_inputs()
+        inputs = envelope.inputs_init
+        radiant_w = stove_btu_per_h * radiant_share * _W_PER_BTU_PER_H
+        inputs[rooms.h_idx] += (gain_btu_per_h + stove_btu_per_h) * _W_PER_BTU_PER_H - radiant_w
+        if radiant_w:
+            # As OCHRE does for sunlight: each surface absorbs its share, and passes part of it on to the air.
+            for surface in rooms.surfaces:
+                absorbed_w = radiant_w * surface.window_view_factor
+                if surface.h_idx is not None and surface.t_idx is not None:
+                    inputs[surface.h_idx] += absorbed_w * surface.radiation_frac
+                    absorbed_w *= 1 - surface.radiation_frac
+                inputs[rooms.h_idx] += absorbed_w
+        target_c = (setting_f - 32) / 1.8
+        if self._basement:
+            shares = {rooms.h_idx: 1 - _BASEMENT_HEAT_SHARE, self._basement.h_idx: _BASEMENT_HEAT_SHARE}
+            needed_w = envelope.solve_for_inputs(rooms.t_idx, list(shares), target_c, u_ratios=list(shares.values()))
+        else:
+            needed_w = envelope.solve_for_inputs(rooms.t_idx, [rooms.h_idx], target_c)
+        return max(0.0, float(needed_w) / _W_PER_BTU_PER_H)
+
+    def end_hour(self, heat_btu_per_h: float) -> float:
+        """Ends the hour with the given heat, and returns the temperature of the rooms in F."""
+        heat_w = heat_btu_per_h * _W_PER_BTU_PER_H
+        if self._basement:
+            self._basement.hvac_sens_gain = _BASEMENT_HEAT_SHARE * heat_w
+            heat_w *= 1 - _BASEMENT_HEAT_SHARE
+        self._rooms.hvac_sens_gain = heat_w
+        self._envelope.update_model()
+        self._envelope.update_results()
+        self.room_temp_f = float(self._rooms.temperature) * 1.8 + 32
+        return self.room_temp_f
+
+    def step(self, heat_btu_per_h: float | None = None, **conditions) -> float:
+        """Advances one hour with the given heat, or with all that the thermostat asks for. Returns the heat.
+
+        The conditions are the arguments of begin_hour.
+        """
+        needed = self.begin_hour(**conditions)
+        heat = needed if heat_btu_per_h is None else heat_btu_per_h
+        self.end_hour(heat)
+        return heat
+
+    def settle(self) -> float:
+        """Brings the zone at 68 F in balance with the current weather, and returns the heat that holds it there.
+
+        Within an hour OCHRE's equations are linear, so its steady state can be solved for. Radiation and air leakage
+        depend on that state, so the hour is repeated until nothing changes.
+        """
+        envelope, rooms = self._envelope, self._rooms
+        heat_share = np.zeros(envelope.nu)
+        heat_share[rooms.h_idx] = 1.0
+        if self._basement:
+            heat_share[rooms.h_idx], heat_share[self._basement.h_idx] = 1 - _BASEMENT_HEAT_SHARE, _BASEMENT_HEAT_SHARE
+        # states = A states + B (inputs + extra heat), with the room at 68 F
+        count = len(envelope.states)
+        system = np.zeros((count + 1, count + 1))
+        system[:count, :count] = np.eye(count) - envelope.A
+        system[:count, count] = -envelope.B @ heat_share
+        system[count, :count] = envelope.C[rooms.t_idx]
+        heat = 0.0
+        for _ in range(_SETTLING_STEPS):
+            heat = self.step()
+            target = np.append(envelope.B @ envelope.inputs, (ROOM_TEMP_F - 32) / 1.8)
+            envelope.next_states = np.linalg.solve(system, target)[:count]
+            envelope.next_outputs = envelope.C @ envelope.next_states + envelope.D @ envelope.inputs
+            envelope.update_results()
+        for _ in range(2):
+            heat = self.step()
+        return heat
+
+    def compute_air_leakage(self) -> float:
+        """Computes the heat lost with leaking air in the last hour, in Btu/h."""
+        return -float(self._rooms.inf_heat) / _W_PER_BTU_PER_H
+
+    def compute_conduction(self) -> dict[str, float]:
+        """Computes the heat that flows from the rooms into the inner layers of each surface, in Btu/h."""
+        states = self._envelope.get_states()
+        flows = {}
+        for surface in self._envelope.boundaries:
+            if surface.int_zone_label == self._rooms.label and len(surface.all_nodes) > 1:
+                inner, outer = surface.all_nodes[-1], surface.all_nodes[-2]
+                if (outer, inner) in surface.resistors:
+                    heat_w = (states[f"T_{inner}"] - states[f"T_{outer}"]) / surface.resistors[(outer, inner)]
+                    flows[surface.name] = float(heat_w) / _W_PER_BTU_PER_H
+        return flows
+
+
+class SteadyState(NamedTuple):
+    """How a zone behaves around its steady state on a cold day without sun.
+
+    The response functions are changes of the room temperature at the end of each hour, per Btu/h supplied during the
+    first hour alone. The response to heat over many hours is the sum of such responses, because the house is nearly
+    linear.
+
+    Attributes:
+        loss_btu_per_h: Heat loss by part: walls, ceilings, openings, foundation and air_leakage.
+        heat_response_f: Response to heat given to the air.
+        stove_response_f: Response to heat from a stove.
+    """
+
+    loss_btu_per_h: dict[str, float]
+    heat_response_f: np.ndarray
+    stove_response_f: np.ndarray
+
+
+# Surfaces that make up each part of the heat loss.
+_PARTS = {
+    "Exterior Wall": "walls", "Attic Floor": "ceilings", "Foundation Ceiling": "foundation", "Floor": "foundation",
+}  # fmt: skip
+PARTS = ("walls", "ceilings", "openings", "foundation", "air_leakage")
+
+_SETTLING_STEPS = 12
+# Fewer zones than this are simulated sooner than another process starts.
+_MANY_ZONES = 20
+# Large enough to rise above rounding, and small enough for the house to stay nearly linear.
+_PULSE_BTU_PER_H = 10_000.0
+RESPONSE_H = 72
+
+
+def _settle(zone: Zone, air_changes_at_50_pa: float, site: Site) -> tuple[ZoneSimulation, float]:
+    simulation = ZoneSimulation(zone, air_changes_at_50_pa, site)
+    return simulation, simulation.settle()
+
+
+@functools.lru_cache(maxsize=4096)
+def compute_steady_loss(
+    zone: Zone, air_changes_at_50_pa: float, outdoor_temp_f: float = OUTDOOR_TEMP_F, wind_mph: float = WIND_MPH
+) -> dict[str, float]:
+    """Computes the steady heat loss of a zone at 68 F by part, in Btu/h. The soil is as cold as the air."""
+    site = create_steady_site(outdoor_temp_f, wind_mph, _SETTLING_STEPS + 3)
+    simulation, heat = _settle(zone, air_changes_at_50_pa, site)
+    return _divide_loss(simulation, heat)
+
+
+def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> dict[str, float]:
+    losses = dict.fromkeys(PARTS, 0.0) | {"air_leakage": simulation.compute_air_leakage()}
+    if simulation.has_heated_basement:
+        losses["foundation"] = _BASEMENT_HEAT_SHARE * heat_btu_per_h
+    for name, flow in simulation.compute_conduction().items():
+        if name in _PARTS:
+            losses[_PARTS[name]] += flow
+    # OCHRE's windows have no layers, so theirs is found by difference.
+    losses["openings"] = heat_btu_per_h - sum(losses.values())
+    return losses
+
+
+@functools.lru_cache(maxsize=256)
+def compute_steady_state(zone: Zone, air_changes_at_50_pa: float, radiant_share: float = 0.5) -> SteadyState:
+    """Computes the heat loss of a zone and its responses to heat."""
+    site = create_steady_site(OUTDOOR_TEMP_F, WIND_MPH, _SETTLING_STEPS + RESPONSE_H + 3)
+    histories = []
+    losses = {}
+    for heat_pulse, stove_pulse in ((0.0, 0.0), (_PULSE_BTU_PER_H, 0.0), (0.0, _PULSE_BTU_PER_H)):
+        simulation, heat = _settle(zone, air_changes_at_50_pa, site)
+        losses = _divide_loss(simulation, heat)
+        temps_f = []
+        for hour in range(RESPONSE_H):
+            simulation.step(
+                heat + (heat_pulse if hour == 0 else 0.0),
+                stove_btu_per_h=stove_pulse if hour == 0 else 0.0,
+                radiant_share=radiant_share,
+            )
+            temps_f.append(simulation.room_temp_f)
+        histories.append(np.array(temps_f))
+    undisturbed, *disturbed = histories
+    responses = [(history - undisturbed) / _PULSE_BTU_PER_H for history in disturbed]
+    return SteadyState(losses, *responses)
+
+
+def compute_losses(buildings: list[Building]) -> np.ndarray:
+    """Computes the steady heat loss of many buildings with equally many zones, in Btu/h per F.
+
+    Returns:
+        An array with one row for each building, then one for each zone, and one column for each of PARTS.
+    """
+    cases = [[(zone, house.compute_air_changes(zone)) for zone in house.zones] for house in buildings]
+    different = list(dict.fromkeys(case for zones in cases for case in zones))
+    if len(different) < _MANY_ZONES:
+        results = [compute_steady_loss(*case) for case in different]
+    else:
+        results = run_all(compute_steady_loss, different, chunk_size=8)
+    losses = dict(zip(different, results, strict=True))
+    table = [[[losses[case][part] for part in PARTS] for case in zones] for zones in cases]
+    return np.array(table) / (ROOM_TEMP_F - OUTDOOR_TEMP_F)
+
+
+class HouseResult(NamedTuple):
+    """What happened in the house. Arrays have one column for each hour, and one row for each zone or heater.
+
+    Attributes:
+        heat_btu_per_h: Heat that each zone received from the heaters.
+        room_temp_f: Temperature of each zone at the end of each hour.
+        power_kw: Electricity used by each heater.
+        fuel_btu_per_h: Fuel used by each heater.
+        unmet_btu_per_h: Heat that the thermostat of each zone asked for in vain.
+    """
+
+    heat_btu_per_h: np.ndarray
+    room_temp_f: np.ndarray
+    power_kw: np.ndarray
+    fuel_btu_per_h: np.ndarray
+    unmet_btu_per_h: np.ndarray
+
+
+class HouseSimulation:
+    """All zones of a house, heated by equipment that follows the thermostats.
+
+    Attributes:
+        index: Start of each hour.
+    """
+
+    def __init__(
+        self, building: Building, site: Site, start=None, end=None, heaters: list | None = None,
+        gains_btu_per_h: list[float] | None = None, sizes: list[float] | None = None,
+    ):  # fmt: skip
+        """Creates the house. Every attribute of the building must be known.
+
+        Args:
+            building: The house.
+            site: Its weather.
+            start: First hour, or None for that of the weather.
+            end: Last hour, or None for that of the weather.
+            heaters: Pairs of a model.equipment.Heater and the indices of the zones it heats. None delivers all the heat
+                that the thermostats ask for.
+            gains_btu_per_h: Heat from people and appliances in each zone.
+            sizes: Heat loss of each zone relative to that of its description, such as a value derived from the meter. A
+                zone of twice the size loses, stores and needs twice as much heat.
+        """
+        if unknowns := building.list_unknowns():
+            raise ValueError("These attributes are unknown: " + "; ".join(unknowns))
+        count = len(building.zones)
+        self._zones = [
+            ZoneSimulation(zone, building.compute_air_changes(zone), site, start, end) for zone in building.zones
+        ]
+        self.index = self._zones[0].index
+        self._outdoor_temp_f = site.weather.loc[start:end, "Ambient Dry Bulb (C)"].to_numpy() * 1.8 + 32
+        self._heaters = heaters or []
+        self._gains = gains_btu_per_h or [0.0] * count
+        self._sizes = sizes or [1.0] * count
+        self._hour = 0
+
+    def warm_up(self, hour_count: int, setting_f: float = ROOM_TEMP_F) -> None:
+        """Holds all zones at one temperature with as much heat as it takes, without running the heaters."""
+        for zone, gain, size in zip(self._zones, self._gains, self._sizes, strict=True):
+            for _ in range(hour_count):
+                zone.step(setting_f=setting_f, gain_btu_per_h=gain / size)
+        self._hour += hour_count
+
+    def run(self, setting_f: np.ndarray, stove_btu_per_h: np.ndarray | None = None, radiant_share: float = 0.5):
+        """Runs the coming hours, and returns a HouseResult.
+
+        Args:
+            setting_f: Setting of each thermostat in each hour, one row for each zone.
+            stove_btu_per_h: Heat from the stove in each zone and hour.
+            radiant_share: Share of the stove heat that is radiated.
+        """
+        setting_f = np.asarray(setting_f, dtype=float)
+        stove = np.zeros(setting_f.shape) if stove_btu_per_h is None else stove_btu_per_h
+        heat, temps_f, unmet = np.zeros((3, *setting_f.shape))
+        outdoor_temp_f = self._outdoor_temp_f[self._hour : self._hour + setting_f.shape[1]]
+        largest = [heater.compute_max_heat(outdoor_temp_f, ROOM_TEMP_F) for heater, _ in self._heaters]
+        for hour in range(setting_f.shape[1]):
+            wanted = np.array(
+                [
+                    size * zone.begin_hour(setting_f[i, hour], gain / size, stove[i, hour] / size, radiant_share)
+                    for i, (zone, gain, size) in enumerate(zip(self._zones, self._gains, self._sizes, strict=True))
+                ]
+            )
+            heat[:, hour] = wanted
+            for (_, zones), most in zip(self._heaters, largest, strict=True):
+                # A heater that serves several zones gives each the same share of what it asks for.
+                heat[zones, hour] *= min(1.0, most[hour] / max(wanted[zones].sum(), 1e-9))
+            unmet[:, hour] = wanted - heat[:, hour]
+            for i, zone in enumerate(self._zones):
+                temps_f[i, hour] = zone.end_hour(heat[i, hour] / self._sizes[i])
+        self._hour += setting_f.shape[1]
+        points = [
+            heater.run_at_load(heat[zones].sum(axis=0), outdoor_temp_f, ROOM_TEMP_F) for heater, zones in self._heaters
+        ]
+        power_kw, fuel = (
+            np.array([getattr(point, name) for point in points]) for name in ("power_kw", "fuel_btu_per_h")
+        )
+        return HouseResult(heat, temps_f, power_kw, fuel, unmet)

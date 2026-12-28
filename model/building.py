@@ -1,0 +1,369 @@
+"""Describes a house by its attributes, whether or not all of them are known.
+
+A Building consists of zones, such as a main house and an ell. A Zone holds its size and one object for the construction
+of its walls, attic, foundation, and windows and doors. Any attribute that nobody has measured is None. Guesses can then
+fill the gaps without touching what is known, and model.house simulates the complete building.
+
+    Building
+      Zone
+        WallConstruction
+        AtticConstruction
+        FoundationConstruction
+        ZoneHeating
+        WindowOrDoor, any number
+        UnlistedWindows
+
+Typical usage example:
+
+  known = Building.load("building.toml")
+  print(known.list_unknowns())
+  building = known.fill_unknowns(typical)
+  losses = compute_steady_loss(building.zones[0], building.compute_air_changes(building.zones[0]))
+
+Lengths are in feet, and resistances (R) in ft2 F h/Btu.
+"""
+
+import dataclasses
+import enum
+import math
+import pathlib
+import tomllib
+from collections.abc import Callable
+
+from model import records
+
+SIDES = ("west", "south", "east", "north")
+# Thickness of a floor between two stories. Its edge also loses heat.
+_FLOOR_THICKNESS_FT = 1.0
+
+_FT_PER_M = 3.28084
+_CFM_PER_M3_PER_S = 2118.88
+
+
+class WindowType(enum.Enum):
+    """Kinds of window. The value is the U-value of the whole window, including its frame.
+
+    All but DOUBLE were measured outdoors in winter at Lawrence Berkeley National Laboratory, on wood windows
+    (https://doi.org/10.2172/829983), and exclude the heat lost to air leaks. DOUBLE was measured in a test house
+    (https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience57.pdf). For a newer window, use its label instead.
+    """
+
+    SINGLE = 0.78
+    SINGLE_WITH_STORM = 0.55
+    SINGLE_WITH_LOW_E_STORM = 0.50
+    DOUBLE = 0.47
+    DOUBLE_LOW_E = 0.41
+
+
+class FoundationType(enum.Enum):
+    """What lies below the first floor."""
+
+    HEATED_BASEMENT = "heated_basement"
+    UNHEATED_BASEMENT = "unheated_basement"
+    VENTED_CRAWLSPACE = "vented_crawlspace"
+    SEALED_CRAWLSPACE = "sealed_crawlspace"
+    SLAB = "slab"
+
+
+@dataclasses.dataclass(frozen=True)
+class WallConstruction:
+    """Construction of wood-frame walls.
+
+    Attributes:
+        cavity_r: Insulation between the studs, as printed on it. Zero for an empty cavity.
+        stud_depth_in: Depth of the studs, 3.5 for a 2x4 and 5.5 for a 2x6.
+        foam_board_r: Insulation that covers the studs.
+    """
+
+    cavity_r: float | None = None
+    stud_depth_in: float | None = None
+    foam_board_r: float = 0.0
+
+
+@dataclasses.dataclass(frozen=True)
+class AtticConstruction:
+    """Insulation between the top story and a vented attic.
+
+    Attributes:
+        insulation_r: Insulation, as printed on it.
+    """
+
+    insulation_r: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class FoundationConstruction:
+    """What lies below the first floor.
+
+    Attributes:
+        kind: Basement, crawlspace or slab.
+        floor_height_ft: Height of the first floor above the ground. The foundation wall and the edge of the floor framing
+            both lose heat along this height, and are treated alike.
+        depth_ft: Depth of the basement or crawlspace below the ground.
+        wall_r: Insulation on the foundation wall.
+        floor_insulation_r: Insulation below the first floor.
+    """
+
+    kind: FoundationType | None = None
+    floor_height_ft: float | None = None
+    depth_ft: float | None = None
+    wall_r: float | None = None
+    floor_insulation_r: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class WindowOrDoor:
+    """A window or door, or several alike.
+
+    Attributes:
+        kind: "window" or "door".
+        width_ft: Width.
+        height_ft: Height.
+        count: Number of them.
+        glazing: Kind of window or its U-value. None uses that of the zone.
+        side: Side of the zone, one of SIDES, if known.
+        along_ft: Position of the middle on the axis along the wall, if known.
+        bottom_ft: Height of the lower edge above the ground, if known.
+    """
+
+    kind: str
+    width_ft: float
+    height_ft: float
+    count: int = 1
+    glazing: WindowType | float | None = None
+    side: str | None = None
+    along_ft: records.Signed | None = None
+    bottom_ft: float | None = None
+
+    def __post_init__(self):
+        if self.kind not in ("window", "door"):
+            raise ValueError(f'An opening must be a "window" or a "door", not "{self.kind}".')
+        if self.side is not None and self.side not in SIDES:
+            raise ValueError(f'"{self.side}" is not a side. Use one of {", ".join(SIDES)}.')
+        if not (self.width_ft > 0 and self.height_ft > 0):
+            raise ValueError("Windows and doors need a width and a height.")
+
+    @property
+    def area_ft2(self) -> float:
+        """Total area."""
+        return self.count * self.width_ft * self.height_ft
+
+    @property
+    def is_placed(self) -> bool:
+        """Whether its place on the wall is known."""
+        return None not in (self.side, self.along_ft, self.bottom_ft)
+
+
+@dataclasses.dataclass(frozen=True)
+class UnlistedWindows:
+    """Windows on the walls that nobody has looked at, such as those a scan from the air cannot see.
+
+    Attributes:
+        wall_share: Share of the outdoor walls whose windows and doors are not listed. Zero if all are.
+        window_share: Window area as a share of those walls. Zero if all windows are listed without their sides.
+    """
+
+    wall_share: float = 0.0
+    window_share: float | None = None
+
+    @property
+    def share_of_walls(self) -> float:
+        """Area of the unlisted windows as a share of all outdoor walls."""
+        return self.wall_share * self.window_share if self.wall_share else 0.0
+
+
+@dataclasses.dataclass(frozen=True)
+class ZoneHeating:
+    """Heating equipment that serves one zone only. A boiler or furnace serves the whole house.
+
+    Attributes:
+        outdoor_units: Number of heat pumps.
+        has_stove: Whether the wood stove stands here.
+    """
+
+    outdoor_units: float = 0.0
+    has_stove: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
+class Zone:
+    """A part of a house with its own dimensions and construction.
+
+    Attributes:
+        name: Name, such as "main house".
+        width_ft: Shorter outside dimension.
+        length_ft: Longer outside dimension.
+        stories: Number of heated stories. 1.5 for rooms under a sloped roof.
+        ceiling_height_ft: Height of the rooms.
+        shared_wall_ft: Length of wall that touches another heated zone.
+        wall_above_neighbor_ft2: Area of the shared wall that rises above a lower neighbor, and so faces the outdoors.
+        walls: Construction of the walls.
+        attic: Insulation of the attic.
+        foundation: What lies below.
+        openings: Windows and doors that are known.
+        glazing: Kind of the windows, or their U-value.
+        seen_sides: Sides whose windows and doors are all listed in openings, even if there are none.
+        unlisted_windows: Windows that openings leaves out, for a house that is only partly known.
+        heating: Heat pumps and stove.
+        metered_ua_btu_per_h_per_f: Heat loss derived from the energy used, if known. It does not depend on the
+            attributes above, and is a check on them.
+    """
+
+    name: str
+    width_ft: float | None = None
+    length_ft: float | None = None
+    stories: float | None = None
+    ceiling_height_ft: float | None = None
+    shared_wall_ft: float = 0.0
+    wall_above_neighbor_ft2: float = 0.0
+    walls: WallConstruction = WallConstruction()
+    attic: AtticConstruction = AtticConstruction()
+    foundation: FoundationConstruction = FoundationConstruction()
+    openings: tuple[WindowOrDoor, ...] = ()
+    glazing: WindowType | float | None = None
+    seen_sides: tuple[str, ...] = ()
+    unlisted_windows: UnlistedWindows = UnlistedWindows()
+    heating: ZoneHeating = ZoneHeating()
+    metered_ua_btu_per_h_per_f: float | None = None
+
+    def __post_init__(self):
+        if extra := set(self.seen_sides) - set(SIDES):
+            raise ValueError(f'"{extra.pop()}" is not a side. Use one of {", ".join(SIDES)}.')
+
+    @property
+    def footprint_ft2(self) -> float:
+        """Area covered on the ground."""
+        return self.width_ft * self.length_ft
+
+    @property
+    def floor_area_ft2(self) -> float:
+        """Heated floor area of all stories."""
+        return self.stories * self.footprint_ft2
+
+    @property
+    def volume_ft3(self) -> float:
+        """Volume of the rooms."""
+        return self.floor_area_ft2 * self.ceiling_height_ft
+
+    @property
+    def height_ft(self) -> float:
+        """Height from the lowest floor to the highest ceiling."""
+        return self.stories * (self.ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
+
+    @property
+    def exposed_perimeter_ft(self) -> float:
+        """Length of the walls that face the outdoors."""
+        return 2 * (self.width_ft + self.length_ft) - self.shared_wall_ft
+
+    @property
+    def gross_wall_area_ft2(self) -> float:
+        """Area of the walls that face the outdoors, with windows and doors."""
+        return self.exposed_perimeter_ft * self.height_ft + self.wall_above_neighbor_ft2
+
+    @property
+    def heated_openings(self) -> tuple[WindowOrDoor, ...]:
+        """Windows and doors of the rooms. Those of the attic do not matter, because it is not heated."""
+        top_ft = self.foundation.floor_height_ft + self.height_ft
+        return tuple(item for item in self.openings if item.bottom_ft is None or item.bottom_ft < top_ft)
+
+    def list_unknowns(self) -> list[str]:
+        """Lists the attributes that the heat loss needs and that are unknown."""
+        optional = {"metered_ua_btu_per_h_per_f"}
+        if not self.unlisted_windows.wall_share:
+            optional.add("unlisted_windows.window_share")
+        return [path for path in records.find_unknowns(self) if path not in optional]
+
+
+@dataclasses.dataclass(frozen=True)
+class Building:
+    """A house.
+
+    Attributes:
+        zones: Parts of the house.
+        year_built: Year of construction. Sets the air leakage if no blower door test is known.
+        air_changes_at_50_pa: Result of a blower door test, in air changes per hour at 50 Pa.
+        sealed_leak_share: Share of the leaks closed since, to compute what sealing would save.
+    """
+
+    zones: tuple[Zone, ...]
+    year_built: int | None = None
+    air_changes_at_50_pa: float | None = None
+    sealed_leak_share: float = 0.0
+
+    def __post_init__(self):
+        if len({zone.name for zone in self.zones}) < len(self.zones):
+            raise ValueError("Each zone needs a name of its own.")
+
+    @classmethod
+    def from_dict(cls, values: dict) -> "Building":
+        """Creates a building from nested dictionaries, as read from TOML or JSON. Missing attributes are unknown."""
+        return records.from_dict(cls, values, "building")
+
+    @classmethod
+    def load(cls, path: pathlib.Path | str) -> "Building":
+        """Loads a building from the "building" table of a TOML file, which may hold other tables too."""
+        with open(path, "rb") as file:
+            values = tomllib.load(file)
+        if "building" not in values:
+            raise ValueError(f'{path} has no table named "building".')
+        return cls.from_dict(values["building"])
+
+    def to_dict(self) -> dict:
+        """Creates nested dictionaries, without the attributes that are unknown or have their default value."""
+        return records.to_dict(self)
+
+    def to_toml(self) -> str:
+        """Creates the text of a TOML file that load() reads, with numbers rounded to two decimals."""
+        return records.to_toml({"building": self.to_dict()})
+
+    @property
+    def metered_ua_btu_per_h_per_f(self) -> float | None:
+        """Heat loss of the whole house derived from the energy used, or None if it is unknown for a zone."""
+        values = [zone.metered_ua_btu_per_h_per_f for zone in self.zones]
+        return sum(values) if values and None not in values else None
+
+    def fill_unknowns(self, guess: "Building") -> "Building":
+        """Takes each unknown attribute from another building with the same zones. Known ones stay."""
+        if len(guess.zones) != len(self.zones):
+            raise ValueError(f"The house has {len(self.zones)} zones, but the guess has {len(guess.zones)}.")
+        zones = tuple(records.fill(mine, theirs) for mine, theirs in zip(self.zones, guess.zones, strict=True))
+        return dataclasses.replace(records.fill(self, guess), zones=zones)
+
+    def list_unknowns(self) -> list[str]:
+        """Lists the attributes that the heat loss needs and that are unknown, such as "ell: attic.insulation_r"."""
+        unknowns = [f"{zone.name}: {path}" for zone in self.zones for path in zone.list_unknowns()]
+        if self.year_built is None and self.air_changes_at_50_pa is None:
+            unknowns.append("air_changes_at_50_pa or year_built")
+        return unknowns
+
+    def replace_zones(self, change: Callable[[Zone], Zone]) -> "Building":
+        """Creates a building in which every zone was changed by a function."""
+        return dataclasses.replace(self, zones=tuple(change(zone) for zone in self.zones))
+
+    def compute_air_changes(self, zone: Zone) -> float:
+        """Computes the air changes per hour that a blower door would measure in a zone at 50 Pa.
+
+        Without a test they are estimated from the age and size of the house.
+        """
+        air_changes = self.air_changes_at_50_pa
+        if air_changes is None:
+            air_changes = estimate_air_changes(self.year_built, zone.floor_area_ft2, zone.height_ft, zone.volume_ft3)
+        return air_changes * (1 - self.sealed_leak_share)
+
+
+def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: float, volume_ft3: float) -> float:
+    """Estimates the air changes at 50 Pa of a typical house in a cold, humid climate from its age and size.
+
+    From a regression over 134,000 homes (LBNL-5967E, https://doi.org/10.2172/1163524). Two thirds of similar homes lie
+    between 0.64 and 1.56 times the estimate, so a blower door test is far better.
+    """
+    starts_and_effects = (
+        (2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250),
+    )  # fmt: skip
+    age_effect = next(effect for start, effect in starts_and_effects if year_built >= start)
+    height_m, area_m2 = height_ft / _FT_PER_M, floor_area_ft2 / _FT_PER_M**2
+    normalized_leakage = math.exp(age_effect - 0.00208 * area_m2 + 0.0638 * height_m)
+    leak_m2 = normalized_leakage * area_m2 / 1000 / (height_m / 2.5) ** 0.3
+    # The leakage area is defined by the flow at 4 Pa, which grows with pressure to the power of 0.65.
+    flow_m3_per_s = leak_m2 * math.sqrt(2 * 4 / 1.2) * (50 / 4) ** 0.65
+    return 60 * flow_m3_per_s * _CFM_PER_M3_PER_S / volume_ft3

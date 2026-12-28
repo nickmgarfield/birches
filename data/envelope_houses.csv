@@ -1,0 +1,18 @@
+# Measured heat loss of whole houses, in Btu/h per F of difference between indoor and outdoor air. See studies/validate_house.py for how each house was described to the model.
+# nbs: a wood-frame house near Washington, DC, in two winters: Burch and Hunt (1978), https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience105.pdf, equations 15 to 17.
+#   Includes air leakage, whose measured rate is given at the average winter temperature and wind of each test. The stage with storm windows rests on four data points and a calculated balance temperature.
+# seri: mobile home 1 in a warehouse near Denver: Judkoff and others (1990), https://docs.nlr.gov/docs/legosti/old/3629.pdf, Table 3.2. Air leakage was measured and subtracted.
+#   The report adjusted its own calculation until it matched these measurements, so the model uses the values the report expected before that adjustment. The heat loss with storm windows is the report's average of two tests.
+# hud: three manufactured houses side by side in Alabama: Levy and others (2016), https://docs.nlr.gov/docs/fy16osti/65436.pdf, Table 18. Air leakage was measured and subtracted.
+source,house,includes_air_leakage,air_changes_per_hour,measured_ua
+nbs,original,yes,0.51,938
+nbs,storm windows,yes,0.51,748
+nbs,storm windows and insulation,yes,0.65,532
+seri,original,no,,362
+seri,storm windows,no,,327
+seri,storm windows and wrapped floor,no,,292
+seri,storm windows and filled floor,no,,291
+seri,storm windows and filled floor and roof,no,,230
+hud,A,no,,290
+hud,B,no,,215
+hud,C,no,,184

@@ -1,0 +1,95 @@
+# Heating Plans Tested in a National Laboratory's House Simulator
+
+## BLUF
+
+We use OCHRE, a residential simulator from the National Renewable Energy Laboratory, to represent a house, and heat it with our own models of heat pumps, boilers, furnaces and a wood stove. OCHRE predicted the measured heat loss of four real houses with a mean error of 12%, and the air leakage of ten homes with a mean error of 22%.
+
+A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. We therefore plan with a linear summary of the simulated house and check the result in the full simulation. On 28 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%, and on every day they agreed on whether a schedule saves money.
+
+One property of the simulated house remains unverified. It cools fast: by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and we have no indoor temperature measurements to confirm it.
+
+## Introduction
+
+The cheapest way to heat a house on a given day depends on the house as much as on the equipment. The rate of heat loss sets how hard the equipment works. The heat stored in walls and furniture sets how long a room stays warm after the heating stops, and so what a lower thermostat setting or an evening fire is worth.
+
+A homeowner cannot measure most of these properties. Simulators can compute them from the construction, and OCHRE was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings. For one house, the electricity for heating differed by 8.7% and the total by 0.4% [1]. They listed tests against laboratory and field data as future work.
+
+This paper asks two questions. How well does OCHRE predict measured houses? Does a fast planner based on it choose schedules that work in the full simulation?
+
+## Methods
+
+### The simulated house
+
+OCHRE represents each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately. We build one such model for each zone of a house, from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
+
+OCHRE offers insulation in fixed steps, such as R-11, R-15 and R-19 in a wall. We take the nearest. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so we estimate it from cloud cover.
+
+If the meter gives the heat loss of a zone, we scale the simulated zone to match. A zone that loses 10% more heat also stores 10% more.
+
+### Equipment
+
+Each hour, OCHRE computes the heat that would hold every thermostat at its setting. Our equipment models then deliver as much of it as they can, and report the electricity or fuel used. If a heater is too small, the room cools. A boiler that serves several zones shares its output among them. The stove ignores the thermostats and heats only its own zone. We assume that it radiates half of its heat to walls and furniture and gives the other half to the air.
+
+### Planning
+
+A simulated house is nearly linear: twice the heat produces about twice the warming. The planner needs only two results from OCHRE for each day. The first is the heat that holds each zone at the usual temperature. The second is the warming that follows from one hour of extra heat. The temperature for any other schedule is then
+
+$$T_n = T_n^{\text{held}} + \sum_{k \le n} G_{n-k}\,(Q_k - Q_k^{\text{held}}) + \sum_{k \le n} S_{n-k}\,F_k$$
+
+where $Q$ is heat from the equipment, $F$ is heat from the stove, and $G$ and $S$ are the responses of the room to each. A linear program finds the cheapest $Q$ that keeps the temperature within comfort limits.
+
+A schedule could appear to save money by leaving the walls cold for the next day. The planner therefore charges the heat missing at the end of the day at the day's average price, and credits any surplus.
+
+### Tests
+
+We compared OCHRE with six measurements of heat loss: a wood-frame house near Washington, DC, in three stages of improvement [3], and three manufactured houses in Alabama [4]. Air leakage had been measured in both studies, so the comparison covers only conduction. A mobile home from a third study was left out, because OCHRE has no assemblies like its thin walls. For air leakage, we used ten homes with both a blower door test and a tracer gas measurement [5].
+
+To test the planner, we invented a house: two stories of 28 by 32 ft with a wood stove and two heat pumps, and a one-story addition with a third heat pump. We took every fifth day of the winter of 2024–25 in Portland, Maine. We left out two days on which the heat pumps could not hold 68 °F, because the schedules would then differ in comfort. For each of the other 28, we ran the planned thermostat settings through the full simulation, followed by a day at 68 °F that repays or uses the heat left in the walls. The saving is the difference from two days at 68 °F.
+
+## Results
+
+### Measured houses
+
+The mean error over the six measurements was 12%, and the errors ranged from -18 to 17% (Figure 1). OCHRE underestimated all three manufactured houses. It overestimated the improved stages of the wood-frame house, where a furnace warmed the basement, which the simulation leaves out.
+
+![Predicted and measured heat loss of whole houses](figures/whole_houses.png)
+
+*Figure 1. OCHRE predicts the heat loss of four houses within 18%, given their air leakage. The line marks perfect agreement.*
+
+For air leakage, the mean error was 22%, with almost no bias on average (Figure 2). The largest misses were a house in a very windy place, underestimated by 61%, and one overestimated by 71%.
+
+![Predicted and measured air exchange](figures/house_air_leakage.png)
+
+*Figure 2. A blower door test and the weather predict natural air exchange within about 22% on average.*
+
+### Plans in the simulator
+
+The planner expected holding 68 °F to cost $9.36 per day, and the simulator $9.34. For the best thermostat settings, it expected a saving of $0.64 per day, and the simulator found $0.80 (Figure 3). An evening fire from 4 to 10 p.m. cost $2.03 per day more than it saved according to the planner, and $1.83 more according to the simulator. The planner is thus slightly pessimistic about both. The two agreed on every day whether a schedule pays.
+
+![Savings expected by the planner and found in the simulator](figures/plan_check.png)
+
+*Figure 3. The planner's savings hold up in the full simulation. Each point is one winter day, and negative values are losses.*
+
+### How fast the house cools
+
+The room air follows the heating closely (Figure 4). When the heating stops at 30 °F outdoors, the main house cools by 7 °F in the first hour and by 14 °F in four. At 10 °F outdoors, it cools by 11 and 23 °F.
+
+![Response of the main house to a stop in heating and to a fire](figures/house_response.png)
+
+*Figure 4. The simulated house cools quickly at first, then slowly as the walls give up their heat.*
+
+## Conclusions
+
+OCHRE is accurate enough to compare heating equipment and improvements, with an error in heat loss of about 12% when the air leakage is known. A planner that summarizes it linearly finds schedules whose savings survive the full simulation.
+
+The agreement between planner and simulator does not show that either matches a real house, because both share the same walls and furniture. The rate of cooling is the least certain part. It is untested, and a house that stores more heat would save less from a night setback. Turning off the heating for three hours on a cold night and reading an indoor thermometer would test it for that house.
+
+The house model is in `model/house.py`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
+
+## References
+
+1. Blonsky, M., and others (2021). *OCHRE: The object-oriented, controllable, high-resolution residential energy model for dynamic integration studies*. Applied Energy. https://doi.org/10.1016/j.apenergy.2021.116732
+2. Chan, W., and others (2012). *Analysis of air leakage measurements from residential diagnostics database*. Lawrence Berkeley National Laboratory. https://doi.org/10.2172/1163524
+3. Burch, D., and Hunt, C. (1978). *Retrofitting an existing wood-frame residence for energy conservation*. National Bureau of Standards. https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience105.pdf
+4. Levy, E., and others (2016). *Field evaluation of advances in energy-efficiency practices for manufactured homes*. ARIES Collaborative. https://docs.nlr.gov/docs/fy16osti/65436.pdf
+5. Francisco, P., and Palmiter, L. (1996). *Modeled and measured infiltration in ten single-family homes*. Ecotope, ACEEE Summer Study on Energy Efficiency in Buildings. https://www.aceee.org/files/proceedings/1996/data/papers/SS96_Panel1_Paper11.pdf

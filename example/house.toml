@@ -1,0 +1,161 @@
+# An invented house, for trying the programs. Copy this folder to my-house/ and describe your own there: git ignores that
+# folder, and the programs prefer it to this one.
+#
+# Everything the programs in heating/ know about the house, its equipment and its prices. Each table is a class in
+# heating/settings.py, and [building] is the Building of model/building.py.
+# Temperatures in F, lengths in feet, heat in Btu. Prices in $ per kWh, gallon or cord, as billed.
+# Prices are those of Maine in December 2026.
+
+# What heats the house besides the stove: heat_pumps, oil_boiler, propane_furnace or propane_boiler.
+system = "heat_pumps"
+
+internal_gain_btu_per_h = 1700  # heat from people and appliances
+
+[prices]
+wood_cord  = 350.0
+wood_mmbtu = 22.0      # gross heat per cord (state survey basis)
+oil_gallon = 4.75      # Maine average, week of December 21, 2026
+propane_gallon = 3.69  # Maine average, December 7, 2026
+
+[prices.electricity]
+rate = "electric_technology"   # or "seasonal_heat_pump", "rate_a"
+supply = 0.1363        # 2027 standard offer as reported by WMTW (2026: 0.1272)
+sales_tax = 0.055      # applies above 750 kWh/month, which a house with heat pumps exceeds all winter
+
+# CMP delivery, effective July 1 2026. Winter = November to April.
+[prices.electricity.delivery.electric_technology]    # CMP: set to end by Jan 31 2027 unless the PUC extends it
+fixed = 41.24
+winter = 0.088638
+summer = 0.088638
+[prices.electricity.delivery.seasonal_heat_pump]     # 12-month commitment
+fixed = 41.24
+winter = 0.003199
+summer = 0.249310
+[prices.electricity.delivery.rate_a]
+fixed = 27.37
+winter = 0.119590
+summer = 0.119590
+free_kwh = 50
+
+[location]             # used only for the angle of the sun
+latitude  = 43.65      # Portland, Maine, where the example weather was measured
+longitude = -70.3
+
+[comfort]
+usual    = 68          # the "do nothing" comparison setpoint
+awake    = [67, 74]    # allowed house temperature while up
+asleep   = [64, 72]
+wake_hour = 6
+bedtime = 22
+
+[heat_pumps]
+system_type = "ductless_single_zone"   # one indoor unit for each outdoor unit. Or "ductless_multi_zone", "ducted"
+percentile = 50        # quality of the installation, 25 (poor) to 75 (good). The middle half of homes lies between.
+[heat_pumps.ratings]
+# Data sheet of one outdoor unit. These are the average of 160 units metered in Maine.
+outdoor_temps_f = [47, 17, 5]
+max_heat_btu_per_h = [22130, 18287, 16604]
+max_cop  = [2.95, 2.40, 2.21]
+min_heat_btu_per_h = [3694, 3594, 2945]
+min_cop  = [4.66, 3.02, 2.63]
+
+# The next three matter only if `system` above names them.
+[oil_boiler]
+max_heat_btu_per_h = 100000    # the DOE capacity on the label
+combustion_efficiency = 0.84   # from the service tag
+control = "kept_warm"          # or "cold_start", "tank"
+[propane_furnace]
+max_heat_btu_per_h = 60000
+label_efficiency = 0.95
+[propane_furnace.ducts]        # leave this table out for a room heater
+location = "basement"          # or "heated_space", "crawlspace", "attic"
+floor_area_ft2 = 1500
+is_sealed = false
+insulation_r = 0.0
+[propane_boiler]
+max_heat_btu_per_h = 85000
+return_water_temp_f = 150      # above about 125 F it hardly condenses
+
+[stove]
+type = "noncatalytic"  # or "catalytic", "conventional" (before emission limits), "open_fireplace"
+pieces = 3             # pieces of wood in each load
+interval_h = 1.5       # hours between loads
+lb_per_piece = 4.0     # weigh ten typical splits
+moisture = 0.20        # share of the weight that is water. A cheap meter reads this.
+radiant_share = 0.5    # share of the heat that is radiated. The air receives the rest.
+closes_air_when_out = false   # closing the air inlet once the coals are dead saves chimney losses.
+coals_h = 2            # hours of tapering heat after the fire is let go
+earliest_start = 6     # hours you are willing to tend it
+min_hours = 3
+# With the certification report of your stove, this table replaces the average for its type:
+# [stove.certification]
+# burn_rates_lb_per_h = [...]
+# air_fuel_ratios = [...]
+# combustion_efficiencies = [...]
+
+# The house. Leave out what you do not know: `python -m heating.envelope` then assumes a typical value and lists it.
+# Insulation is the R-value printed on it. Zones keep their own temperature, and no heat is assumed to pass between them.
+# Windows and doors can be listed one by one, in tables like
+#   [[building.zones.openings]]
+#   kind = "window"            # or "door"
+#   width_ft = 2.7
+#   height_ft = 5
+#   count = 4
+#   side = "south"
+#   glazing = "double"         # one of single, single_with_storm, single_with_low_e_storm, double, double_low_e, or a U-value
+[building]
+year_built = 1930               # sets the air leakage if there is no blower door test
+# air_changes_at_50_pa = 10     # from a blower door test
+
+[[building.zones]]
+name = "main house"
+width_ft = 28
+length_ft = 32
+stories = 2
+ceiling_height_ft = 8
+shared_wall_ft = 16             # where it touches the addition
+glazing = "double"
+metered_ua_btu_per_h_per_f = 473  # from `python -m heating.stove_history`. Leave it out if you have no meter data.
+[building.zones.walls]
+cavity_r = 11
+stud_depth_in = 3.5
+[building.zones.attic]
+insulation_r = 30
+[building.zones.foundation]
+kind = "unheated_basement"
+floor_height_ft = 1.5           # height of the lowest floor above the ground
+depth_ft = 5.5
+wall_r = 0
+floor_insulation_r = 0
+[building.zones.unlisted_windows]
+wall_share = 1.0                # share of the walls whose windows are not listed
+window_share = 0.12             # windows as a share of those walls
+[building.zones.heating]
+outdoor_units = 2               # both shut off while the stove burns
+has_stove = true
+
+[[building.zones]]
+name = "addition"
+width_ft = 16
+length_ft = 22
+stories = 1
+ceiling_height_ft = 8
+shared_wall_ft = 16
+glazing = "double"
+metered_ua_btu_per_h_per_f = 169
+[building.zones.walls]
+cavity_r = 19
+stud_depth_in = 5.5
+[building.zones.attic]
+insulation_r = 38
+[building.zones.foundation]
+kind = "slab"
+floor_height_ft = 0.5
+depth_ft = 0
+wall_r = 5
+floor_insulation_r = 0
+[building.zones.unlisted_windows]
+wall_share = 1.0
+window_share = 0.12
+[building.zones.heating]
+outdoor_units = 1               # always runs, because stove heat does not reach it

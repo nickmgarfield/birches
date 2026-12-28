@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Your own house: its description, meter data and weather
+my-house/
+
+# Addresses and downloads of homescan
+data/homescan/
