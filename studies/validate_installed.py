@@ -95,14 +95,16 @@ def build_laboratory_models(units: pd.DataFrame, size_ratio: float = _ASSUMED_SI
             temps_f.append(_WARM_RATING_TEMP_F)
             heats_btu_per_h.append(min_heat_btu_per_h)
             cops.append(rating["min_heat_cop_47f"])
-        models[name] = (
-            HeatPump(
-                max_heat_btu_per_h,
-                min_heat_fraction=min_heat_btu_per_h / max_heat_btu_per_h,
-                shutoff_temp_f=_SHUTOFF_TEMP_F,
-            )
-            .calibrate_to_tests(temps_f, heats_btu_per_h, cops)
-            .calibrate_max_heat([_COLD_RATING_TEMP_F, _WARM_RATING_TEMP_F], [cold_heat_btu_per_h, max_heat_btu_per_h])
+        models[name] = HeatPump(
+            max_heat_btu_per_h,
+            min_heat_fraction=min_heat_btu_per_h / max_heat_btu_per_h,
+            shutoff_temp_f=_SHUTOFF_TEMP_F,
+        ).calibrate_to_tests(
+            temps_f,
+            heats_btu_per_h,
+            cops,
+            max_heat_outdoor_temp_f=[_COLD_RATING_TEMP_F, _WARM_RATING_TEMP_F],
+            max_heat_btu_per_h=[cold_heat_btu_per_h, max_heat_btu_per_h],
         )
     for name, unit in units.iterrows():
         if name not in models:
@@ -112,18 +114,16 @@ def build_laboratory_models(units: pd.DataFrame, size_ratio: float = _ASSUMED_SI
 
 def build_maine_model() -> HeatPump:
     """Builds a heat pump with the average ratings of the Maine units."""
-    return (
-        HeatPump(
-            _MAINE_MAX_HEAT_BTU_PER_H[0],
-            min_heat_fraction=_MAINE_MIN_HEAT_BTU_PER_H[0] / _MAINE_MAX_HEAT_BTU_PER_H[0],
-            shutoff_temp_f=_SHUTOFF_TEMP_F,
-        )
-        .calibrate_to_tests(
-            np.tile(_MAINE_RATING_TEMPS_F, 2),
-            np.concatenate([_MAINE_MIN_HEAT_BTU_PER_H, _MAINE_MAX_HEAT_BTU_PER_H]),
-            np.concatenate([_MAINE_MIN_HEAT_COP, _MAINE_MAX_HEAT_COP]),
-        )
-        .calibrate_max_heat(_MAINE_RATING_TEMPS_F, _MAINE_MAX_HEAT_BTU_PER_H)
+    return HeatPump(
+        _MAINE_MAX_HEAT_BTU_PER_H[0],
+        min_heat_fraction=_MAINE_MIN_HEAT_BTU_PER_H[0] / _MAINE_MAX_HEAT_BTU_PER_H[0],
+        shutoff_temp_f=_SHUTOFF_TEMP_F,
+    ).calibrate_to_tests(
+        np.tile(_MAINE_RATING_TEMPS_F, 2),
+        np.concatenate([_MAINE_MIN_HEAT_BTU_PER_H, _MAINE_MAX_HEAT_BTU_PER_H]),
+        np.concatenate([_MAINE_MIN_HEAT_COP, _MAINE_MAX_HEAT_COP]),
+        max_heat_outdoor_temp_f=_MAINE_RATING_TEMPS_F,
+        max_heat_btu_per_h=_MAINE_MAX_HEAT_BTU_PER_H,
     )
 
 

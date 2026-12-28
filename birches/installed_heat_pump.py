@@ -19,6 +19,7 @@ import enum
 
 import numpy as np
 
+from birches.checks import check_positive
 from birches.heat_pump import HeatPump
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
@@ -71,8 +72,7 @@ class InstalledHeatPump:
     field_factor: float
 
     def __post_init__(self):
-        if self.field_factor <= 0:
-            raise ValueError("field_factor must be positive.")
+        check_positive(field_factor=self.field_factor)
 
     @classmethod
     def from_system_type(

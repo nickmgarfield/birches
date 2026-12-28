@@ -5,6 +5,7 @@ Physics-based performance models of houses and their heating equipment.
 
 from birches.boiler import BoilerControl, CondensingBoiler, OilBoiler
 from birches.building import Building, FoundationType, Opening, OpeningType, Side, WindowType, Zone, ZoneHeating
+from birches.checks import CalibrationWarning
 from birches.cycle import HeatPumpConstants
 from birches.ducts import DuctLocation, DuctSystem
 from birches.electric_heater import ElectricHeater
@@ -18,6 +19,7 @@ from birches.stove import StoveType, WoodStove
 __all__ = [
     "BoilerControl",
     "Building",
+    "CalibrationWarning",
     "CondensingBoiler",
     "DuctLocation",
     "DuctSystem",

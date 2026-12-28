@@ -25,6 +25,14 @@ import enum
 import numpy as np
 from scipy import optimize
 
+from birches.checks import (
+    check_convergence,
+    check_finite,
+    check_not_negative,
+    check_positive,
+    check_share,
+    warn_of_poor_fit,
+)
 from birches.combustion import PROPANE, Fuel, compute_flue_loss
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
@@ -35,9 +43,9 @@ BTU_PER_GALLON_OIL = 138_500
 DESIGN_WATER_TEMP_F = 180.0
 
 # Medians of the laboratory tests, from `python -m studies.validate_boiler`.
-_COMBUSTION_TO_STEADY_LOSS = 0.051
+_COMBUSTION_TO_STEADY_LOSS = 0.047
 _TYPICAL_STEADY_EFFICIENCY = 0.792
-_TYPICAL_IDLE_LOSS_FRACTIONS = {"kept_warm": 0.0175, "cold_start": 0.0044, "tank": 0.0060}
+_TYPICAL_IDLE_LOSS_FRACTIONS = {"kept_warm": 0.0175, "cold_start": 0.0045, "tank": 0.0060}
 
 # Idle loss grows with the difference between water and room temperature raised to this power. From two boilers
 # tested at two temperatures each, so it is less certain than the rest of the model.
@@ -51,6 +59,16 @@ _TYPICAL_CIRCULATOR_POWER_KW = 0.10
 
 # Expected size of the calibration errors, beyond which a test counts as an outlier.
 _CALIBRATION_ERROR_SCALE = 0.03
+# Limits of the calibrated steady efficiency and idle loss.
+_STEADY_EFFICIENCY_RANGE = (0.3, 1.0)
+_IDLE_LOSS_RANGE = (1e-4, 0.2)
+# Tests may exceed the nominal heat by this much, because the burner's output varies. In the laboratory it did by 5%.
+_NOMINAL_HEAT_TOLERANCE = 0.10
+# Least difference between the heat outputs of the tests, over nominal heat, that tells idle and steady losses apart.
+_LEAST_HEAT_RANGE = 0.10
+
+# Water of house boilers is liquid, under a pressure that keeps it so up to about 250 F.
+_WATER_TEMP_RANGE_F = (32.0, 250.0)
 
 
 # Fitted by validate_ducts.fit_condensing_boiler to one condensing gas boiler.
@@ -108,14 +126,16 @@ class OilBoiler:
     water_temp_f: float = DESIGN_WATER_TEMP_F
 
     def __post_init__(self):
-        if self.nominal_heat_btu_per_h <= 0:
-            raise ValueError("nominal_heat_btu_per_h must be positive.")
+        check_positive(
+            nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
+            distribution_heat_btu_per_h=self.distribution_heat_btu_per_h,
+        )
+        check_not_negative(burner_power_kw=self.burner_power_kw, circulator_power_kw=self.circulator_power_kw)
+        _check_water_temp(water_temp_f=self.water_temp_f)
         if not 0 < self.steady_efficiency <= 1:
             raise ValueError("steady_efficiency must be above 0 and at most 1.")
         if not 0 <= self.idle_loss_fraction < 1:
             raise ValueError("idle_loss_fraction must be at least 0 and below 1.")
-        if self.distribution_heat_btu_per_h is not None and self.distribution_heat_btu_per_h <= 0:
-            raise ValueError("distribution_heat_btu_per_h must be positive.")
         if not 0 <= self.hot_water_load_btu_per_h < self.nominal_heat_btu_per_h:
             raise ValueError("hot_water_load_btu_per_h must be at least 0 and below the nominal heat.")
 
@@ -178,12 +198,8 @@ class OilBoiler:
         heat_btu_per_h = np.minimum(load_btu_per_h, self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h)
         heat_fraction = (heat_btu_per_h + self.hot_water_load_btu_per_h) / self.nominal_heat_btu_per_h
 
-        # The loss while the burner is on is already part of the steady efficiency, so the idle loss applies only to the
-        # rest of the time.
-        temp_factor = (
-            np.maximum(self.water_temp_f - room_temp_f, 0) / (DESIGN_WATER_TEMP_F - RATING_ROOM_TEMP_F)
-        ) ** _IDLE_LOSS_TEMP_EXPONENT
-        fuel_fraction = heat_fraction + self.idle_loss_fraction * temp_factor * (1 - heat_fraction)
+        temp_factor = _compute_idle_temp_factor(self.water_temp_f, room_temp_f)
+        fuel_fraction = _compute_fuel_fraction(heat_fraction, self.idle_loss_fraction * temp_factor)
 
         distribution_heat_btu_per_h = self.distribution_heat_btu_per_h or self.nominal_heat_btu_per_h
         circulator_on_fraction = np.minimum(load_btu_per_h / distribution_heat_btu_per_h, 1.0)
@@ -194,26 +210,51 @@ class OilBoiler:
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
 
+    def compute_test_errors(self, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
+        """Computes how far the model is from tests: predicted over measured fuel use, less 1.
+
+        See calibrate_to_tests() for the arguments. A few percent is normal after a calibration.
+        """
+        heat_fraction = np.asarray(heat_btu_per_h, dtype=float) / self.nominal_heat_btu_per_h
+        temp_factor = _compute_idle_temp_factor(self.water_temp_f, RATING_ROOM_TEMP_F)
+        # Unlike run_at_load(), this follows a burner that gives a little more than its nominal heat.
+        fuel_fraction = _compute_fuel_fraction(heat_fraction, self.idle_loss_fraction * temp_factor)
+        return fuel_fraction * self.nominal_fuel_btu_per_h / np.asarray(fuel_btu_per_h, dtype=float) - 1
+
     def calibrate_to_tests(self, heat_btu_per_h, fuel_btu_per_h) -> "OilBoiler":
         """Fits the steady efficiency and idle loss to measured performance.
 
         Args:
-            heat_btu_per_h: Average heat output in each test. Zero for an idle test.
+            heat_btu_per_h: Average heat output of the boiler in each test, for heating and hot water together. Zero for
+                an idle test. At least two must differ clearly, such as an idle and a steady test.
             fuel_btu_per_h: Average fuel energy used in each test.
 
         Returns:
             A copy of this boiler with the fitted values.
 
         Raises:
-            ValueError: There are fewer than two tests, or a fuel use is not positive.
+            ValueError: The tests are impossible, too few or too much alike, or give more than the nominal heat.
+            RuntimeError: No best fit was found.
+
+        Warns:
+            CalibrationWarning: The fitted boiler is far from the tests. See compute_test_errors().
         """
         heat_btu_per_h, fuel_btu_per_h = np.broadcast_arrays(
             np.asarray(heat_btu_per_h, dtype=float), np.asarray(fuel_btu_per_h, dtype=float)
         )
         if heat_btu_per_h.size < 2:
             raise ValueError("At least two tests are needed.")
-        if np.any(fuel_btu_per_h <= 0):
-            raise ValueError("fuel_btu_per_h must be positive.")
+        check_not_negative(heat_btu_per_h=heat_btu_per_h)
+        check_positive(fuel_btu_per_h=fuel_btu_per_h)
+        if np.any(heat_btu_per_h >= fuel_btu_per_h):
+            raise ValueError("A boiler cannot give more heat than its fuel holds. Check the units and heating value.")
+        if np.max(heat_btu_per_h) > (1 + _NOMINAL_HEAT_TOLERANCE) * self.nominal_heat_btu_per_h:
+            raise ValueError(
+                f"A test gave {np.max(heat_btu_per_h):,.0f} Btu/h, more than the nominal heat of "
+                f"{self.nominal_heat_btu_per_h:,.0f} Btu/h. Correct nominal_heat_btu_per_h first."
+            )
+        if np.ptp(heat_btu_per_h) < _LEAST_HEAT_RANGE * self.nominal_heat_btu_per_h:
+            raise ValueError("The tests need clearly different heat outputs, such as an idle and a steady test.")
 
         def create_candidate(parameters):
             steady_efficiency, log_idle_loss_fraction = parameters
@@ -223,14 +264,41 @@ class OilBoiler:
 
         solution = optimize.least_squares(
             lambda parameters: np.log(
-                create_candidate(parameters).run_at_load(heat_btu_per_h).fuel_btu_per_h / fuel_btu_per_h
+                1 + create_candidate(parameters).compute_test_errors(heat_btu_per_h, fuel_btu_per_h)
             ),
-            x0=(self.steady_efficiency, np.log(self.idle_loss_fraction)),
-            bounds=((0.3, np.log(1e-4)), (1.0, np.log(0.2))),
+            x0=(
+                np.clip(self.steady_efficiency, *_STEADY_EFFICIENCY_RANGE),
+                np.log(np.clip(self.idle_loss_fraction, *_IDLE_LOSS_RANGE)),
+            ),
+            bounds=tuple(zip(_STEADY_EFFICIENCY_RANGE, np.log(_IDLE_LOSS_RANGE), strict=True)),
             loss="soft_l1",
             f_scale=_CALIBRATION_ERROR_SCALE,
         )
-        return create_candidate(solution.x.tolist())
+        check_convergence(solution)
+        calibrated = create_candidate(solution.x.tolist())
+        warn_of_poor_fit(calibrated.compute_test_errors(heat_btu_per_h, fuel_btu_per_h))
+        return calibrated
+
+
+def _compute_fuel_fraction(heat_fraction, idle_loss_fraction) -> np.ndarray:
+    """Computes fuel use from heat output, both as fractions of their values with the burner on continuously."""
+    # The loss while the burner is on is already part of the steady efficiency, so the idle loss applies only to the
+    # rest of the time.
+    return heat_fraction + idle_loss_fraction * (1 - heat_fraction)
+
+
+def _compute_idle_temp_factor(water_temp_f, room_temp_f) -> np.ndarray:
+    """Computes the idle loss relative to that at the temperatures for which it is stated."""
+    return (
+        np.maximum(water_temp_f - room_temp_f, 0) / (DESIGN_WATER_TEMP_F - RATING_ROOM_TEMP_F)
+    ) ** _IDLE_LOSS_TEMP_EXPONENT
+
+
+def _check_water_temp(**temps_f) -> None:
+    lowest_f, highest_f = _WATER_TEMP_RANGE_F
+    for name, temp_f in temps_f.items():
+        if not lowest_f <= temp_f <= highest_f:
+            raise ValueError(f"{name} must be between {lowest_f:.0f} and {highest_f:.0f} F, not {temp_f!r}.")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -258,6 +326,19 @@ class CondensingBoiler:
     jacket_loss: float = _CONDENSING_JACKET_LOSS
     idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
     water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
+
+    def __post_init__(self):
+        check_positive(nominal_heat_btu_per_h=self.nominal_heat_btu_per_h)
+        check_not_negative(water_temp_drop_f=self.water_temp_drop_f)
+        _check_water_temp(return_water_temp_f=self.return_water_temp_f, supply_water_temp_f=self.supply_water_temp_f)
+        check_finite(approach_f=self.approach_f)
+        check_share(jacket_loss=self.jacket_loss)
+        if not 0 <= self.idle_loss_fraction < 1:
+            raise ValueError("idle_loss_fraction must be at least 0 and below 1.")
+        if not 0 < self.compute_steady_efficiency(self.return_water_temp_f) <= 1:
+            raise ValueError(
+                "The losses leave no heat, or more than the fuel holds. Check the flue gas and jacket_loss."
+            )
 
     @property
     def supply_water_temp_f(self) -> float:

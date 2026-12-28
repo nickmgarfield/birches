@@ -17,6 +17,7 @@ import dataclasses
 
 import numpy as np
 
+from birches.checks import check_not_negative, check_positive, check_share
 from birches.ducts import DuctSystem
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
@@ -52,8 +53,9 @@ class PropaneFurnace:
     ducts: DuctSystem | None = None
 
     def __post_init__(self):
-        if self.nominal_heat_btu_per_h <= 0 or self.temp_rise_f <= 0:
-            raise ValueError("nominal_heat_btu_per_h and temp_rise_f must be positive.")
+        check_positive(nominal_heat_btu_per_h=self.nominal_heat_btu_per_h, temp_rise_f=self.temp_rise_f)
+        check_share(rated_efficiency=self.rated_efficiency, installed_loss=self.installed_loss)
+        check_not_negative(fan_power_kw_per_cfm=self.fan_power_kw_per_cfm)
         if not 0 < self.rated_efficiency - self.installed_loss <= 1:
             raise ValueError("rated_efficiency less installed_loss must be above 0 and at most 1.")
 

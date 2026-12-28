@@ -31,9 +31,13 @@ import tomllib
 from collections.abc import Callable
 
 from birches import records
+from birches.checks import check_finite, check_not_negative, check_positive, check_share
 
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0
+
+# Years that a house may have been built in. Others are typing errors.
+_EARLIEST_YEAR, _LATEST_YEAR = 1600, 2100
 
 _FT_PER_M = 3.28084
 _CFM_PER_M3_PER_S = 2118.88
@@ -101,6 +105,10 @@ class WallConstruction:
     stud_depth_in: float | None = None
     foam_board_r: float = 0.0
 
+    def __post_init__(self):
+        check_not_negative(cavity_r=self.cavity_r, foam_board_r=self.foam_board_r)
+        check_positive(stud_depth_in=self.stud_depth_in)
+
 
 @dataclasses.dataclass(frozen=True)
 class AtticConstruction:
@@ -111,6 +119,9 @@ class AtticConstruction:
     """
 
     insulation_r: float | None = None
+
+    def __post_init__(self):
+        check_not_negative(insulation_r=self.insulation_r)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -131,6 +142,14 @@ class FoundationConstruction:
     depth_ft: float | None = None
     wall_r: float | None = None
     floor_insulation_r: float | None = None
+
+    def __post_init__(self):
+        check_not_negative(
+            floor_height_ft=self.floor_height_ft,
+            depth_ft=self.depth_ft,
+            wall_r=self.wall_r,
+            floor_insulation_r=self.floor_insulation_r,
+        )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -160,6 +179,10 @@ class Opening:
     def __post_init__(self):
         if not (self.width_ft > 0 and self.height_ft > 0):
             raise ValueError("Windows and doors need a width and a height.")
+        check_positive(width_ft=self.width_ft, height_ft=self.height_ft, count=self.count)
+        check_finite(along_ft=self.along_ft)
+        check_not_negative(bottom_ft=self.bottom_ft)
+        _check_glazing(self.glazing)
 
     @property
     def area_ft2(self) -> float:
@@ -184,6 +207,9 @@ class UnlistedWindows:
     wall_share: float = 0.0
     window_share: float | None = None
 
+    def __post_init__(self):
+        check_share(wall_share=self.wall_share, window_share=self.window_share)
+
     @property
     def share_of_walls(self) -> float:
         """Area of the unlisted windows as a share of all outdoor walls."""
@@ -201,6 +227,9 @@ class ZoneHeating:
 
     outdoor_units: float = 0.0
     has_stove: bool = False
+
+    def __post_init__(self):
+        check_not_negative(outdoor_units=self.outdoor_units)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -243,6 +272,19 @@ class Zone:
     unlisted_windows: UnlistedWindows = UnlistedWindows()
     heating: ZoneHeating = ZoneHeating()
     metered_ua_btu_per_h_per_f: float | None = None
+
+    def __post_init__(self):
+        check_positive(
+            width_ft=self.width_ft,
+            length_ft=self.length_ft,
+            stories=self.stories,
+            ceiling_height_ft=self.ceiling_height_ft,
+            metered_ua_btu_per_h_per_f=self.metered_ua_btu_per_h_per_f,
+        )
+        check_not_negative(shared_wall_ft=self.shared_wall_ft, wall_above_neighbor_ft2=self.wall_above_neighbor_ft2)
+        if None not in (self.width_ft, self.length_ft) and self.exposed_perimeter_ft < 0:
+            raise ValueError("shared_wall_ft is longer than all walls of the zone together.")
+        _check_glazing(self.glazing)
 
     @property
     def footprint_ft2(self) -> float:
@@ -307,6 +349,10 @@ class Building:
     def __post_init__(self):
         if len({zone.name for zone in self.zones}) < len(self.zones):
             raise ValueError("Each zone needs a name of its own.")
+        if self.year_built is not None and not _EARLIEST_YEAR <= self.year_built <= _LATEST_YEAR:
+            raise ValueError(f"year_built must be between {_EARLIEST_YEAR} and {_LATEST_YEAR}, not {self.year_built}.")
+        check_not_negative(air_changes_at_50_pa=self.air_changes_at_50_pa)
+        check_share(sealed_leak_share=self.sealed_leak_share)
 
     @classmethod
     def from_dict(cls, values: dict) -> "Building":
@@ -363,6 +409,11 @@ class Building:
         if air_changes is None:
             air_changes = estimate_air_changes(self.year_built, zone.floor_area_ft2, zone.height_ft, zone.volume_ft3)
         return air_changes * (1 - self.sealed_leak_share)
+
+
+def _check_glazing(glazing: WindowType | float | None) -> None:
+    if not isinstance(glazing, WindowType):
+        check_positive(glazing=glazing)
 
 
 def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: float, volume_ft3: float) -> float:

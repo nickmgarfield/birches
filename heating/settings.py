@@ -213,14 +213,12 @@ class HeatPumpRatings:
             float(np.interp(47, temps_f, np.array(heats)[coldest_first]))
             for heats in (self.max_heat_btu_per_h, self.min_heat_btu_per_h)
         )
-        return (
-            HeatPump(nominal, min_heat_fraction=min_heat / nominal)
-            .calibrate_to_tests(
-                np.tile(self.outdoor_temps_f, 2),
-                [*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
-                [*self.max_cop, *self.min_cop],
-            )
-            .calibrate_max_heat(self.outdoor_temps_f, self.max_heat_btu_per_h)
+        return HeatPump(nominal, min_heat_fraction=min_heat / nominal).calibrate_to_tests(
+            np.tile(self.outdoor_temps_f, 2),
+            [*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
+            [*self.max_cop, *self.min_cop],
+            max_heat_outdoor_temp_f=self.outdoor_temps_f,
+            max_heat_btu_per_h=self.max_heat_btu_per_h,
         )
 
 

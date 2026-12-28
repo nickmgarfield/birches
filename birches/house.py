@@ -74,6 +74,7 @@ except ModuleNotFoundError as error:
     ) from error
 
 from birches.building import WINDOW_U_VALUES, Building, FoundationType, OpeningType, Side, WindowType, Zone
+from birches.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.heater import Heater, OperatingPoint
 from birches.parallel import run_in_parallel
 
@@ -532,6 +533,10 @@ class ZoneSimulation:
         boundaries = _create_boundaries(zone)
         weather = site.weather.loc[start:end]
         self.index = weather.index
+        if self.index.empty:
+            raise ValueError("The weather has no hours between the start and the end.")
+        check_finite(weather=weather)
+        self._hours_left = len(self.index)
         weather = weather.tz_localize(None)
         if (weather[list(_SUN_COLUMNS)] > 0).any(axis=None):
             weather = ochre_envelope.calculate_solar_irradiance(weather, "UTC", site.location, boundaries, verbosity=1)
@@ -583,7 +588,13 @@ class ZoneSimulation:
             gain_btu_per_h: Heat from people and appliances, given to the air.
             stove_btu_per_h: Heat from a stove.
             radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+
+        Raises:
+            ValueError: The weather has no more hours.
         """
+        if not self._hours_left:
+            raise ValueError(f"The weather ends after {len(self.index)} hours.")
+        self._hours_left -= 1
         envelope, rooms = self._envelope, self._rooms
         envelope.update_inputs()
         inputs = envelope.inputs_init
@@ -837,11 +848,20 @@ class HouseSimulation:
                 zone of twice the size loses, stores and needs twice as much heat.
 
         Raises:
-            ValueError: Something about the building is unknown, or a heater names a zone that does not exist.
+            ValueError: Something about the building is unknown, a heater names a zone that does not exist, or there is
+                not one gain and one size for each zone.
         """
         if unknowns := building.list_unknowns():
             raise ValueError("These attributes are unknown: " + "; ".join(unknowns))
         count = len(building.zones)
+        if not count:
+            raise ValueError("The building has no zones.")
+        self._gains = np.zeros(count) if gains_btu_per_h is None else np.asarray(gains_btu_per_h, dtype=float)
+        self._sizes = np.ones(count) if sizes is None else np.asarray(sizes, dtype=float)
+        if not self._gains.shape == self._sizes.shape == (count,):
+            raise ValueError(f"gains_btu_per_h and sizes need one value for each of the {count} zones.")
+        check_not_negative(gains_btu_per_h=self._gains)
+        check_positive(sizes=self._sizes)
         if any(not 0 <= zone < count for _, zones in heaters or [] for zone in zones):
             raise ValueError(f"Heaters must name zones from 0 to {count - 1}.")
         self._zones = [
@@ -850,12 +870,16 @@ class HouseSimulation:
         self.index = self._zones[0].index
         self._outdoor_temp_f = site.weather.loc[start:end, "Ambient Dry Bulb (C)"].to_numpy() * 1.8 + 32
         self._heaters = heaters
-        self._gains = gains_btu_per_h or [0.0] * count
-        self._sizes = sizes or [1.0] * count
         self._hour = 0
 
     def warm_up(self, hour_count: int, setting_f: float = HELD_ROOM_TEMP_F) -> None:
-        """Holds all zones at one temperature with as much heat as it takes, without running the heaters."""
+        """Holds all zones at one temperature with as much heat as it takes, without running the heaters.
+
+        Raises:
+            ValueError: The weather has fewer hours left.
+        """
+        self._check_hours(hour_count)
+        check_finite(setting_f=setting_f)
         for zone, gain, size in zip(self._zones, self._gains, self._sizes, strict=True):
             for _ in range(hour_count):
                 zone.run_hour(setting_f=setting_f, gain_btu_per_h=gain / size)
@@ -872,9 +896,23 @@ class HouseSimulation:
             setting_f: Setting of each thermostat in each hour, one row for each zone.
             stove_btu_per_h: Heat from the stove in each zone and hour.
             radiant_share: Share of the stove heat that is radiated.
+
+        Raises:
+            ValueError: There is not one row for each zone, a value is missing, or the weather has fewer hours left.
         """
         setting_f = np.asarray(setting_f, dtype=float)
-        stove = np.zeros(setting_f.shape) if stove_btu_per_h is None else stove_btu_per_h
+        stove = np.zeros(setting_f.shape) if stove_btu_per_h is None else np.asarray(stove_btu_per_h, dtype=float)
+        if setting_f.ndim != 2 or len(setting_f) != len(self._zones):
+            raise ValueError(
+                f"setting_f needs {len(self._zones)} rows, one for each zone, and a column for each hour. Its shape is "
+                f"{setting_f.shape}."
+            )
+        if stove.shape != setting_f.shape:
+            raise ValueError(f"stove_btu_per_h needs the shape of setting_f, {setting_f.shape}, not {stove.shape}.")
+        check_finite(setting_f=setting_f)
+        check_not_negative(stove_btu_per_h=stove)
+        check_share(radiant_share=radiant_share)
+        self._check_hours(setting_f.shape[1])
         heat, temps_f, unmet = np.zeros((3, *setting_f.shape))
         heaters = self._heaters or []
         supplied, inlet_temps_f = np.zeros((2, len(heaters), setting_f.shape[1]))
@@ -912,6 +950,12 @@ class HouseSimulation:
         ]
         stacked = np.array(points).reshape(len(points), len(OperatingPoint._fields), setting_f.shape[1])
         return HouseResult(heat, temps_f, unmet, OperatingPoint(*stacked.swapaxes(0, 1)))
+
+    def _check_hours(self, hour_count: int) -> None:
+        """Makes sure that the weather lasts long enough, before any zone has moved."""
+        left = len(self.index) - self._hour
+        if hour_count > left:
+            raise ValueError(f"The weather has {left} hours left, but {hour_count} are needed.")
 
 
 def _average_temp(temps_f: np.ndarray, heat_wanted_btu_per_h: np.ndarray) -> float:

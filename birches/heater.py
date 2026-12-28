@@ -20,6 +20,7 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
+from birches.checks import check_positive
 from birches.units import BTU_PER_KWH
 
 # The usual indoor temperature of laboratory ratings.
@@ -98,8 +99,7 @@ class HeaterGroup:
     count: float
 
     def __post_init__(self):
-        if self.count <= 0:
-            raise ValueError("count must be positive.")
+        check_positive(count=self.count)
 
     @property
     def energy_source(self) -> EnergySource:

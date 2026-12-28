@@ -224,6 +224,58 @@ def test_heater_for_a_missing_zone_is_rejected():
         _run_house((ZONE,), [(ElectricHeater(1_000), [1])])
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [{"gains_btu_per_h": [500.0]}, {"gains_btu_per_h": [500.0, -1.0]}, {"sizes": [1.0, 0.0]}, {"sizes": np.ones(3)}],
+    ids=["few gains", "negative gain", "no size", "many sizes"],
+)
+def test_gains_and_sizes_must_match_the_zones(arguments):
+    building = Building((ZONE, OTHER_ZONE), air_changes_at_50_pa=LEAKAGE)
+    with pytest.raises(ValueError, match="|".join(arguments)):
+        HouseSimulation(building, Site.from_constant_weather(20.0, hour_count=4), **arguments)
+
+
+def test_gains_and_sizes_may_be_arrays():
+    building = Building((ZONE, OTHER_ZONE), air_changes_at_50_pa=LEAKAGE)
+    site = Site.from_constant_weather(20.0, hour_count=4)
+    results = [
+        HouseSimulation(building, site, gains_btu_per_h=kind([500.0, 300.0]), sizes=kind([1.0, 2.0])).run_hours(
+            np.full((2, 3), 68.0)
+        )
+        for kind in (list, np.array)
+    ]
+    np.testing.assert_array_equal(results[0].heat_btu_per_h, results[1].heat_btu_per_h)
+
+
+@pytest.mark.parametrize(
+    ("setting_f", "stove_btu_per_h", "message"),
+    [
+        (np.full((1, 3), 68.0), None, "2 rows"),
+        (np.full((3, 3), 68.0), None, "2 rows"),
+        (np.full(3, 68.0), None, "2 rows"),
+        (np.full((2, 3), np.nan), None, "setting_f"),
+        (np.full((2, 5), 68.0), None, "4 hours left, but 5"),
+        (np.full((2, 3), 68.0), np.zeros((1, 3)), "shape of setting_f"),
+        (np.full((2, 3), 68.0), np.full((2, 3), -1.0), "stove_btu_per_h"),
+    ],
+)
+def test_settings_must_match_the_house_and_the_weather(setting_f, stove_btu_per_h, message):
+    building = Building((ZONE, OTHER_ZONE), air_changes_at_50_pa=LEAKAGE)
+    house = HouseSimulation(building, Site.from_constant_weather(20.0, hour_count=4))
+    with pytest.raises(ValueError, match=message):
+        house.run_hours(setting_f, stove_btu_per_h)
+
+
+def test_running_past_the_end_of_the_weather_is_explained():
+    site = Site.from_constant_weather(20.0, hour_count=4)
+    house = HouseSimulation(Building((ZONE,), air_changes_at_50_pa=LEAKAGE), site)
+    with pytest.raises(ValueError, match="4 hours left"):
+        house.warm_up(5, 68.0)
+    house.warm_up(2, 68.0)
+    with pytest.raises(ValueError, match="2 hours left"):
+        house.run_hours(np.full((1, 3), 68.0))
+
+
 def test_heat_pump_is_more_efficient_in_a_cool_house():
     cool, warm = (
         _run_house((ZONE,), [(HeatPump(60_000), [0])], setting_f=value, outdoor_temp_f=30.0) for value in (58.0, 72.0)

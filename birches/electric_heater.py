@@ -4,6 +4,7 @@ import dataclasses
 
 import numpy as np
 
+from birches.checks import check_positive
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from birches.units import BTU_PER_KWH
 
@@ -17,6 +18,9 @@ class ElectricHeater:
     """
 
     max_heat_btu_per_h: float
+
+    def __post_init__(self):
+        check_positive(max_heat_btu_per_h=self.max_heat_btu_per_h)
 
     @property
     def energy_source(self) -> EnergySource:

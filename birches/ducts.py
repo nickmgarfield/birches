@@ -19,6 +19,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.checks import check_not_negative, check_positive, check_share
 from birches.heater import RATING_ROOM_TEMP_F
 from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 
@@ -114,12 +115,13 @@ class DuctSystem:
     insulation_effectiveness: float = _INSULATION_EFFECTIVENESS
 
     def __post_init__(self):
-        if self.supply_area_ft2 < 0 or self.return_area_ft2 < 0 or self.insulation_r < 0:
-            raise ValueError("Duct areas and insulation must not be negative.")
+        check_not_negative(
+            supply_area_ft2=self.supply_area_ft2, return_area_ft2=self.return_area_ft2, insulation_r=self.insulation_r
+        )
+        check_positive(bare_duct_r=self.bare_duct_r)
+        check_share(recovered_fraction=self.recovered_fraction, insulation_effectiveness=self.insulation_effectiveness)
         if not (0 <= self.supply_leakage < 1 and 0 <= self.return_leakage < 1):
             raise ValueError("Leakage must be at least 0 and below 1.")
-        if self.recovered_fraction is not None and not 0 <= self.recovered_fraction <= 1:
-            raise ValueError("recovered_fraction must be between 0 and 1.")
 
     @classmethod
     def from_house(
@@ -137,6 +139,7 @@ class DuctSystem:
             is_sealed: Whether the joints have been sealed with mastic or foil tape.
             insulation_r: Insulation on the ducts in ft2 F h/Btu.
         """
+        check_positive(floor_area_ft2=floor_area_ft2)
         leakage = SEALED_LEAKAGE if is_sealed else UNSEALED_LEAKAGE
         return cls(
             supply_area_ft2=SUPPLY_AREA_PER_FLOOR_AREA * floor_area_ft2,
