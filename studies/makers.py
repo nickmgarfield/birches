@@ -28,7 +28,7 @@ import numpy as np
 import openpyxl
 import pandas as pd
 
-from model.cycle import UnitConstants
+from model.cycle import HeatPumpConstants
 from model.heat_pump import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD, HeatPump
 from model.units import BTU_PER_KWH
 from studies import calibrate_heat_pump
@@ -117,7 +117,7 @@ class CalibrationTask(NamedTuple):
     """Arguments for calibrating one product in a worker process."""
 
     product: Product
-    prior_constants: UnitConstants
+    prior_constants: HeatPumpConstants
     prior_log_spread: np.ndarray
 
 
@@ -202,7 +202,7 @@ def _remove_duplicate_ratings(products: list[Product]) -> list[Product]:
     return list(product_by_rating.values())
 
 
-def _create_heat_pump(product: Product, constants: UnitConstants = GENERIC_CONSTANTS) -> HeatPump:
+def _create_heat_pump(product: Product, constants: HeatPumpConstants = GENERIC_CONSTANTS) -> HeatPump:
     return HeatPump(
         nominal_heat_btu_per_h=product.heat_btu_per_h[_MAX_47F],
         min_heat_fraction=0.01,
@@ -212,14 +212,14 @@ def _create_heat_pump(product: Product, constants: UnitConstants = GENERIC_CONST
     )
 
 
-def _compute_cop_errors(product: Product, constants: UnitConstants) -> np.ndarray:
+def _compute_cop_errors(product: Product, constants: HeatPumpConstants) -> np.ndarray:
     """Returns the logarithm of predicted over declared COP at each point."""
     heat_pump = _create_heat_pump(product, constants)
     predicted_cop = heat_pump.compute_steady_cop(product.heat_btu_per_h, _RATING_TEMPS_F, _INDOOR_TEMP_F)
     return np.log(predicted_cop / product.cop)
 
 
-def _calibrate(task: CalibrationTask, points) -> UnitConstants:
+def _calibrate(task: CalibrationTask, points) -> HeatPumpConstants:
     product = task.product
     heat_pump = _create_heat_pump(product).calibrate_to_tests(
         outdoor_temp_f=_RATING_TEMPS_F[points],
@@ -262,7 +262,7 @@ def _compute_group_errors(products: list[Product], log_constants: np.ndarray) ->
         is_same_type = unit_types == product.unit_type
         is_same_type[index] = False
         type_constants = np.median(log_constants[is_same_type], axis=0)
-        type_errors.append(_compute_cop_errors(product, UnitConstants(*np.exp(type_constants))))
+        type_errors.append(_compute_cop_errors(product, HeatPumpConstants(*np.exp(type_constants))))
 
         siblings = log_constants[is_same_type & (makers == product.maker)]
         if len(siblings) < _MIN_SIBLINGS:
@@ -270,7 +270,7 @@ def _compute_group_errors(products: list[Product], log_constants: np.ndarray) ->
             continue
         # Averaging in the type keeps brands with few units from being erratic.
         brand_constants = (siblings.sum(axis=0) + _TYPE_WEIGHT * type_constants) / (len(siblings) + _TYPE_WEIGHT)
-        brand_errors.append(_compute_cop_errors(product, UnitConstants(*np.exp(brand_constants))))
+        brand_errors.append(_compute_cop_errors(product, HeatPumpConstants(*np.exp(brand_constants))))
     return np.array(type_errors), np.array(brand_errors)
 
 
@@ -358,7 +358,7 @@ def _print_brand_study(products: list[Product]) -> None:
     lab_errors = np.array([_compute_cop_errors(product, GENERIC_CONSTANTS) for product in products])
     fitted_errors = np.array(
         [
-            _compute_cop_errors(product, UnitConstants(*np.exp(row)))
+            _compute_cop_errors(product, HeatPumpConstants(*np.exp(row)))
             for product, row in zip(products, log_constants, strict=True)
         ]
     )

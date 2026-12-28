@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.equipment import RATING_ROOM_TEMP_F
+from model.heater import RATING_ROOM_TEMP_F
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 
 # Resistance of a bare metal duct in ft2 F h/Btu, and the fraction of the printed insulation value that a whole duct
@@ -39,21 +39,32 @@ SEALED_LEAKAGE = 0.08
 
 
 class DuctLocation(enum.Enum):
-    """Where most of the ducts run. The value is the fraction of the ducts' heat loss that still warms the house.
+    """Where most of the ducts run. RECOVERED_FRACTIONS holds how much of their heat loss still warms the house.
 
     Attributes:
         HEATED_SPACE: Inside the insulated and heated part of the house.
-        BASEMENT: Unheated basement without insulation in its ceiling. From two simulation studies, which give 0.58 to
-            0.72 (https://doi.org/10.2172/10108333 and https://doi.org/10.2172/10129027).
-        CRAWLSPACE: Crawlspace, or the insulated floor of a manufactured home. Average of eight homes, by comparison
-            with portable electric heaters (https://doi.org/10.2172/279656).
-        ATTIC: Vented attic, from a draft of ASHRAE Standard 152 (https://doi.org/10.2172/792920).
+        BASEMENT: Unheated basement without insulation in its ceiling.
+        CRAWLSPACE: Crawlspace, or the insulated floor of a manufactured home.
+        ATTIC: Vented attic.
     """
 
-    HEATED_SPACE = 1.0
-    BASEMENT = 0.6
-    CRAWLSPACE = 0.39
-    ATTIC = 0.1
+    HEATED_SPACE = "heated_space"
+    BASEMENT = "basement"
+    CRAWLSPACE = "crawlspace"
+    ATTIC = "attic"
+
+
+# Fraction of the ducts' heat loss that still warms the house.
+RECOVERED_FRACTIONS = {
+    DuctLocation.HEATED_SPACE: 1.0,
+    # From two simulation studies, which give 0.58 to 0.72 (https://doi.org/10.2172/10108333 and
+    # https://doi.org/10.2172/10129027).
+    DuctLocation.BASEMENT: 0.6,
+    # Average of eight homes, by comparison with portable electric heaters (https://doi.org/10.2172/279656).
+    DuctLocation.CRAWLSPACE: 0.39,
+    # From a draft of ASHRAE Standard 152 (https://doi.org/10.2172/792920).
+    DuctLocation.ATTIC: 0.1,
+}
 
 
 class DuctOperatingPoint(NamedTuple):
@@ -158,7 +169,9 @@ class DuctSystem:
         )
         if np.any(heat_btu_per_h <= 0) or np.any(airflow_cfm <= 0):
             raise ValueError("heat_btu_per_h and airflow_cfm must be positive.")
-        recovered = self.location.value if self.recovered_fraction is None else self.recovered_fraction
+        recovered = self.recovered_fraction
+        if recovered is None:
+            recovered = RECOVERED_FRACTIONS[self.location]
         capacity_btu_per_h_per_f = AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM * airflow_cfm
         temp_rise_f = heat_btu_per_h / capacity_btu_per_h_per_f
 

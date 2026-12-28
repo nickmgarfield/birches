@@ -48,7 +48,7 @@ was not trained on. The error for the example says little about a real house, be
 **Equipment: models tested against published measurements.** The planner prices each hour's
 heat with the models in `model/`, which the papers in `docs/` describe. `system` in
 `house.toml` selects heat pumps, an oil boiler, a propane furnace (with or without ducts) or
-a propane boiler. All of them share the interface in `model/equipment.py`. To add another, write a model with that
+a propane boiler. All of them share the interface in `model/heater.py`. To add another, write a model with that
 interface and a settings class for it in `heating/settings.py`.
 
 **Zones.** `[[building.zones]]` in `house.toml` divides the house into parts with their own thermostats. The stove burns at a

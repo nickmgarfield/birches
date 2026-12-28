@@ -31,12 +31,12 @@ from model import (
     Heater,
     HeaterGroup,
     HeatPump,
+    HeatPumpSystemType,
     InstalledHeatPump,
     OilBoiler,
     OperatingPoint,
     PropaneFurnace,
     StoveType,
-    SystemType,
     WoodStove,
     records,
 )
@@ -234,7 +234,7 @@ class HeatPumps:
         percentile: Quality of the installation, from 25 (poor) to 75 (good).
     """
 
-    system_type: SystemType
+    system_type: HeatPumpSystemType
     ratings: HeatPumpRatings
     percentile: float = 50.0
 

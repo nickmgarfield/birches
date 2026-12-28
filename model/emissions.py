@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.equipment import EnergySource
+from model.heater import EnergySource
 from model.units import LB_PER_KG
 
 _BTU_PER_MMBTU = 1e6

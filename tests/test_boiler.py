@@ -5,8 +5,9 @@ import dataclasses
 import numpy as np
 import pytest
 
-from model.boiler import BoilerControl, OilBoiler
-from studies import validate_boiler
+from model.boiler import BoilerControl, CondensingBoiler, OilBoiler
+from model.combustion import NATURAL_GAS
+from studies import validate_boiler, validate_ducts
 
 BOILER = OilBoiler(nominal_heat_btu_per_h=100_000, steady_efficiency=0.80, idle_loss_fraction=0.02)
 
@@ -122,3 +123,22 @@ def test_annual_efficiency_agrees_with_hourly_simulation():
 
 def test_older_boilers_follow_the_model():
     assert validate_boiler.evaluate_older_boilers().abs().max().max() < 0.03
+
+
+def test_condensing_boiler_defaults_match_the_fit():
+    fitted = validate_ducts.fit_condensing_boiler(validate_ducts.load_condensing_tests())
+    default = CondensingBoiler(85_000)
+    assert fitted.approach_f == pytest.approx(default.approach_f, abs=0.2)
+    assert fitted.jacket_loss == pytest.approx(default.jacket_loss, abs=0.001)
+
+
+def test_condensing_boiler_in_another_home_is_predicted():
+    predicted = validate_ducts.predict_ithaca(CondensingBoiler(85_000, fuel=NATURAL_GAS))
+    assert predicted == pytest.approx(validate_ducts.ITHACA_COMBUSTION_EFFICIENCY, abs=0.015)
+
+
+def test_condensing_boiler_prefers_cool_water():
+    efficiencies = [
+        float(CondensingBoiler(85_000, temp).run_at_load(17_000).efficiency) for temp in (90, 110, 140, 170)
+    ]
+    assert np.all(np.diff(efficiencies) < 0)

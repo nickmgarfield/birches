@@ -17,13 +17,12 @@ from matplotlib import pyplot as plt
 from heating.house import House
 from heating.settings import Settings
 from model import refrigerant, stove
-from model.boiler import BoilerControl, OilBoiler
+from model.boiler import BoilerControl, CondensingBoiler, OilBoiler
 from model.combustion import NATURAL_GAS, PROPANE
 from model.ducts import DuctLocation, DuctSystem
 from model.heat_pump import HeatPump
 from model.house import Site, ZoneSimulation
-from model.installed import SystemType
-from model.propane import CondensingBoiler
+from model.installed_heat_pump import HeatPumpSystemType
 from model.stove import StoveType, WoodStove
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from studies import (
@@ -309,9 +308,9 @@ def draw_boiler_size() -> None:
 def draw_field_factors(summary: pd.DataFrame) -> None:
     """Draws the field factor of every unit by type of system."""
     system_types = {
-        SystemType.DUCTED: "Ducted",
-        SystemType.DUCTLESS_MULTI_ZONE: "Ductless, multi-zone",
-        SystemType.DUCTLESS_SINGLE_ZONE: "Ductless, single-zone",
+        HeatPumpSystemType.DUCTED: "Ducted",
+        HeatPumpSystemType.DUCTLESS_MULTI_ZONE: "Ductless, multi-zone",
+        HeatPumpSystemType.DUCTLESS_SINGLE_ZONE: "Ductless, single-zone",
     }
     random = np.random.default_rng(0)
     figure, axes = plt.subplots(figsize=(7, 3.6))

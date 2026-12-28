@@ -19,7 +19,7 @@ import pandas as pd
 
 from heating.envelope import compute_zone_ua, fill_with_typical
 from heating.settings import Settings
-from model.equipment import OperatingPoint
+from model.heater import OperatingPoint
 from model.house import (
     HELD_ROOM_TEMP_F,
     WARMUP_H,

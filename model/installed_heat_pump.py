@@ -6,12 +6,12 @@ factors measured in homes. The method, its accuracy and its limits are described
 Typical usage example:
 
   heat_pump = HeatPump(nominal_heat_btu_per_h=20_000)
-  typical = InstalledHeatPump.from_system_type(heat_pump, SystemType.DUCTLESS_SINGLE_ZONE)
+  typical = InstalledHeatPump.from_system_type(heat_pump, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE)
   typical.run_at_load(load_btu_per_h=10_000, outdoor_temp_f=23)
 
   # The range that covers the middle half of installations.
-  poor = InstalledHeatPump.from_system_type(heat_pump, SystemType.DUCTED, percentile=25)
-  good = InstalledHeatPump.from_system_type(heat_pump, SystemType.DUCTED, percentile=75)
+  poor = InstalledHeatPump.from_system_type(heat_pump, HeatPumpSystemType.DUCTED, percentile=25)
+  good = InstalledHeatPump.from_system_type(heat_pump, HeatPumpSystemType.DUCTED, percentile=75)
 """
 
 import dataclasses
@@ -19,11 +19,11 @@ import enum
 
 import numpy as np
 
-from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.heat_pump import HeatPump
+from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 
-class SystemType(enum.Enum):
+class HeatPumpSystemType(enum.Enum):
     """How the heat is delivered to the rooms."""
 
     DUCTLESS_SINGLE_ZONE = "ductless_single_zone"
@@ -36,9 +36,9 @@ _PERCENTILES = (25, 50, 75)
 # `python -m studies.validate_installed`. The spread for single-zone systems is that of 111 units in Maine, because the
 # home-by-home data cover only eight.
 FIELD_FACTORS = {
-    SystemType.DUCTLESS_SINGLE_ZONE: (0.83, 1.03, 1.19),
-    SystemType.DUCTLESS_MULTI_ZONE: (0.58, 0.74, 1.03),
-    SystemType.DUCTED: (0.60, 0.75, 0.86),
+    HeatPumpSystemType.DUCTLESS_SINGLE_ZONE: (0.83, 1.03, 1.19),
+    HeatPumpSystemType.DUCTLESS_MULTI_ZONE: (0.58, 0.74, 1.03),
+    HeatPumpSystemType.DUCTED: (0.60, 0.75, 0.86),
 }
 
 # Change of the factor with outdoor temperature, relative to its value near 25 F.
@@ -76,7 +76,7 @@ class InstalledHeatPump:
 
     @classmethod
     def from_system_type(
-        cls, heat_pump: HeatPump, system_type: SystemType, percentile: float = 50
+        cls, heat_pump: HeatPump, system_type: HeatPumpSystemType, percentile: float = 50
     ) -> "InstalledHeatPump":
         """Creates an installation of typical or chosen quality.
 

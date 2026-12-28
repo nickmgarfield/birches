@@ -1,8 +1,11 @@
-"""Fuel use of an oil-fired boiler that supplies hot water to baseboards or radiators.
+"""Fuel use of boilers that supply hot water to baseboards or radiators.
 
 Predicts fuel and electricity use from the heating and hot water load. A boiler loses heat for as long as it is kept
 hot, whether or not the house needs heat, so its efficiency depends on load. The method, its accuracy and its limits are
 described in docs/oil-boiler-model.md.
+
+A condensing boiler burns propane or natural gas, and its efficiency depends on how cool the water returns. It is
+described in docs/ducts-and-propane.md.
 
 Typical usage example:
 
@@ -22,7 +25,8 @@ import enum
 import numpy as np
 from scipy import optimize
 
-from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.combustion import PROPANE, Fuel, compute_flue_loss
+from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 # Heating oil contains 138,500 Btu per US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
 BTU_PER_GALLON_OIL = 138_500
@@ -45,6 +49,17 @@ _TYPICAL_CIRCULATOR_POWER_KW = 0.10
 
 # Expected size of the calibration errors, beyond which a test counts as an outlier.
 _CALIBRATION_ERROR_SCALE = 0.03
+
+
+# Fitted by validate_ducts.fit_condensing_boiler to one condensing gas boiler.
+_CONDENSING_OXYGEN = 0.05
+_CONDENSING_APPROACH_F = -1.9
+_CONDENSING_JACKET_LOSS = 0.011
+# Idle loss of the same boiler (https://doi.org/10.2172/924431).
+_CONDENSING_IDLE_LOSS = 0.0060
+
+# Baseboards sized for 180 F water, on an average winter day.
+_TYPICAL_RETURN_WATER_TEMP_F = 150.0
 
 
 class BoilerControl(enum.Enum):
@@ -211,3 +226,65 @@ class OilBoiler:
             f_scale=_CALIBRATION_ERROR_SCALE,
         )
         return create_candidate(solution.x.tolist())
+
+
+@dataclasses.dataclass(frozen=True)
+class CondensingBoiler:
+    """A condensing boiler that supplies baseboards, radiators or heated floors.
+
+    Attributes:
+        nominal_heat_btu_per_h: Heat output with the burner on continuously.
+        return_water_temp_f: Temperature of the water as it comes back from the house.
+        fuel: Propane or natural gas.
+        oxygen_fraction: Oxygen in the dry flue gas, by volume.
+        approach_f: Flue gas temperature less return water temperature.
+        jacket_loss: Heat lost through the cabinet while the burner is on, as a fraction of the fuel.
+        idle_loss_fraction: Fuel needed to keep the boiler warm with no load, as a fraction of the fuel used with the
+            burner on continuously.
+    """
+
+    nominal_heat_btu_per_h: float
+    return_water_temp_f: float = _TYPICAL_RETURN_WATER_TEMP_F
+    fuel: Fuel = PROPANE
+    oxygen_fraction: float = _CONDENSING_OXYGEN
+    approach_f: float = _CONDENSING_APPROACH_F
+    jacket_loss: float = _CONDENSING_JACKET_LOSS
+    idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
+
+    def compute_steady_efficiency(self, return_water_temp_f) -> np.ndarray:
+        """Computes the efficiency with the burner on, for water returning at a given temperature."""
+        flue_temp_f = np.asarray(return_water_temp_f, dtype=float) + self.approach_f
+        return 1 - self.jacket_loss - compute_flue_loss(self.fuel, flue_temp_f, self.oxygen_fraction)
+
+    @property
+    def energy_source(self) -> EnergySource:
+        """Main source of energy."""
+        return self.fuel.source
+
+    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+        """Computes the most heat the boiler can deliver. The temperatures do not matter."""
+        return self._create_reference().compute_max_heat(outdoor_temp_f, room_temp_f)
+
+    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+        """Computes average performance while meeting a load.
+
+        Args:
+            load_btu_per_h: Heat needed by the house.
+            outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
+            room_temp_f: Temperature around the boiler, which affects its idle loss.
+
+        Returns:
+            Performance averaged over the burner's on and off periods.
+        """
+        result = self._create_reference().run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f)
+        steady_efficiency = self.compute_steady_efficiency(self.return_water_temp_f)
+        return result._replace(fuel_btu_per_h=result.fuel_btu_per_h / steady_efficiency)
+
+    def _create_reference(self) -> OilBoiler:
+        """Creates a boiler without flue losses, whose treatment of idle losses and electricity applies unchanged."""
+        return OilBoiler(
+            self.nominal_heat_btu_per_h,
+            steady_efficiency=1.0,
+            idle_loss_fraction=self.idle_loss_fraction,
+            water_temp_f=self.return_water_temp_f,
+        )

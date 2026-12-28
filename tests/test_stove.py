@@ -83,7 +83,7 @@ def test_reported_flue_loss_matches_flow_and_temperature(tests):
 def test_constants_match_the_tests(tests, stove_type):
     training = tests[(tests["study"] == "arb") & (tests["type"] == stove_type)]
     fitted = dataclasses.astuple(validate_stove.fit_stove(training))
-    np.testing.assert_allclose(stove.STOVE_CONSTANTS[stove_type], fitted, rtol=0.005, atol=0.005)
+    np.testing.assert_allclose(dataclasses.astuple(stove.TYPICAL_STOVES[stove_type]), fitted, rtol=0.005, atol=0.005)
 
 
 def test_conductance_matches_the_tests(tests):

@@ -11,9 +11,10 @@ import pandas as pd
 from scipy import optimize
 
 from model import ducts
+from model.boiler import CondensingBoiler
 from model.combustion import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
 from model.ducts import DuctLocation, DuctSystem
-from model.propane import CondensingBoiler, PropaneFurnace
+from model.furnace import PropaneFurnace
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, CFM_PER_M3_PER_H, FT2_PER_M2, celsius_to_fahrenheit
 from studies import load_table
 from studies.validate_boiler import load_boiler_tests

@@ -26,13 +26,13 @@ import numpy as np
 from scipy import optimize
 
 from model import cycle
-from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 NOMINAL_OUTDOOR_TEMP_F = 47.0
 
 # Median of 13 lab-tested units, from `python -m studies.calibrate_heat_pump`.
-GENERIC_CONSTANTS = cycle.UnitConstants(
+GENERIC_CONSTANTS = cycle.HeatPumpConstants(
     indoor_coil_conductance=0.07371,
     outdoor_coil_conductance=0.1161,
     work_factor=2.034,
@@ -112,7 +112,7 @@ class HeatPump:
 
     nominal_heat_btu_per_h: float
     min_heat_fraction: float = 0.13
-    constants: cycle.UnitConstants = GENERIC_CONSTANTS
+    constants: cycle.HeatPumpConstants = GENERIC_CONSTANTS
     full_airflow_cfm: float | None = None
     nominal_speed: float = 1.0
     top_speed_temps_f: tuple[float, ...] = _TYPICAL_TOP_SPEED_TEMPS_F
@@ -383,7 +383,7 @@ class HeatPump:
 
         def compute_errors(log_constants):
             """Returns the log errors in COP and speed, and the nominal speed."""
-            candidate = dataclasses.replace(self, constants=cycle.UnitConstants(*np.exp(log_constants)))
+            candidate = dataclasses.replace(self, constants=cycle.HeatPumpConstants(*np.exp(log_constants)))
             # pylint: disable=protected-access
             result = candidate._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction)
             cop_errors = np.log(heat_fraction / result.power_fraction / cop)
@@ -411,7 +411,7 @@ class HeatPump:
         )
         _, _, nominal_speed = compute_errors(solution.x)
         return dataclasses.replace(
-            self, constants=cycle.UnitConstants(*np.exp(solution.x).tolist()), nominal_speed=nominal_speed
+            self, constants=cycle.HeatPumpConstants(*np.exp(solution.x).tolist()), nominal_speed=nominal_speed
         )
 
     def _solve_cycle(self, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction) -> cycle.CycleResult:

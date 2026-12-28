@@ -24,7 +24,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.equipment import RATING_ROOM_TEMP_F
+from model.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
 WATER_FROM_HYDROGEN_LB_PER_LB = 0.54  # Burning the 6% of dry wood that is hydrogen.
@@ -91,7 +91,7 @@ class WoodStove:
     @classmethod
     def from_type(cls, stove_type: StoveType) -> "WoodStove":
         """Creates a typical stove of the given type."""
-        return cls(*STOVE_CONSTANTS[stove_type])
+        return TYPICAL_STOVES[stove_type]
 
     @classmethod
     def from_certification(
@@ -159,12 +159,20 @@ class WoodStove:
         )
 
 
-# Constants of WoodStove by type, in the order of its attributes.
-STOVE_CONSTANTS = {
-    StoveType.CONVENTIONAL: (19.46, 4.71, 0.119, 0.311),
-    StoveType.NONCATALYTIC: (0.0, 12.33, 0.037, 0.403),
-    StoveType.CATALYTIC: (19.00, 4.10, 0.058, 0.0),
-    StoveType.OPEN_FIREPLACE: (231.5, 6.65, 0.090, 0.0),
+# Typical stoves, from `python -m studies.validate_stove`.
+TYPICAL_STOVES = {
+    StoveType.CONVENTIONAL: WoodStove(
+        flue_leak_lb_per_h=19.46, flue_gas_lb_per_lb=4.71, clean_chemical_loss=0.119, smolder_chemical_loss=0.311
+    ),
+    StoveType.NONCATALYTIC: WoodStove(
+        flue_leak_lb_per_h=0.0, flue_gas_lb_per_lb=12.33, clean_chemical_loss=0.037, smolder_chemical_loss=0.403
+    ),
+    StoveType.CATALYTIC: WoodStove(
+        flue_leak_lb_per_h=19.00, flue_gas_lb_per_lb=4.10, clean_chemical_loss=0.058, smolder_chemical_loss=0.0
+    ),
+    StoveType.OPEN_FIREPLACE: WoodStove(
+        flue_leak_lb_per_h=231.5, flue_gas_lb_per_lb=6.65, clean_chemical_loss=0.090, smolder_chemical_loss=0.0
+    ),
 }
 
 # Efficiency measured in occupied homes over that of this model at the same burn rate, from four conventional and five

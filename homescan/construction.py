@@ -18,9 +18,10 @@ from model.building import (
     Building,
     FoundationConstruction,
     FoundationType,
+    Opening,
+    OpeningType,
     UnlistedWindows,
     WallConstruction,
-    WindowOrDoor,
     WindowType,
     Zone,
 )
@@ -41,7 +42,7 @@ _LAST_EMPTY_WALL_YEAR = 1960
 _MODEL_ERROR = 0.15
 _SAMPLE_COUNT = 240
 _CEILING_HEIGHT_FT = 7.75
-_ASSUMED_DOOR = WindowOrDoor("door", width_ft=3.0, height_ft=6.67)
+_ASSUMED_DOOR = Opening(OpeningType.DOOR, width_ft=3.0, height_ft=6.67)
 
 _FOUNDATIONS = {
     "Unheated Basement": FoundationType.UNHEATED_BASEMENT,
@@ -195,7 +196,7 @@ def describe_building(sections: list[shape.Section], known: Building | None = No
         # Where a neighbor is lower, the wall above it is exposed.
         above_ft2 = sum(length * max(heights[index] - heights[other], 0) for length, other in walls["shared"])
         unseen_share = details.compute_unseen_share(sections, zones, index)
-        has_door = any(item.kind == "door" for item in zones[index].openings)
+        has_door = any(item.kind is OpeningType.DOOR for item in zones[index].openings)
         # A door on an unseen wall is likely unless another one is known.
         assumed = () if has_door or unseen_share < 0.01 else (_ASSUMED_DOOR,)
         zones[index] = dataclasses.replace(
@@ -281,7 +282,7 @@ def _describe_leakage(ach50: float) -> str:
 
 def _count_windows(zone: Zone, window_share: float) -> int:
     """Counts the known windows, and the typical ones that give the assumed window area of the other walls."""
-    known = sum(item.count for item in zone.openings if item.kind == "window")
+    known = sum(item.count for item in zone.openings if item.kind is OpeningType.WINDOW)
     return known + round(
         window_share * zone.unlisted_windows.wall_share * zone.gross_wall_area_ft2 / details.WINDOW_AREA_FT2
     )

@@ -28,7 +28,7 @@ _MAX_SOLVER_STEPS = 60
 _SOLVER_TOLERANCE = 1e-6
 
 
-class UnitConstants(NamedTuple):
+class HeatPumpConstants(NamedTuple):
     """What makes one heat pump different from another.
 
     Attributes:
@@ -68,7 +68,7 @@ class CycleResult(NamedTuple):
 
 
 def solve_cycle(
-    constants: UnitConstants, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction, air_capacity_rate
+    constants: HeatPumpConstants, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction, air_capacity_rate
 ) -> CycleResult:
     """Finds the electricity and displacement needed to deliver heat.
 

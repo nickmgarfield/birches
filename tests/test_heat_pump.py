@@ -113,7 +113,7 @@ def test_solver_converges_for_unusual_units_and_weather():
     outdoor_temps_f = random.uniform(-31, 61, 2000)
     for _ in range(20):
         variation = 2 * GENERIC_LOG_SPREAD * random.normal(size=6)
-        constants = cycle.UnitConstants(*np.exp(np.log(GENERIC_CONSTANTS) + variation))
+        constants = cycle.HeatPumpConstants(*np.exp(np.log(GENERIC_CONSTANTS) + variation))
         varied_weather, fixed_weather = (
             cycle.solve_cycle(constants, heat_fractions, temp_f, 70.0, 1.0, TYPICAL_AIR_CAPACITY_RATE)
             for temp_f in (outdoor_temps_f, -4.0)
@@ -147,7 +147,7 @@ def test_cop_improves_with_cooler_room_more_airflow_and_part_load():
 
 
 def test_calibration_recovers_a_known_unit():
-    true_constants = cycle.UnitConstants(0.078, 0.067, 2.0, 0.02, 1.6, 0.8)
+    true_constants = cycle.HeatPumpConstants(0.078, 0.067, 2.0, 0.02, 1.6, 0.8)
     true_unit = HeatPump(nominal_heat_btu_per_h=20_000, constants=true_constants)
     outdoor_temps_f = np.array([47, 47, 17, 17, -4])
     heats_btu_per_h = np.array([20_000, 6_000, 13_000, 6_800, 10_000])

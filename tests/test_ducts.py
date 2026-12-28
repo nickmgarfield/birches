@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from model.ducts import DuctLocation, DuctSystem
+from model.ducts import RECOVERED_FRACTIONS, DuctLocation, DuctSystem
 from studies import validate_ducts
 
 BASEMENT = DuctSystem.from_house(1600.0, DuctLocation.BASEMENT)
@@ -88,7 +88,7 @@ def test_transcribed_averages_match_the_source():
 
 def test_recovery_default_matches_homes():
     recovery = validate_ducts.evaluate_recovery(validate_ducts.load_duct_home_efficiency())
-    assert recovery["recovered"].mean() == pytest.approx(DuctLocation.CRAWLSPACE.value, abs=0.01)
+    assert recovery["recovered"].mean() == pytest.approx(RECOVERED_FRACTIONS[DuctLocation.CRAWLSPACE], abs=0.01)
 
 
 @pytest.mark.parametrize("supply_share", [0.35, 0.65])

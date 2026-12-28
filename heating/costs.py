@@ -5,7 +5,7 @@ from typing import NamedTuple
 import numpy as np
 
 from heating.settings import Settings
-from model.equipment import Heater
+from model.heater import Heater
 
 # Outputs at which each heater is evaluated, as fractions of its maximum. Closer together at low output, where the
 # efficiency of a heat pump changes fastest.

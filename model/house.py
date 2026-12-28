@@ -65,8 +65,8 @@ with _replace_missing_tkinter():
     from ochre.utils import envelope as ochre_envelope
     from ochre.utils.base import load_csv
 
-from model.building import Building, FoundationType, WindowType, Zone
-from model.equipment import Heater, OperatingPoint
+from model.building import WINDOW_U_VALUES, Building, FoundationType, OpeningType, Side, WindowType, Zone
+from model.heater import Heater, OperatingPoint
 from model.parallel import run_in_parallel
 
 # Conditions of a typical winter day in Maine, for the steady heat loss.
@@ -82,7 +82,7 @@ _M2_PER_FT2 = _M_PER_FT**2
 _W_PER_BTU_PER_H = 0.293071
 _U_METRIC_PER_US = 5.678
 _M_PER_S_PER_MPH = 0.44704
-_AZIMUTHS = {"north": 0, "east": 90, "south": 180, "west": 270}
+_AZIMUTHS = {Side.NORTH: 0, Side.EAST: 90, Side.SOUTH: 180, Side.WEST: 270}
 
 # Solar heat gain of usual wood windows, and what curtains and shades let through, as OCHRE's example houses assume.
 _SOLAR_HEAT_GAIN = {
@@ -366,8 +366,8 @@ def _get_solar_heat_gain(glazing: WindowType | float) -> float:
 def _create_boundaries(zone: Zone) -> dict[str, dict]:
     """Lists the surfaces of a zone, each with its layers."""
     foundation = zone.foundation
-    windows = [(item, item.glazing or zone.glazing) for item in zone.heated_openings if item.kind == "window"]
-    door_ft2 = sum(item.area_ft2 for item in zone.heated_openings if item.kind == "door")
+    windows = [(item, item.glazing or zone.glazing) for item in zone.heated_openings if item.kind is OpeningType.WINDOW]
+    door_ft2 = sum(item.area_ft2 for item in zone.heated_openings if item.kind is OpeningType.DOOR)
     unlisted_ft2 = zone.unlisted_windows.share_of_walls * zone.gross_wall_area_ft2
     # Windows whose side is unknown count as spread over all sides.
     spread_ft2 = unlisted_ft2 + sum(item.area_ft2 for item, _ in windows if item.side is None)
@@ -451,7 +451,7 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
 
 
 def _get_u_value(glazing: WindowType | float) -> float:
-    return glazing.value if isinstance(glazing, WindowType) else glazing
+    return WINDOW_U_VALUES[glazing] if isinstance(glazing, WindowType) else glazing
 
 
 def _create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:

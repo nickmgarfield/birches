@@ -9,7 +9,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from model.cycle import UnitConstants
+from model.cycle import HeatPumpConstants
 from model.heat_pump import HeatPump
 from model.units import BTU_PER_KWH
 from studies import load_table
@@ -19,7 +19,7 @@ _NO_CYCLING_HEAT_FRACTION = 0.01
 
 # Rough textbook values, used only for the first pass over the units: 60 to 70%
 # isentropic efficiency, and coils within about 10 F of the air at part load.
-_TEXTBOOK_CONSTANTS = UnitConstants(
+_TEXTBOOK_CONSTANTS = HeatPumpConstants(
     indoor_coil_conductance=0.083,
     outdoor_coil_conductance=0.067,
     work_factor=1.3,
@@ -45,7 +45,7 @@ class Population(NamedTuple):
         heat_pumps: Calibrated heat pumps, by unit name.
     """
 
-    constants: UnitConstants
+    constants: HeatPumpConstants
     log_spread: np.ndarray
     heat_pumps: dict[str, HeatPump]
 
@@ -72,7 +72,7 @@ def load_lab_tests(steady_only: bool = True) -> pd.DataFrame:
     return tests[is_steady].reset_index(drop=True) if steady_only else tests
 
 
-def create_heat_pump(unit_tests: pd.DataFrame, constants: UnitConstants) -> HeatPump:
+def create_heat_pump(unit_tests: pd.DataFrame, constants: HeatPumpConstants) -> HeatPump:
     """Creates a heat pump with the size of the tested unit and the given constants."""
     unit = unit_tests.iloc[0]
     return HeatPump(
@@ -83,7 +83,7 @@ def create_heat_pump(unit_tests: pd.DataFrame, constants: UnitConstants) -> Heat
     )
 
 
-def calibrate_unit(unit_tests: pd.DataFrame, prior_constants: UnitConstants, prior_log_spread) -> HeatPump:
+def calibrate_unit(unit_tests: pd.DataFrame, prior_constants: HeatPumpConstants, prior_log_spread) -> HeatPump:
     """Calibrates a heat pump to the tests of one unit."""
     return create_heat_pump(unit_tests, prior_constants).calibrate_to_tests(
         outdoor_temp_f=unit_tests["outdoor_temp_f"].to_numpy(),
@@ -146,7 +146,7 @@ def compute_heat_and_power_errors(heat_pump: HeatPump, tests: pd.DataFrame) -> t
     return heat_errors, power_errors
 
 
-def summarize_constants(log_constants: np.ndarray) -> tuple[UnitConstants, np.ndarray]:
+def summarize_constants(log_constants: np.ndarray) -> tuple[HeatPumpConstants, np.ndarray]:
     """Computes the typical constants of a group and how much they vary.
 
     Args:
@@ -156,7 +156,7 @@ def summarize_constants(log_constants: np.ndarray) -> tuple[UnitConstants, np.nd
     Returns:
         A tuple of the median constants and their log spread.
     """
-    constants = UnitConstants(*np.exp(np.nanmedian(log_constants, axis=0)))
+    constants = HeatPumpConstants(*np.exp(np.nanmedian(log_constants, axis=0)))
     log_spread = np.clip(_SPREAD_INFLATION * np.nanstd(log_constants, axis=0), *_LOG_SPREAD_LIMITS)
     return constants, log_spread
 
@@ -176,7 +176,7 @@ def calibrate_population(tests: pd.DataFrame) -> Population:
     constants, log_spread = _TEXTBOOK_CONSTANTS, _TEXTBOOK_LOG_SPREAD
     tests_by_unit = dict(list(tests.groupby("unit")))
     has_speed = np.array([unit_tests["speed_hz"].notna().any() for unit_tests in tests_by_unit.values()])
-    flow_loss_column = UnitConstants._fields.index("flow_loss")
+    flow_loss_column = HeatPumpConstants._fields.index("flow_loss")
     heat_pumps = {}
     for _ in range(_POPULATION_PASSES):
         heat_pumps = {

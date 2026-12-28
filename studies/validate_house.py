@@ -12,13 +12,15 @@ import numpy as np
 import pandas as pd
 
 from model.building import (
+    WINDOW_U_VALUES,
     AtticConstruction,
     Building,
     FoundationConstruction,
     FoundationType,
+    Opening,
+    OpeningType,
     UnlistedWindows,
     WallConstruction,
-    WindowOrDoor,
     WindowType,
     Zone,
 )
@@ -30,11 +32,11 @@ _NBS_VOLUME_FT3 = 18_100.0
 _NO_UNLISTED_WINDOWS = UnlistedWindows(window_share=0.0)
 
 
-def _create_openings(window_ft2: float, window_u: float, door_ft2: float) -> tuple[WindowOrDoor, ...]:
+def _create_openings(window_ft2: float, window_u: float, door_ft2: float) -> tuple[Opening, ...]:
     """Describes windows and doors by their areas."""
     return (
-        WindowOrDoor("window", width_ft=window_ft2, height_ft=1.0, glazing=window_u),
-        WindowOrDoor("door", width_ft=door_ft2, height_ft=1.0),
+        Opening(OpeningType.WINDOW, width_ft=window_ft2, height_ft=1.0, glazing=window_u),
+        Opening(OpeningType.DOOR, width_ft=door_ft2, height_ft=1.0),
     )
 
 
@@ -43,12 +45,12 @@ def create_test_houses() -> dict[tuple[str, str], Building]:
     houses = {}
     # A one-story house near Washington, partly over a crawlspace and partly over a basement.
     for stage, window_u, wall_r, attic_r, crawlspace_floor_r, basement_floor_r in (
-        ("original", WindowType.SINGLE.value, 0, 10.8, 0, 0),
-        ("storm windows", WindowType.SINGLE_WITH_STORM.value, 0, 10.8, 0, 10.8),
-        ("storm windows and insulation", WindowType.SINGLE_WITH_STORM.value, 12.7, 31.6, 18.5, 10.8),
+        ("original", WINDOW_U_VALUES[WindowType.SINGLE], 0, 10.8, 0, 0),
+        ("storm windows", WINDOW_U_VALUES[WindowType.SINGLE_WITH_STORM], 0, 10.8, 0, 10.8),
+        ("storm windows and insulation", WINDOW_U_VALUES[WindowType.SINGLE_WITH_STORM], 12.7, 31.6, 18.5, 10.8),
     ):
         # The picture windows had double panes.
-        mean_u = (228 * window_u + 80 * WindowType.DOUBLE.value) / 308
+        mean_u = (228 * window_u + 80 * WINDOW_U_VALUES[WindowType.DOUBLE]) / 308
         zones = [
             Zone(
                 name=kind.value, width_ft=26.6, length_ft=length_ft, stories=1, ceiling_height_ft=8.0,

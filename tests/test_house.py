@@ -19,11 +19,12 @@ from model.building import (
     Building,
     FoundationConstruction,
     FoundationType,
+    Opening,
+    OpeningType,
     UnlistedWindows,
     WallConstruction,
-    WindowOrDoor,
 )
-from model.electric import ElectricHeater
+from model.electric_heater import ElectricHeater
 from model.heat_pump import HeatPump
 from model.house import (
     PARTS,
@@ -70,7 +71,7 @@ def test_better_construction_lowers_its_own_part_of_the_loss():
 
 
 def test_windows_larger_than_the_walls_are_rejected():
-    zone = dataclasses.replace(ZONE, openings=(WindowOrDoor("window", 100, 100),))
+    zone = dataclasses.replace(ZONE, openings=(Opening(OpeningType.WINDOW, 100, 100),))
     with pytest.raises(ValueError, match="larger than its walls"):
         compute_zone_loss(zone, LEAKAGE)
 

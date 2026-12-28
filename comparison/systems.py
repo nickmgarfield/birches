@@ -9,13 +9,12 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from comparison.demand import Demand
-from model.boiler import BTU_PER_GALLON_OIL, OilBoiler
+from model.boiler import BTU_PER_GALLON_OIL, CondensingBoiler, OilBoiler
 from model.combustion import BTU_PER_GALLON_PROPANE, NATURAL_GAS, PROPANE
-from model.electric import ElectricHeater
-from model.equipment import EnergySource, Heater, HeaterGroup
+from model.electric_heater import ElectricHeater
 from model.heat_pump import HeatPump
-from model.installed import InstalledHeatPump, SystemType
-from model.propane import CondensingBoiler
+from model.heater import EnergySource, Heater, HeaterGroup
+from model.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
 from model.stove import CERTIFIED_HOME_FACTOR, StoveType, WoodStove
 from model.units import BTU_PER_KWH
 
@@ -51,7 +50,7 @@ def _count_units(demand: Demand, unit: Heater) -> int:
 
 def _create_ductless(demand: Demand, percentile: float) -> tuple[Heater, str]:
     unit = InstalledHeatPump.from_system_type(
-        HeatPump(_DUCTLESS_BTU_PER_H), SystemType.DUCTLESS_SINGLE_ZONE, percentile
+        HeatPump(_DUCTLESS_BTU_PER_H), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE, percentile
     )
     count = _count_units(demand, unit)
     return HeaterGroup(unit, count), f"{count} outdoor {'unit' if count == 1 else 'units'}, each with one indoor unit"
@@ -61,7 +60,7 @@ def _create_ducted(demand: Demand, percentile: float) -> tuple[Heater, str]:
     count = _count_units(demand, HeatPump(_LARGEST_DUCTED_BTU_PER_H))
     share = demand.design_heat_btu_per_h / count
     fraction = float(HeatPump(1.0).compute_max_heat(max(demand.design_temp_f, 0.0)))
-    unit = InstalledHeatPump.from_system_type(HeatPump(share / fraction), SystemType.DUCTED, percentile)
+    unit = InstalledHeatPump.from_system_type(HeatPump(share / fraction), HeatPumpSystemType.DUCTED, percentile)
     size = f"{count} central {'unit' if count == 1 else 'units'}"
     return HeaterGroup(unit, count), f"{size}, with ducts inside the heated rooms"
 

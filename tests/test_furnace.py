@@ -1,4 +1,4 @@
-"""Tests of flue gas losses and of the propane furnace and boiler models."""
+"""Tests of flue gas losses and of the propane furnace model."""
 
 import dataclasses
 
@@ -7,7 +7,7 @@ import pytest
 
 from model.combustion import NATURAL_GAS, PROPANE, compute_dew_point, compute_flue_loss
 from model.ducts import DuctLocation, DuctSystem
-from model.propane import CondensingBoiler, PropaneFurnace
+from model.furnace import PropaneFurnace
 from model.units import BTU_PER_KWH
 from studies import validate_ducts
 
@@ -45,18 +45,6 @@ def test_flue_formula_reproduces_field_efficiencies():
     assert errors.abs().max() < 0.4
 
 
-def test_boiler_defaults_match_the_fit():
-    fitted = validate_ducts.fit_condensing_boiler(validate_ducts.load_condensing_tests())
-    default = CondensingBoiler(85_000)
-    assert fitted.approach_f == pytest.approx(default.approach_f, abs=0.2)
-    assert fitted.jacket_loss == pytest.approx(default.jacket_loss, abs=0.001)
-
-
-def test_boiler_in_another_home_is_predicted():
-    predicted = validate_ducts.predict_ithaca(CondensingBoiler(85_000, fuel=NATURAL_GAS))
-    assert predicted == pytest.approx(validate_ducts.ITHACA_COMBUSTION_EFFICIENCY, abs=0.015)
-
-
 @pytest.mark.parametrize("location", DuctLocation)
 @pytest.mark.parametrize("nominal_heat_btu_per_h", [30_000, 60_000, 100_000])
 def test_furnace_never_gives_negative_results(location, nominal_heat_btu_per_h):
@@ -75,13 +63,6 @@ def test_furnace_runs_nonstop_when_its_ducts_lose_everything():
     np.testing.assert_array_equal(result.heat_btu_per_h, 0)
     np.testing.assert_array_equal(result.unmet_load_btu_per_h, [0, 10_000])
     assert result.fuel_btu_per_h[0] == 0 and result.fuel_btu_per_h[1] > 40_000
-
-
-def test_boiler_prefers_cool_water():
-    efficiencies = [
-        float(CondensingBoiler(85_000, temp).run_at_load(17_000).efficiency) for temp in (90, 110, 140, 170)
-    ]
-    assert np.all(np.diff(efficiencies) < 0)
 
 
 def test_furnace_energy_balance():

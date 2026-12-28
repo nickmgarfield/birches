@@ -15,7 +15,16 @@ import pytest
 import shapely
 
 from homescan import construction, details, scan, server, shape, sources
-from model.building import Building, FoundationConstruction, FoundationType, UnlistedWindows, WindowOrDoor, Zone
+from model.building import (
+    Building,
+    FoundationConstruction,
+    FoundationType,
+    Opening,
+    OpeningType,
+    Side,
+    UnlistedWindows,
+    Zone,
+)
 
 ANGLE = np.radians(17)
 
@@ -207,7 +216,7 @@ def _count_windows(*counts):
     return [
         Zone(
             name,
-            openings=(WindowOrDoor("window", 2.5, 5, count=count),),
+            openings=(Opening(OpeningType.WINDOW, 2.5, 5, count=count),),
             unlisted_windows=UnlistedWindows(window_share=0),
         )
         for name, count in zip(("Main house", "Ell"), counts, strict=True)
@@ -318,10 +327,10 @@ def test_browser_code():
 
 def test_seen_wall_replaces_the_assumed_windows(sections):
     window, door = (
-        WindowOrDoor("window", 3, 5, 1, None, "east", 0, 4),
-        WindowOrDoor("door", 3, 7, 1, None, "east", 6, 2),
+        Opening(OpeningType.WINDOW, 3, 5, 1, None, Side.EAST, 0, 4),
+        Opening(OpeningType.DOOR, 3, 7, 1, None, Side.EAST, 6, 2),
     )
-    zones = [Zone("Main house", openings=(window, door), seen_sides=("east",)), Zone("Ell")]
+    zones = [Zone("Main house", openings=(window, door), seen_sides=(Side.EAST,)), Zone("Ell")]
     building = construction.describe_building(sections, Building(tuple(zones)))
     windows = details.place_windows(sections, building.zones, [20, 5])
     on_east = [item for item in windows if item["section"] == 0 and item["side"] == "east"]
@@ -330,7 +339,7 @@ def test_seen_wall_replaces_the_assumed_windows(sections):
     assert 0.5 < building.zones[0].unlisted_windows.wall_share < 0.9
     assert building.zones[1].unlisted_windows.wall_share == 1
     # The door of the main house is known, while the ell gets an assumed one.
-    assert [sum(item.kind == "door" for item in zone.openings) for zone in building.zones] == [1, 1]
+    assert [sum(item.kind is OpeningType.DOOR for item in zone.openings) for zone in building.zones] == [1, 1]
 
     large = dataclasses.replace(window, width_ft=20, height_ft=10)
     small, big = (
@@ -341,7 +350,7 @@ def test_seen_wall_replaces_the_assumed_windows(sections):
 
 
 def test_every_wall_seen_leaves_nothing_assumed(sections):
-    zones = [Zone(name, seen_sides=("west", "south", "east", "north")) for name in ("Main house", "Ell")]
+    zones = [Zone(name, seen_sides=tuple(Side)) for name in ("Main house", "Ell")]
     building = construction.describe_building(sections, Building(tuple(zones)))
     assert [zone.unlisted_windows.wall_share for zone in building.zones] == [0, 0]
     assert _estimate(sections, _make_homes(), zones=zones)["windows"] == [0, 0]

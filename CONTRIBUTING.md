@@ -7,6 +7,9 @@ exceptions: lines may have 120 characters, and classes, functions and constants 
 `ruff format .` must pass.
 
 **Classes are nouns** that make sense without their module, because people read them as `model.HeatPump`.
+An enum that lists kinds of something ends in `Type`, such as `FoundationType`, and its members hold text. Numbers that
+belong to them go in a table beside it, because Python merges members with equal values. The attribute that says which kind
+an object is, is called `kind`.
 
 **Functions and methods start with a verb, and then narrow it down**: `compute_max_heat`, `run_at_load`. Someone who types
 `heat_pump.run_` should see every way to run it.

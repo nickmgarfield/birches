@@ -10,7 +10,7 @@ fill the gaps without touching what is known, and model.house simulates the comp
         AtticConstruction
         FoundationConstruction
         ZoneHeating
-        WindowOrDoor, any number
+        Opening, any number
         UnlistedWindows
 
 Typical usage example:
@@ -32,7 +32,6 @@ from collections.abc import Callable
 
 from model import records
 
-SIDES = ("west", "south", "east", "north")
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0
 
@@ -40,19 +39,42 @@ _FT_PER_M = 3.28084
 _CFM_PER_M3_PER_S = 2118.88
 
 
+class Side(enum.Enum):
+    """Sides of a zone, in the order of the edges of a box: lowest x, lowest y, highest x, highest y."""
+
+    WEST = "west"
+    SOUTH = "south"
+    EAST = "east"
+    NORTH = "north"
+
+
+class OpeningType(enum.Enum):
+    """Kinds of opening in a wall."""
+
+    WINDOW = "window"
+    DOOR = "door"
+
+
 class WindowType(enum.Enum):
-    """Kinds of window. The value is the U-value of the whole window, including its frame.
+    """Kinds of window. WINDOW_U_VALUES holds how well each insulates. For a newer window, use its label instead."""
 
-    All but DOUBLE were measured outdoors in winter at Lawrence Berkeley National Laboratory, on wood windows
-    (https://doi.org/10.2172/829983), and exclude the heat lost to air leaks. DOUBLE was measured in a test house
-    (https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience57.pdf). For a newer window, use its label instead.
-    """
+    SINGLE = "single"
+    SINGLE_WITH_STORM = "single_with_storm"
+    SINGLE_WITH_LOW_E_STORM = "single_with_low_e_storm"
+    DOUBLE = "double"
+    DOUBLE_LOW_E = "double_low_e"
 
-    SINGLE = 0.78
-    SINGLE_WITH_STORM = 0.55
-    SINGLE_WITH_LOW_E_STORM = 0.50
-    DOUBLE = 0.47
-    DOUBLE_LOW_E = 0.41
+
+# Heat transfer of the whole window with its frame, in Btu/h per ft2 F. All but DOUBLE were measured outdoors in winter
+# at Lawrence Berkeley National Laboratory, on wood windows (https://doi.org/10.2172/829983), and exclude the heat lost
+# to air leaks. DOUBLE was measured in a test house (https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience57.pdf).
+WINDOW_U_VALUES = {
+    WindowType.SINGLE: 0.78,
+    WindowType.SINGLE_WITH_STORM: 0.55,
+    WindowType.SINGLE_WITH_LOW_E_STORM: 0.50,
+    WindowType.DOUBLE: 0.47,
+    WindowType.DOUBLE_LOW_E: 0.41,
+}
 
 
 class FoundationType(enum.Enum):
@@ -112,34 +134,30 @@ class FoundationConstruction:
 
 
 @dataclasses.dataclass(frozen=True)
-class WindowOrDoor:
+class Opening:
     """A window or door, or several alike.
 
     Attributes:
-        kind: "window" or "door".
+        kind: Window or door.
         width_ft: Width.
         height_ft: Height.
         count: Number of them.
         glazing: Kind of window or its U-value. None uses that of the zone.
-        side: Side of the zone, one of SIDES, if known.
+        side: Side of the zone, if known.
         along_ft: Position of the middle on the axis along the wall, if known.
         bottom_ft: Height of the lower edge above the ground, if known.
     """
 
-    kind: str
+    kind: OpeningType
     width_ft: float
     height_ft: float
     count: int = 1
     glazing: WindowType | float | None = None
-    side: str | None = None
+    side: Side | None = None
     along_ft: records.Signed | None = None
     bottom_ft: float | None = None
 
     def __post_init__(self):
-        if self.kind not in ("window", "door"):
-            raise ValueError(f'An opening must be a "window" or a "door", not "{self.kind}".')
-        if self.side is not None and self.side not in SIDES:
-            raise ValueError(f'"{self.side}" is not a side. Use one of {", ".join(SIDES)}.')
         if not (self.width_ft > 0 and self.height_ft > 0):
             raise ValueError("Windows and doors need a width and a height.")
 
@@ -219,16 +237,12 @@ class Zone:
     walls: WallConstruction = WallConstruction()
     attic: AtticConstruction = AtticConstruction()
     foundation: FoundationConstruction = FoundationConstruction()
-    openings: tuple[WindowOrDoor, ...] = ()
+    openings: tuple[Opening, ...] = ()
     glazing: WindowType | float | None = None
-    seen_sides: tuple[str, ...] = ()
+    seen_sides: tuple[Side, ...] = ()
     unlisted_windows: UnlistedWindows = UnlistedWindows()
     heating: ZoneHeating = ZoneHeating()
     metered_ua_btu_per_h_per_f: float | None = None
-
-    def __post_init__(self):
-        if extra := set(self.seen_sides) - set(SIDES):
-            raise ValueError(f'"{extra.pop()}" is not a side. Use one of {", ".join(SIDES)}.')
 
     @property
     def footprint_ft2(self) -> float:
@@ -261,7 +275,7 @@ class Zone:
         return self.exposed_perimeter_ft * self.height_ft + self.wall_above_neighbor_ft2
 
     @property
-    def heated_openings(self) -> tuple[WindowOrDoor, ...]:
+    def heated_openings(self) -> tuple[Opening, ...]:
         """Windows and doors of the rooms. Those of the attic do not matter, because it is not heated."""
         top_ft = self.foundation.floor_height_ft + self.height_ft
         return tuple(item for item in self.openings if item.bottom_ft is None or item.bottom_ft < top_ft)

@@ -12,7 +12,7 @@ import pandas as pd
 import shapely
 
 from homescan import shape
-from model.building import SIDES, Zone
+from model.building import OpeningType, Side, Zone
 
 # A common double-hung window, 30 by 60 in.
 WINDOW_WIDTH_FT = 2.5
@@ -35,6 +35,8 @@ _MIN_DENSITY_SHARE = 0.4
 _DECK_HEIGHTS_FT = (1.2, 6.0)
 _PORCH_HEIGHTS_FT = (7.5, 16.0)
 
+# The geometry and the web page use the names of the sides.
+_SIDES = tuple(side.value for side in Side)
 _COMPASS = ("east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast")
 
 
@@ -137,8 +139,8 @@ def find_platforms(sections: list[shape.Section], points: pd.DataFrame) -> list[
 
     found = []
     for section in sections:
-        walls = dict(zip(SIDES, section.wall_box.bounds, strict=True))
-        for side in SIDES:
+        walls = dict(zip(_SIDES, section.wall_box.bounds, strict=True))
+        for side in _SIDES:
             is_x, sign = side in ("west", "east"), 1 if side in ("east", "north") else -1
             distance = sign * (outside["x" if is_x else "y"].to_numpy() - walls[side])
             along = outside["y" if is_x else "x"].to_numpy()
@@ -235,13 +237,13 @@ def compute_unseen_share(sections: list[shape.Section], zones: list[Zone], index
         index: Number of the zone.
     """
     section, zone, others = sections[index], zones[index], sections[:index] + sections[index + 1 :]
-    lengths = {side: 0.0 for side in SIDES}
+    lengths = {side: 0.0 for side in _SIDES}
     for story in range(int(np.ceil(zone.stories))):
         bottom = zone.foundation.floor_height_ft + story * _get_story_height(section, zone) + _SILL_HEIGHT_FT
-        for side in SIDES:
+        for side in _SIDES:
             stretches = _find_open_lengths(section, side, others, bottom + WINDOW_HEIGHT_FT)
             lengths[side] += sum(end - start for start, end in stretches)
-    unseen = sum(length for side, length in lengths.items() if side not in zone.seen_sides)
+    unseen = sum(length for side, length in lengths.items() if Side(side) not in zone.seen_sides)
     return unseen / max(sum(lengths.values()), 1e-9)
 
 
@@ -310,7 +312,7 @@ def place_windows(sections: list[shape.Section], zones: list[Zone], counts: list
     """
     windows = []
     for index, (section, zone, count) in enumerate(zip(sections, zones, counts, strict=True)):
-        lines = dict(zip(SIDES, section.wall_box.bounds, strict=True))
+        lines = dict(zip(_SIDES, section.wall_box.bounds, strict=True))
 
         def add(side, along, bottom, width, height, kind, is_known, section_index=index, lines=lines):
             x, y = (lines[side], along) if side in ("west", "east") else (along, lines[side])
@@ -321,20 +323,22 @@ def place_windows(sections: list[shape.Section], zones: list[Zone], counts: list
 
         placed = [item for item in zone.openings if item.is_placed]
         for item in placed:
-            add(item.side, item.along_ft, item.bottom_ft, item.width_ft, item.height_ft, item.kind, True)
+            add(
+                item.side.value, item.along_ft, item.bottom_ft, item.width_ft, item.height_ft, item.kind.value, True
+            )  # fmt: skip
         others = sections[:index] + sections[index + 1 :]
         story_height = _get_story_height(section, zone)
         slots = []
         for story in range(int(np.ceil(zone.stories))):
             bottom = zone.foundation.floor_height_ft + story * story_height + _SILL_HEIGHT_FT
-            for side in SIDES:
-                if side in zone.seen_sides:
+            for side in _SIDES:
+                if Side(side) in zone.seen_sides:
                     continue
                 for start, end in _find_open_lengths(section, side, others, bottom + WINDOW_HEIGHT_FT):
                     if (room := int((end - start) / _WINDOW_SPACING_FT)) > 0:
                         slots.append({"side": side, "start": start, "end": end, "bottom": bottom, "room": room, "n": 0})
         # Each window goes to the wall that has the most space left per window.
-        for _ in range(count - sum(item.count for item in placed if item.kind == "window")):
+        for _ in range(count - sum(item.count for item in placed if item.kind is OpeningType.WINDOW)):
             free = [slot for slot in slots if slot["n"] < slot["room"]]
             if not free:
                 break

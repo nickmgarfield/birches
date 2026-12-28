@@ -1,4 +1,4 @@
-"""Compares heat pumps measured in homes with the laboratory model, and derives the factors in installed.py.
+"""Compares heat pumps measured in homes with the laboratory model, and derives the factors in installed_heat_pump.py.
 
 Running `python -m studies.validate_installed` prints the results. It takes a few seconds.
 
@@ -9,9 +9,9 @@ each hour, over the electricity that the unit used. A factor of 0.8 means a COP 
 import numpy as np
 import pandas as pd
 
-from model import installed
+from model import installed_heat_pump
 from model.heat_pump import HeatPump
-from model.installed import InstalledHeatPump, SystemType
+from model.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
 from model.units import BTU_PER_KWH, celsius_to_fahrenheit
 from studies import EXAMPLE_DIR, load_table
 
@@ -175,10 +175,10 @@ def summarize_units(hours: pd.DataFrame, units: pd.DataFrame) -> pd.DataFrame:
 
     Returns:
         The units, with their seasonal COP in the field and laboratory, their field factor over the season, and their
-        factor corrected to the reference temperature as installed.py uses it.
+        factor corrected to the reference temperature as installed_heat_pump.py uses it.
     """
     hours = hours.assign(
-        corrected_kwh=hours["laboratory_kwh"] / installed.compute_temperature_factor(hours["outdoor_temp_f"])
+        corrected_kwh=hours["laboratory_kwh"] / installed_heat_pump.compute_temperature_factor(hours["outdoor_temp_f"])
     )
     totals = hours.groupby("unit")[["heat_btu", "electricity_kwh", "laboratory_kwh", "corrected_kwh"]].sum()
     units = units.join(totals)
@@ -224,7 +224,7 @@ def evaluate_maine() -> pd.DataFrame:
     """
     curve = load_maine_curve()
     laboratory = build_maine_model()
-    typical = InstalledHeatPump.from_system_type(laboratory, SystemType.DUCTLESS_SINGLE_ZONE)
+    typical = InstalledHeatPump.from_system_type(laboratory, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE)
     return curve.assign(
         laboratory_cop=laboratory.run_at_load(curve["heat_btu_per_h"], curve["outdoor_temp_f"]).cop,
         installed_cop=typical.run_at_load(curve["heat_btu_per_h"], curve["outdoor_temp_f"]).cop,
@@ -244,7 +244,7 @@ def estimate_example_season() -> pd.DataFrame:
     )
     laboratory = HeatPump(_EXAMPLE_NOMINAL_HEAT_BTU_PER_H)
     cases = {("laboratory", ""): laboratory}
-    for system_type in SystemType:
+    for system_type in HeatPumpSystemType:
         for percentile in (25, 50, 75):
             cases[system_type.value, percentile] = InstalledHeatPump.from_system_type(
                 laboratory, system_type, percentile

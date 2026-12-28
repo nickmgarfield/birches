@@ -4,7 +4,7 @@ import dataclasses
 
 import numpy as np
 
-from model.equipment import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 from model.units import BTU_PER_KWH
 
 
