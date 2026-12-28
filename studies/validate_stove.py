@@ -1,6 +1,6 @@
 """Fits the wood stove model to laboratory tests and compares it with tests it has not seen.
 
-Running `python -m studies.validate_stove` prints the constants in model/stove.py and the accuracy of the model. It
+Running `python -m studies.validate_stove` prints the constants in birches/stove.py and the accuracy of the model. It
 takes a few seconds. Errors are in percentage points of efficiency, unless stated otherwise.
 """
 
@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 from scipy import optimize
 
-from model import stove
-from model.stove import StoveType, WoodStove
-from model.units import LB_PER_KG
+from birches import stove
+from birches.stove import StoveType, WoodStove
+from birches.units import LB_PER_KG
 from studies import load_table
 
 _LB_PER_H_PER_G_PER_S = 3.6 * LB_PER_KG

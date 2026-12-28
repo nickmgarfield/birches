@@ -1,4 +1,4 @@
-// Turns what the user entered and marked into the Building of model/building.py. Lengths are in feet.
+// Turns what the user entered and marked into the Building of birches/building.py. Lengths are in feet.
 
 const OPPOSITE = { west: 'east', east: 'west', south: 'north', north: 'south' };
 const TYPICAL_WINDOW = [2.5, 5], HEAD_ABOVE_FLOOR = 7.3;

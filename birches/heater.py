@@ -11,7 +11,7 @@ Typical usage example:
       result = heater.run_at_load(load_btu_per_h=25_000, outdoor_temp_f=20)
       print(name, heater.energy_source, result.energy_btu_per_h)
 
-A wood stove is not a Heater, because it follows its fire instead of the load. See model/stove.py.
+A wood stove is not a Heater, because it follows its fire instead of the load. See birches/stove.py.
 """
 
 import dataclasses
@@ -20,7 +20,7 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
-from model.units import BTU_PER_KWH
+from birches.units import BTU_PER_KWH
 
 # The usual indoor temperature of laboratory ratings.
 RATING_ROOM_TEMP_F = 70.0

@@ -17,9 +17,9 @@ import dataclasses
 
 import numpy as np
 
-from model.ducts import DuctSystem
-from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
-from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches.ducts import DuctSystem
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 # Loss of steady efficiency as installed, from nine furnaces tested in homes and then in a laboratory
 # (https://doi.org/10.2172/1220425). The midpoint of two estimates, 0.012 and 0.064.

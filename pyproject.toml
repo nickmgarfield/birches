@@ -1,5 +1,5 @@
 [project]
-name = "which-heat"
+name = "birches"
 version = "0.1.0"
 description = "Compares ways to heat a house, with models tested on published measurements"
 readme = "README.md"
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The house simulator behind model/house.py. OCHRE needs NumPy 1, pandas 2 and Python 3.11 or 3.12.
+# The house simulator behind birches/house.py. OCHRE needs NumPy 1, pandas 2 and Python 3.11 or 3.12.
 house = [
     "ochre-nrel==0.9.2; python_version < '3.13'",
     "pandas>=2.3,<3",
@@ -26,13 +26,17 @@ Repository = "https://github.com/nickmgarfield/which-heat"
 
 # Only the models are packaged. The other folders run from a clone of the repository.
 [tool.poetry]
-packages = [{ include = "model" }]
+packages = [{ include = "birches" }]
+
+# The library runs on newer versions of Python, but the programs need OCHRE, which does not.
+[tool.poetry.dependencies]
+python = ">=3.11,<3.13"
 
 # What comparison, heating, homescan and studies need. `poetry install` includes it.
 [tool.poetry.group.apps.dependencies]
 laspy = { version = "^2.5", extras = ["lazrs"] }
 matplotlib = "^3.10.8"
-ochre-nrel = { version = "0.9.2", python = "<3.13" }
+ochre-nrel = "0.9.2"
 pandas = "^2.3"
 pvlib = "*"
 pyarrow = ">=17,<20"      # newer ones need NumPy 2

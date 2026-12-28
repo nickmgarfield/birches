@@ -1,4 +1,4 @@
-# Heat pumps in field_hours.csv. Written by model/extract_field_data.py. Peak heat is the hourly output
+# Heat pumps in field_hours.csv. Written by studies/extract_field_data.py. Peak heat is the hourly output
 # exceeded in 0.5% of hours.
 unit,home,study,system_type,zones,peak_heat_btu_per_h
 MA_02-1,MA_02,cadmus,ductless_multi_zone,2,22657

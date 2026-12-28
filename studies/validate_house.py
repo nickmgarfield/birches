@@ -11,7 +11,7 @@ assemblies like its thin walls and floor.
 import numpy as np
 import pandas as pd
 
-from model.building import (
+from birches.building import (
     WINDOW_U_VALUES,
     AtticConstruction,
     Building,
@@ -24,8 +24,8 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import HELD_ROOM_TEMP_F, Site, ZoneSimulation, compute_buildings_ua
-from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
+from birches.house import HELD_ROOM_TEMP_F, Site, ZoneSimulation, compute_buildings_ua
+from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from studies import load_table
 
 _NBS_VOLUME_FT3 = 18_100.0

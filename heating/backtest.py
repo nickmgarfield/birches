@@ -7,9 +7,9 @@ Weather is what actually happened, so live results will be somewhat worse.
 
 import pandas as pd
 
+from birches.units import BTU_PER_KWH
 from heating.data import features, load
 from heating.forecast import fit_predict
-from model.units import BTU_PER_KWH
 
 _TEST_MONTHS = (11, 12, 1, 2, 3)
 

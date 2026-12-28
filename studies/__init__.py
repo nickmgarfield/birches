@@ -1,4 +1,4 @@
-"""Studies that fit the models of the `model` package to published measurements and test their accuracy.
+"""Studies that fit the models of the `birches` package to published measurements and test their accuracy.
 
 Each one prints its results when run, for example with `python -m studies.validate_boiler`.
 """

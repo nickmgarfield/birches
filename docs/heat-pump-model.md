@@ -159,7 +159,7 @@ With that information, the model turns a few rated points into a complete map of
 
 ## Code and data
 
-The equations are in `model/cycle.py`, the user interface is in `model/heat_pump.py` and the test data are in `data/`. `python -m studies.validate_heat_pump` reproduces the laboratory results, and `python -m studies.makers` reproduces the comparison of brands.
+The equations are in `birches/cycle.py`, the user interface is in `birches/heat_pump.py` and the test data are in `data/`. `python -m studies.validate_heat_pump` reproduces the laboratory results, and `python -m studies.makers` reproduces the comparison of brands.
 
 ## References
 

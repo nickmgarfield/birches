@@ -1,7 +1,7 @@
 """How much heat a house needs in each hour of a typical year.
 
-The house is held at one temperature all year in the simulator of model/house.py. Which equipment delivers the heat does
-not matter for that, so one simulation serves all of them.
+The house is held at one temperature all year in the simulator of birches/house.py. Which equipment delivers the heat
+does not matter for that, so one simulation serves all of them.
 """
 
 from typing import NamedTuple
@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 import pvlib
 
-from model import house
-from model.building import Building
-from model.parallel import run_in_parallel
+from birches import house
+from birches.building import Building
+from birches.parallel import run_in_parallel
 
 # ASSUMED: heat from people and appliances in the whole house.
 INTERNAL_GAIN_BTU_PER_H = 1_700.0
@@ -50,7 +50,7 @@ class Demand(NamedTuple):
 
 
 def convert_typical_year(table: pd.DataFrame, latitude: float, longitude: float) -> pd.DataFrame:
-    """Converts a typical year from ResStock to the columns that model.house.Site.from_weather expects.
+    """Converts a typical year from ResStock to the columns that birches.house.Site.from_weather expects.
 
     The files give the local standard time at the end of each hour, but not the time zone. The right zone is the one in
     which the sun shines when it is up.

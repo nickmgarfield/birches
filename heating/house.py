@@ -1,4 +1,4 @@
-"""Connects the planner to the simulated house of model.house.
+"""Connects the planner to the simulated house of birches.house.
 
 The planner tries hundreds of schedules, so it does not run the simulator for each. It needs only what the simulator
 says about one day: the heat that holds the usual temperature, and how the rooms respond to more or less of it. Both go
@@ -17,10 +17,8 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from heating.envelope import compute_zone_ua, fill_with_typical
-from heating.settings import Settings
-from model.heater import OperatingPoint
-from model.house import (
+from birches.heater import OperatingPoint
+from birches.house import (
     HELD_ROOM_TEMP_F,
     WARMUP_H,
     HouseResult,
@@ -30,13 +28,15 @@ from model.house import (
     compute_zone_loss,
     compute_zone_response,
 )
-from model.parallel import run_in_parallel
+from birches.parallel import run_in_parallel
+from heating.envelope import compute_zone_ua, fill_with_typical
+from heating.settings import Settings
 
 # Outdoor temperatures at which the steady heat loss is simulated. Between them it is interpolated.
 _STEADY_TEMPS_F = (-30.0, 0.0, 30.0, 55.0)
 # Simulations shorter than this in total are not worth another process.
 _LONG_RUN_S = 2000 * 3600
-# Our names for the weather, and those of model.house.
+# Our names for the weather, and those of birches.house.
 _WEATHER_COLUMNS = {
     "temp": "outdoor_temp_f", "wspd": "wind_mph", "rhum": "relative_humidity_percent", "cloud": "cloud_share",
 }  # fmt: skip

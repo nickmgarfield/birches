@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from model import installed_heat_pump
-from model.heat_pump import HeatPump
-from model.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
-from model.units import BTU_PER_KWH
+from birches import installed_heat_pump
+from birches.heat_pump import HeatPump
+from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
+from birches.units import BTU_PER_KWH
 from studies import validate_installed
 
 HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000)

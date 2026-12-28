@@ -20,9 +20,9 @@ import pandas as pd
 import requests
 import shapely
 
+from birches.building import Building, Zone
 from comparison.compare import compare
 from homescan import construction, details, shape, sources
-from model.building import Building, Zone
 
 _VIEW_HALF_WIDTH_FT = 75.0
 _PHOTO_HALF_WIDTH_FT = 110.0

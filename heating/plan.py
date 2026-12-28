@@ -16,12 +16,12 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
+from birches.units import BTU_PER_KWH
 from heating.data import HISTORY, TZ, features, load
 from heating.forecast import fit_predict
 from heating.house import House, PlanCheck
 from heating.planner import OFF_BTU_PER_H, Plan, Planner, find_breakeven_temp
 from heating.settings import Settings, System
-from model.units import BTU_PER_KWH
 
 
 def parse_open_meteo(payload: dict) -> pd.DataFrame:

@@ -166,7 +166,7 @@ The most useful next test would be a stove in a home with weighed wood and heat 
 
 ## Code and data
 
-The model is in `model/stove.py` and the test data are in `data/`. `python -m studies.validate_stove` reproduces the results.
+The model is in `birches/stove.py` and the test data are in `data/`. `python -m studies.validate_stove` reproduces the results.
 
 ## References
 

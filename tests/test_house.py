@@ -9,12 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from heating.data import features, load
-from heating.envelope import TYPICAL
-from heating.house import House
-from heating.planner import Planner
-from heating.settings import Settings, System
-from model.building import (
+from birches.building import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -24,9 +19,9 @@ from model.building import (
     UnlistedWindows,
     WallConstruction,
 )
-from model.electric_heater import ElectricHeater
-from model.heat_pump import HeatPump
-from model.house import (
+from birches.electric_heater import ElectricHeater
+from birches.heat_pump import HeatPump
+from birches.house import (
     PARTS,
     HouseSimulation,
     Site,
@@ -35,6 +30,11 @@ from model.house import (
     compute_zone_loss,
     compute_zone_response,
 )
+from heating.data import features, load
+from heating.envelope import TYPICAL
+from heating.house import House
+from heating.planner import Planner
+from heating.settings import Settings, System
 from studies import validate_house
 
 ZONE = dataclasses.replace(TYPICAL, name="house", unlisted_windows=UnlistedWindows(1.0, 0.12))
@@ -296,7 +296,7 @@ def test_tkinter_is_left_alone():
 import importlib.util, sys
 real_find_spec = importlib.util.find_spec
 importlib.util.find_spec = lambda name, *rest: None if name == "tkinter" else real_find_spec(name, *rest)
-import model.house
+import birches.house
 assert "tkinter" not in sys.modules
 from matplotlib import pyplot
 pyplot.figure()

@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model import (
+from birches import (
     BoilerControl,
     Building,
     CondensingBoiler,
@@ -40,9 +40,9 @@ from model import (
     WoodStove,
     records,
 )
-from model.boiler import BTU_PER_GALLON_OIL
-from model.combustion import BTU_PER_GALLON_PROPANE
-from model.stove import (
+from birches.boiler import BTU_PER_GALLON_OIL
+from birches.combustion import BTU_PER_GALLON_PROPANE
+from birches.stove import (
     CERTIFIED_HOME_FACTOR,
     CHIMNEY_LOSS_AIR_CLOSED_BTU,
     CHIMNEY_LOSS_AIR_OPEN_BTU,

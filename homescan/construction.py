@@ -12,8 +12,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from homescan import details, shape
-from model.building import (
+from birches.building import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -25,7 +24,8 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import compute_buildings_ua
+from birches.house import compute_buildings_ua
+from homescan import details, shape
 
 _VINTAGES = (
     (2010, "2010s"), (2000, "2000s"), (1990, "1990s"), (1980, "1980s"), (1970, "1970s"), (1960, "1960s"),

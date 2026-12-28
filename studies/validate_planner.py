@@ -2,7 +2,7 @@
 
 Running `python -m studies.validate_planner` prints the results. It takes about half a minute.
 
-The planner treats the house as linear. Here each plan runs through the full simulation of model.house, followed by a
+The planner treats the house as linear. Here each plan runs through the full simulation of birches.house, followed by a
 day at the usual setting that repays or uses the heat left in the walls. The saving is the difference from two days at
 the usual setting.
 """
@@ -10,12 +10,12 @@ the usual setting.
 import numpy as np
 import pandas as pd
 
+from birches.parallel import run_in_parallel
 from heating.data import features, load
 from heating.house import House
 from heating.planner import Planner
 from heating.sensitivity import find_winter_starts
 from heating.settings import Settings
-from model.parallel import run_in_parallel
 from studies import EXAMPLE_DIR
 
 _EVENING_FIRE = (10, 6)  # Lit at 4 pm, ten hours after the start of the day, for six hours.

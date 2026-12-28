@@ -1,5 +1,5 @@
 # Heat and electricity of eleven ducted homes over one winter, by operating mode. Written by
-# model/extract_field_data.py. The auxiliary column is resistance heat, which heat_btu excludes. Heat drawn
+# studies/extract_field_data.py. The auxiliary column is resistance heat, which heat_btu excludes. Heat drawn
 # from the house to melt frost (defrost_heat_btu) has been subtracted from heat_btu.
 unit,heat_btu,heating_power_kwh,defrost_power_kwh,off_power_kwh,defrost_heat_btu,auxiliary_kwh
 NREL_01,40413386,4768,42,53,324153,606

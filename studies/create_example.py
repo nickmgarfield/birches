@@ -17,11 +17,11 @@ import sys
 import numpy as np
 import pandas as pd
 
+from birches.parallel import run_in_parallel
 from heating.data import TZ, features, load_weather
 from heating.house import House
 from heating.planner import Fire
 from heating.settings import Settings
-from model.parallel import run_in_parallel
 from studies import EXAMPLE_DIR
 
 _YEARS = range(2022, 2026)

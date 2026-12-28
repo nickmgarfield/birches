@@ -9,9 +9,9 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from model.cycle import HeatPumpConstants
-from model.heat_pump import HeatPump
-from model.units import BTU_PER_KWH
+from birches.cycle import HeatPumpConstants
+from birches.heat_pump import HeatPump
+from birches.units import BTU_PER_KWH
 from studies import load_table
 
 # Low enough that no laboratory test counts as cycling.

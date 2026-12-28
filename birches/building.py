@@ -2,7 +2,7 @@
 
 A Building consists of zones, such as a main house and an ell. A Zone holds its size and one object for the construction
 of its walls, attic, foundation, and windows and doors. Any attribute that nobody has measured is None. Guesses can then
-fill the gaps without touching what is known, and model.house simulates the complete building.
+fill the gaps without touching what is known, and birches.house simulates the complete building.
 
     Building
       Zone
@@ -30,7 +30,7 @@ import pathlib
 import tomllib
 from collections.abc import Callable
 
-from model import records
+from birches import records
 
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0

@@ -15,8 +15,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.heater import EnergySource
-from model.units import LB_PER_KG
+from birches.heater import EnergySource
+from birches.units import LB_PER_KG
 
 _BTU_PER_MMBTU = 1e6
 _G_PER_KG = 1000

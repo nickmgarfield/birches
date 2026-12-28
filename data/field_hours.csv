@@ -1,5 +1,5 @@
 # Winter performance of heat pumps in homes, averaged over hours with similar outdoor temperature and heat
-# output. Written by model/extract_field_data.py, which names the sources and explains the selection. Power
+# output. Written by studies/extract_field_data.py, which names the sources and explains the selection. Power
 # includes fans, defrosting and time spent off, but not resistance heat.
 unit,hours,outdoor_temp_f,heat_btu_per_h,power_kw
 MA_02-1,4,-1.01,0,0.0246

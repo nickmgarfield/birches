@@ -87,7 +87,7 @@ For a household that burns wood, the useful question is where the wood comes fro
 
 ## Code and data
 
-The model is in `model/emissions.py`. `python -m comparison.compare` prints the emissions of each system for a house, and its option `--wood-carbon` selects the method.
+The model is in `birches/emissions.py`. `python -m comparison.compare` prints the emissions of each system for a house, and its option `--wood-carbon` selects the method.
 
 ## References
 

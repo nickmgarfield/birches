@@ -5,8 +5,8 @@ import dataclasses
 import numpy as np
 import pytest
 
-from model.boiler import BoilerControl, CondensingBoiler, OilBoiler
-from model.combustion import NATURAL_GAS
+from birches.boiler import BoilerControl, CondensingBoiler, OilBoiler
+from birches.combustion import NATURAL_GAS
 from studies import validate_boiler, validate_ducts
 
 BOILER = OilBoiler(nominal_heat_btu_per_h=100_000, steady_efficiency=0.80, idle_loss_fraction=0.02)

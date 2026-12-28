@@ -19,8 +19,8 @@ import enum
 
 import numpy as np
 
-from model.heat_pump import HeatPump
-from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from birches.heat_pump import HeatPump
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 
 class HeatPumpSystemType(enum.Enum):

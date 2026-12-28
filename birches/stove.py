@@ -24,7 +24,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.heater import RATING_ROOM_TEMP_F
+from birches.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
 WATER_FROM_HYDROGEN_LB_PER_LB = 0.54  # Burning the 6% of dry wood that is hydrogen.

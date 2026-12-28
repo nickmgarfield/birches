@@ -19,8 +19,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from model.heater import RATING_ROOM_TEMP_F
-from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
+from birches.heater import RATING_ROOM_TEMP_F
+from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 
 # Resistance of a bare metal duct in ft2 F h/Btu, and the fraction of the printed insulation value that a whole duct
 # system achieves. Fitted by validate_ducts.fit_duct_resistance. The second is low partly because some ducts stay bare

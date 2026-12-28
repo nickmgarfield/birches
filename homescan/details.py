@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 import shapely
 
+from birches.building import OpeningType, Side, Zone
 from homescan import shape
-from model.building import OpeningType, Side, Zone
 
 # A common double-hung window, 30 by 60 in.
 WINDOW_WIDTH_FT = 2.5

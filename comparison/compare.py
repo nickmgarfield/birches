@@ -13,11 +13,11 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+from birches.building import Building
+from birches.emissions import WoodCarbon, compute_emissions
+from birches.heater import EnergySource
 from comparison.demand import Demand, compute_demands, convert_typical_year
 from comparison.systems import FUEL_UNITS, SYSTEMS
-from model.building import Building
-from model.emissions import WoodCarbon, compute_emissions
-from model.heater import EnergySource
 from studies import DATA_DIR
 
 # The survey has no price for wood. This is a usual one for a cord of seasoned hardwood in New England.

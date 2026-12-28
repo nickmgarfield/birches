@@ -8,15 +8,15 @@ import math
 from collections.abc import Callable
 from typing import NamedTuple
 
+from birches.boiler import BTU_PER_GALLON_OIL, CondensingBoiler, OilBoiler
+from birches.combustion import BTU_PER_GALLON_PROPANE, NATURAL_GAS, PROPANE
+from birches.electric_heater import ElectricHeater
+from birches.heat_pump import HeatPump
+from birches.heater import EnergySource, Heater, HeaterGroup
+from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
+from birches.stove import CERTIFIED_HOME_FACTOR, StoveType, WoodStove
+from birches.units import BTU_PER_KWH
 from comparison.demand import Demand
-from model.boiler import BTU_PER_GALLON_OIL, CondensingBoiler, OilBoiler
-from model.combustion import BTU_PER_GALLON_PROPANE, NATURAL_GAS, PROPANE
-from model.electric_heater import ElectricHeater
-from model.heat_pump import HeatPump
-from model.heater import EnergySource, Heater, HeaterGroup
-from model.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
-from model.stove import CERTIFIED_HOME_FACTOR, StoveType, WoodStove
-from model.units import BTU_PER_KWH
 
 BTU_PER_THERM = 100_000
 # Gross heat in a cord of mixed hardwood, as state energy offices count it.

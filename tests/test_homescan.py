@@ -14,8 +14,7 @@ import pandas as pd
 import pytest
 import shapely
 
-from homescan import construction, details, scan, server, shape, sources
-from model.building import (
+from birches.building import (
     Building,
     FoundationConstruction,
     FoundationType,
@@ -25,6 +24,7 @@ from model.building import (
     UnlistedWindows,
     Zone,
 )
+from homescan import construction, details, scan, server, shape, sources
 
 ANGLE = np.radians(17)
 

@@ -25,9 +25,9 @@ import dataclasses
 import numpy as np
 from scipy import optimize
 
-from model import cycle
-from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
-from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches import cycle
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 NOMINAL_OUTDOOR_TEMP_F = 47.0
 

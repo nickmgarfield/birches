@@ -9,8 +9,8 @@ import uuid
 
 import requests
 
+from birches.building import Building
 from homescan import scan, sources
-from model.building import Building
 
 _MAX_REQUEST_BYTES = 200_000
 _MAX_OPENINGS_PER_ZONE = 400

@@ -3,7 +3,7 @@
 OCHRE (https://doi.org/10.1016/j.apenergy.2021.116732) divides every wall, floor and ceiling into layers that store
 heat. It traces the sun through each window to the surfaces it strikes, exchanges radiation among the surfaces, and
 models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone
-of a model.building.Building, and heats it with the equipment models of this package or with a stove.
+of a birches.building.Building, and heats it with the equipment models of this package or with a stove.
 
   Site                   Weather and position, for OCHRE.
   ZoneSimulation         One zone, stepped through the weather with heat from any source.
@@ -73,9 +73,9 @@ except ModuleNotFoundError as error:
         name=error.name,
     ) from error
 
-from model.building import WINDOW_U_VALUES, Building, FoundationType, OpeningType, Side, WindowType, Zone
-from model.heater import Heater, OperatingPoint
-from model.parallel import run_in_parallel
+from birches.building import WINDOW_U_VALUES, Building, FoundationType, OpeningType, Side, WindowType, Zone
+from birches.heater import Heater, OperatingPoint
+from birches.parallel import run_in_parallel
 
 # Conditions of a typical winter day in Maine, for the steady heat loss.
 OUTDOOR_TEMP_F = 25.0

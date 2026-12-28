@@ -84,7 +84,7 @@ OCHRE is accurate enough to compare heating equipment and improvements, with an 
 
 The agreement between planner and simulator does not show that either matches a real house, because both share the same walls and furniture. The rate of cooling is the least certain part. It is untested, and a house that stores more heat would save less from a night setback. Turning off the heating for three hours on a cold night and reading an indoor thermometer would test it for that house.
 
-The house model is in `model/house.py`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
+The house model is in `birches/house.py`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
 
 ## References
 

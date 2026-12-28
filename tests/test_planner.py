@@ -6,13 +6,13 @@ import tomllib
 import numpy as np
 import pytest
 
+from birches import records
+from birches.units import BTU_PER_KWH
 from heating.costs import build_cost_tables
 from heating.house import House
 from heating.planner import Fire, Planner, compute_wood_heat_price, find_breakeven_temp
 from heating.sensitivity import evaluate
 from heating.settings import DEFAULT_PATH, Settings, System
-from model import records
-from model.units import BTU_PER_KWH
 
 
 @pytest.fixture(scope="module")

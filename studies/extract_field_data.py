@@ -20,7 +20,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from model.units import BTU_PER_KWH
+from birches.units import BTU_PER_KWH
 from studies import DATA_DIR
 
 _WINTER_MONTHS = (12, 1, 2, 3)

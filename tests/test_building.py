@@ -5,8 +5,7 @@ import tomllib
 
 import pytest
 
-from heating import envelope
-from model.building import (
+from birches.building import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -18,6 +17,7 @@ from model.building import (
     Zone,
     estimate_air_changes,
 )
+from heating import envelope
 
 KNOWN = Building(
     zones=(

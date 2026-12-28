@@ -9,10 +9,10 @@ each hour, over the electricity that the unit used. A factor of 0.8 means a COP 
 import numpy as np
 import pandas as pd
 
-from model import installed_heat_pump
-from model.heat_pump import HeatPump
-from model.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
-from model.units import BTU_PER_KWH, celsius_to_fahrenheit
+from birches import installed_heat_pump
+from birches.heat_pump import HeatPump
+from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
+from birches.units import BTU_PER_KWH, celsius_to_fahrenheit
 from studies import EXAMPLE_DIR, load_table
 
 _WARM_RATING_TEMP_F = 47.0

@@ -12,7 +12,7 @@ import dataclasses
 
 import numpy as np
 
-from model.heater import EnergySource
+from birches.heater import EnergySource
 
 # Average heat capacities between room and flue temperature, and latent heat of water at 77 F, in Btu per lb-mol.
 # From the NIST Chemistry WebBook, https://webbook.nist.gov/chemistry/.

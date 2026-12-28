@@ -4,7 +4,7 @@ import pathlib
 import subprocess
 import sys
 
-import model
+import birches
 
 _REPO_DIR = pathlib.Path(__file__).parents[1]
 
@@ -20,15 +20,15 @@ def _run_without(modules: list[str], program: str) -> str:
 
 
 def test_equipment_needs_only_numpy_and_scipy():
-    program = "import model; print(model.HeatPump(24_000).run_at_load(12_000, 17).power_kw)"
+    program = "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, 17).power_kw)"
     power_kw = float(_run_without(["ochre", "pandas", "pvlib", "pyarrow", "threadpoolctl", "sklearn"], program))
-    assert power_kw == float(model.HeatPump(24_000).run_at_load(12_000, 17).power_kw)
+    assert power_kw == float(birches.HeatPump(24_000).run_at_load(12_000, 17).power_kw)
 
 
 def test_missing_simulator_is_explained():
     program = """
 try:
-    import model.house
+    import birches.house
 except ModuleNotFoundError as error:
     print(error)
 """
@@ -38,4 +38,4 @@ except ModuleNotFoundError as error:
 
 
 def test_package_holds_its_data():
-    assert pathlib.Path(model.__file__).with_name("r410a.json").exists()
+    assert pathlib.Path(birches.__file__).with_name("r410a.json").exists()

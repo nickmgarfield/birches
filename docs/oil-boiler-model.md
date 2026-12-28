@@ -126,7 +126,7 @@ The next step is to test the model against homes with known oil deliveries. Summ
 
 ## Code and data
 
-The model is in `model/boiler.py` and the test data are in `data/`. `python -m studies.validate_boiler` reproduces the results.
+The model is in `birches/boiler.py` and the test data are in `data/`. `python -m studies.validate_boiler` reproduces the results.
 
 ## References
 

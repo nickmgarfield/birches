@@ -11,8 +11,7 @@ import sys
 
 import pandas as pd
 
-from heating.settings import DEFAULT_PATH
-from model.building import (
+from birches.building import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -22,7 +21,8 @@ from model.building import (
     WindowType,
     Zone,
 )
-from model.house import OUTDOOR_TEMP_F, PARTS, WIND_MPH, compute_buildings_ua
+from birches.house import OUTDOOR_TEMP_F, PARTS, WIND_MPH, compute_buildings_ua
+from heating.settings import DEFAULT_PATH
 
 _WORTHWHILE_R = 5
 

@@ -4,10 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from birches.building import Building
 from comparison import compare
 from comparison.demand import Demand, compute_demands, convert_typical_year
 from comparison.systems import SYSTEMS
-from model.building import Building
 from studies import EXAMPLE_DIR
 
 _LATITUDE, _LONGITUDE = 44.3, -69.8

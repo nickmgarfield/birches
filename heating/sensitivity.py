@@ -15,15 +15,15 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+from birches.building import Building, UnlistedWindows, WallConstruction, WindowType, Zone
+from birches.parallel import run_in_parallel
+from birches.units import BTU_PER_KWH
 from heating.costs import build_cost_tables
 from heating.data import TZ, features, load
 from heating.envelope import compute_zone_ua
 from heating.house import Day, House
 from heating.planner import BTU_PER_MMBTU, Planner, compute_wood_heat_price
 from heating.settings import Settings
-from model.building import Building, UnlistedWindows, WallConstruction, WindowType, Zone
-from model.parallel import run_in_parallel
-from model.units import BTU_PER_KWH
 
 FLOOR_AREAS_FT2 = (1000, 1500, 2000, 3000)
 

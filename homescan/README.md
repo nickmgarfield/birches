@@ -17,7 +17,7 @@ The first scan takes about a minute, while an index of the maps is downloaded. L
 | Heights and roofs | Laser scans of the USGS 3D Elevation Program |
 | Aerial photo | USDA NAIP, served by the USGS |
 | Insulation, windows, leaks | NREL ResStock, a statistical sample of the homes in each state |
-| Heat loss | `model/house.py`, which runs the simulator OCHRE, described in `docs/house-model.md` |
+| Heat loss | `birches/house.py`, which runs the simulator OCHRE, described in `docs/house-model.md` |
 
 ## What to trust
 
@@ -38,7 +38,7 @@ the walls. Enter your own count in the table to correct the heat loss, or measur
 
 ## Enter what you know
 
-The scan, your entries and your photos all describe the same `Building` (see `model/building.py`): a list of zones, each
+The scan, your entries and your photos all describe the same `Building` (see `birches/building.py`): a list of zones, each
 with its walls, attic, foundation, windows and doors. Anything unknown stays blank, and similar homes fill it 240 times
 to give odds. The form "What you know" fixes the foundation, insulation, window type or blower door result. "Save as
 building.toml" writes the building in the form of the table `[building]` in `heating/house.toml`. Run

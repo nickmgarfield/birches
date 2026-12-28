@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from model import (
+from birches import (
     CondensingBoiler,
     DuctSystem,
     ElectricHeater,

@@ -5,8 +5,8 @@ import dataclasses
 import numpy as np
 import pytest
 
-from model import stove
-from model.stove import StoveType, WoodStove
+from birches import stove
+from birches.stove import StoveType, WoodStove
 from studies import validate_stove
 
 NONCATALYTIC = WoodStove.from_type(StoveType.NONCATALYTIC)

@@ -7,7 +7,7 @@ predicted over measured fuel use.
 import numpy as np
 import pandas as pd
 
-from model.boiler import BTU_PER_GALLON_OIL, BoilerControl, OilBoiler
+from birches.boiler import BTU_PER_GALLON_OIL, BoilerControl, OilBoiler
 from studies import load_table
 from studies.validate_heat_pump import format_error_table
 

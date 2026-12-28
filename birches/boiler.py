@@ -25,8 +25,8 @@ import enum
 import numpy as np
 from scipy import optimize
 
-from model.combustion import PROPANE, Fuel, compute_flue_loss
-from model.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
+from birches.combustion import PROPANE, Fuel, compute_flue_loss
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 # Heating oil contains 138,500 Btu per US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
 BTU_PER_GALLON_OIL = 138_500

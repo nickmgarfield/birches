@@ -14,17 +14,17 @@ import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
 
+from birches import refrigerant, stove
+from birches.boiler import BoilerControl, CondensingBoiler, OilBoiler
+from birches.combustion import NATURAL_GAS, PROPANE
+from birches.ducts import DuctLocation, DuctSystem
+from birches.heat_pump import HeatPump
+from birches.house import Site, ZoneSimulation
+from birches.installed_heat_pump import HeatPumpSystemType
+from birches.stove import StoveType, WoodStove
+from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from heating.house import House
 from heating.settings import Settings
-from model import refrigerant, stove
-from model.boiler import BoilerControl, CondensingBoiler, OilBoiler
-from model.combustion import NATURAL_GAS, PROPANE
-from model.ducts import DuctLocation, DuctSystem
-from model.heat_pump import HeatPump
-from model.house import Site, ZoneSimulation
-from model.installed_heat_pump import HeatPumpSystemType
-from model.stove import StoveType, WoodStove
-from model.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from studies import (
     EXAMPLE_DIR,
     calibrate_heat_pump,

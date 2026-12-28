@@ -46,9 +46,9 @@ automatically. The variable `HOUSE_DIR` selects any other folder.
 was not trained on. The error for the example says little about a real house, because its meter is simulated.
 
 **Equipment: models tested against published measurements.** The planner prices each hour's
-heat with the models in `model/`, which the papers in `docs/` describe. `system` in
+heat with the models in `birches/`, which the papers in `docs/` describe. `system` in
 `house.toml` selects heat pumps, an oil boiler, a propane furnace (with or without ducts) or
-a propane boiler. All of them share the interface in `model/heater.py`. To add another, write a model with that
+a propane boiler. All of them share the interface in `birches/heater.py`. To add another, write a model with that
 interface and a settings class for it in `heating/settings.py`.
 
 **Zones.** `[[building.zones]]` in `house.toml` divides the house into parts with their own thermostats. The stove burns at a
@@ -57,7 +57,7 @@ while those in other zones keep running.
 
 **House: simulated by OCHRE.** [OCHRE](https://github.com/NREL/OCHRE) is a house simulator from a national laboratory. It
 follows the heat through every layer of the walls, floors and ceilings, the sun through the windows, and the attic and
-basement. `model/house.py` builds an OCHRE house from `[building]` in `house.toml`, and any heater or the stove can heat
+basement. `birches/house.py` builds an OCHRE house from `[building]` in `house.toml`, and any heater or the stove can heat
 it. The planner takes two things from the simulation: the heat that each zone needs at the usual temperature, and how the
 rooms respond to more or less. It then runs its final settings through the full simulation, and `heating.plan` prints both.
 On 29 winter days the two agreed on the cost of holding 68 F within 1%, and always on whether the settings pay. The planner
@@ -83,4 +83,4 @@ installation (`percentile`). Dollar savings are model estimates until checked.
 | `forecast.py`, `data.py` | Electricity forecast, and the meter and weather data behind it |
 | `plan.py` | The daily printout |
 
-Everything about the equipment itself is in `model/`, and the studies that tested it are in `studies/`.
+Everything about the equipment itself is in `birches/`, and the studies that tested it are in `studies/`.
