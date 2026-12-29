@@ -70,7 +70,7 @@ class OilBoiler(Boiler):
     Example:
         >>> boiler = OilBoiler.from_inspection(100_000, combustion_efficiency=0.84, control=BoilerControl.KEPT_WARM)
         >>> result = boiler.run_at_load(20_000)
-        >>> round(float(result.heat_btu_per_h / result.fuel_btu_per_h), 2)
+        >>> round(float(result.fuel_efficiency), 2)
         0.74
     """
 
@@ -114,7 +114,7 @@ class OilBoiler(Boiler):
             idle_loss_fraction=_TYPICAL_IDLE_LOSS_FRACTIONS[control.value],
         )
 
-    def compute_test_errors(self, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
+    def compute_test_errors(self, *, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured fuel use, less 1.
 
         A few percent is normal after a calibration.
@@ -131,7 +131,7 @@ class OilBoiler(Boiler):
         fuel_fraction = self._compute_fuel_fraction(heat_fraction, RATING_ROOM_TEMP_F)
         return fuel_fraction * self.nominal_fuel_btu_per_h / np.asarray(fuel_btu_per_h, dtype=float) - 1
 
-    def calibrate_to_tests(self, heat_btu_per_h, fuel_btu_per_h) -> "OilBoiler":
+    def calibrate_to_tests(self, *, heat_btu_per_h, fuel_btu_per_h) -> "OilBoiler":
         """Fits the steady efficiency and idle loss to measured performance.
 
         Args:
@@ -175,7 +175,10 @@ class OilBoiler(Boiler):
 
         solution = optimize.least_squares(
             lambda parameters: np.log(
-                1 + create_candidate(parameters).compute_test_errors(heat_btu_per_h, fuel_btu_per_h)
+                1
+                + create_candidate(parameters).compute_test_errors(
+                    heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=fuel_btu_per_h
+                )
             ),
             x0=(
                 np.clip(self.steady_efficiency, *_STEADY_EFFICIENCY_RANGE),
@@ -187,5 +190,5 @@ class OilBoiler(Boiler):
         )
         check_convergence(solution)
         calibrated = create_candidate(solution.x.tolist())
-        warn_of_poor_fit(calibrated.compute_test_errors(heat_btu_per_h, fuel_btu_per_h))
+        warn_of_poor_fit(calibrated.compute_test_errors(heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=fuel_btu_per_h))
         return calibrated

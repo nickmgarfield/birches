@@ -25,6 +25,10 @@ an object is, is called `kind`.
 | `from_` | Class method that creates an object from what the user knows | `WoodStove.from_type`, `Site.from_weather` |
 | `create_`, `load_`, `list_`, `replace_` | Does what it says | `load_field_units` |
 
+**What a method is about comes first, and conditions are keywords**: `heat_pump.run_at_load(12_000, outdoor_temp_f=17)`.
+Loads and temperatures are all bare numbers, so nobody would notice if two of them changed places. All equipment names them
+alike, and `efficiency` always means heat over all energy used at the house.
+
 **Modules live in the package of what they describe**, so that their paths explain them: `birches.heat_pump.cycle`, not
 `birches.cycle`. Each package offers its classes by name, so other code imports `from birches.heat_pump import HeatPump`.
 Constants stay in the module that defines them. What several models share goes in `birches.common`.

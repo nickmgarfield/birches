@@ -53,7 +53,7 @@ class Furnace:
         >>> ducts = DuctSystem.from_house(floor_area_ft2=1600)
         >>> furnace = Furnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
         >>> result = furnace.run_at_load(17_000, outdoor_temp_f=25)
-        >>> round(float(result.heat_btu_per_h / result.fuel_btu_per_h), 2)
+        >>> round(float(result.fuel_efficiency), 2)
         0.74
     """
 
@@ -83,7 +83,7 @@ class Furnace:
         """Main source of energy."""
         return self.fuel.source
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that reaches the rooms, after the losses of the ducts.
 
         Zero where the ducts lose more than the furnace gives, as long bare ducts in a cold attic can.
@@ -99,10 +99,15 @@ class Furnace:
             return np.full(
                 np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.nominal_heat_btu_per_h)
             )
-        ducts = self.ducts.run_at_heat(self.nominal_heat_btu_per_h, self.airflow_cfm, outdoor_temp_f, room_temp_f)
+        ducts = self.ducts.run_at_heat(
+            self.nominal_heat_btu_per_h,
+            airflow_cfm=self.airflow_cfm,
+            outdoor_temp_f=outdoor_temp_f,
+            room_temp_f=room_temp_f,
+        )
         return self.nominal_heat_btu_per_h * np.maximum(ducts.distribution_efficiency, 0.0)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -119,7 +124,7 @@ class Furnace:
             ValueError: A load is negative.
         """
         load_btu_per_h, max_heat_btu_per_h = np.broadcast_arrays(
-            np.asarray(load_btu_per_h, dtype=float), self.compute_max_heat(outdoor_temp_f, room_temp_f)
+            np.asarray(load_btu_per_h, dtype=float), self.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
         )
         if np.any(load_btu_per_h < 0):
             raise ValueError("Loads must not be negative.")

@@ -320,7 +320,7 @@ def test_heat_pump_is_more_efficient_in_a_cool_house():
     cool, warm = (
         _run_house((ZONE,), [(HeatPump(60_000), [0])], setting_f=value, outdoor_temp_f=30.0) for value in (58.0, 72.0)
     )
-    expected = HeatPump(60_000).run_at_load(cool.heat_btu_per_h[0], 30.0, 58.0)
+    expected = HeatPump(60_000).run_at_load(cool.heat_btu_per_h[0], outdoor_temp_f=30.0, room_temp_f=58.0)
     assert cool.equipment.power_kw[0] == pytest.approx(expected.power_kw, rel=0.01)
     assert cool.equipment.cop.mean() > 1.05 * warm.equipment.cop.mean()
 

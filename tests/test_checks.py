@@ -134,7 +134,7 @@ def test_missing_speed_gives_a_missing_result():
 
 
 def test_max_heat_stops_at_the_limit_of_the_model():
-    heat_pump = HEAT_PUMP.calibrate_max_heat([47], [58_000])
+    heat_pump = HEAT_PUMP.calibrate_max_heat(outdoor_temp_f=[47], max_heat_btu_per_h=[58_000])
     assert heat_pump.compute_max_heat([47, 70]) == pytest.approx([58_000, 60_000], rel=1e-4)
 
 
@@ -184,7 +184,9 @@ def test_one_call_calibrates_constants_and_max_heat():
 
 def test_wrong_order_of_calibrations_is_reported():
     with pytest.warns(CalibrationWarning, match="before its constants"):
-        HEAT_PUMP.calibrate_max_heat([47, 5], [20_000, 14_000]).calibrate_to_tests(**RATINGS)
+        HEAT_PUMP.calibrate_max_heat(outdoor_temp_f=[47, 5], max_heat_btu_per_h=[20_000, 14_000]).calibrate_to_tests(
+            **RATINGS
+        )
 
 
 @pytest.mark.parametrize(
@@ -199,7 +201,7 @@ def test_wrong_order_of_calibrations_is_reported():
 )
 def test_unsuitable_boiler_tests_are_rejected(heat_btu_per_h, fuel_btu_per_h, message):
     with pytest.raises(ValueError, match=message):
-        OilBoiler(100_000).calibrate_to_tests(heat_btu_per_h, fuel_btu_per_h)
+        OilBoiler(100_000).calibrate_to_tests(heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=fuel_btu_per_h)
 
 
 @pytest.mark.parametrize(
@@ -210,14 +212,18 @@ def test_unsuitable_boiler_tests_are_rejected(heat_btu_per_h, fuel_btu_per_h, me
 def test_boiler_calibration_does_not_depend_on_the_start(start):
     true = OilBoiler(105_000, steady_efficiency=0.8, idle_loss_fraction=0.01)
     heat_btu_per_h = [0, 30_000, 105_000]  # The burner gives 5% more than its nominal heat.
-    fitted = start.calibrate_to_tests(heat_btu_per_h, true.run_at_load(heat_btu_per_h).fuel_btu_per_h)
+    fitted = start.calibrate_to_tests(
+        heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=true.run_at_load(heat_btu_per_h).fuel_btu_per_h
+    )
     assert fitted.steady_efficiency == pytest.approx(0.8, abs=2e-3)
     assert fitted.hot_water_load_btu_per_h == start.hot_water_load_btu_per_h
 
 
 def test_poor_boiler_fit_is_reported():
     with pytest.warns(CalibrationWarning, match="test 2"):
-        OilBoiler(100_000).calibrate_to_tests([0, 20_000, 60_000, 100_000], [1_500, 260_000, 75_000, 125_000])
+        OilBoiler(100_000).calibrate_to_tests(
+            heat_btu_per_h=[0, 20_000, 60_000, 100_000], fuel_btu_per_h=[1_500, 260_000, 75_000, 125_000]
+        )
 
 
 @pytest.mark.parametrize(

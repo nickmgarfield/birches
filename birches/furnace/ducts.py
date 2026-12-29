@@ -159,7 +159,7 @@ class DuctSystem:
         )
 
     def run_at_heat(
-        self, heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F
+        self, heat_btu_per_h, *, airflow_cfm, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F
     ) -> DuctOperatingPoint:
         """Computes the losses while the fan runs steadily.
 

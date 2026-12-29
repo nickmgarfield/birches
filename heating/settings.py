@@ -34,6 +34,7 @@ from birches import (
     HeatPump,
     HeatPumpSystemType,
     InstalledHeatPump,
+    InstalledWoodStove,
     OilBoiler,
     OperatingPoint,
     StoveType,
@@ -43,12 +44,7 @@ from birches.common import records
 from birches.common.checks import check_not_negative
 from birches.common.units import BTU_PER_MMBTU
 from birches.fuel import OIL, PROPANE
-from birches.stove import (
-    CERTIFIED_HOME_FACTOR,
-    CHIMNEY_LOSS_AIR_CLOSED_BTU,
-    CHIMNEY_LOSS_AIR_OPEN_BTU,
-    CONVENTIONAL_HOME_FACTOR,
-)
+from birches.stove import CHIMNEY_LOSS_AIR_CLOSED_BTU, CHIMNEY_LOSS_AIR_OPEN_BTU
 
 
 def _find_house_dir() -> pathlib.Path:
@@ -263,9 +259,9 @@ class HeatPumpRatings:
             for heats in (self.max_heat_btu_per_h, self.min_heat_btu_per_h)
         )
         return HeatPump(nominal, min_heat_fraction=min_heat / nominal).calibrate_to_tests(
-            np.tile(self.outdoor_temps_f, 2),
-            [*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
-            [*self.max_cop, *self.min_cop],
+            outdoor_temp_f=np.tile(self.outdoor_temps_f, 2),
+            heat_btu_per_h=[*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
+            cop=[*self.max_cop, *self.min_cop],
             max_heat_outdoor_temp_f=self.outdoor_temps_f,
             max_heat_btu_per_h=self.max_heat_btu_per_h,
         )
@@ -417,15 +413,11 @@ class Stove:
         Returns:
             SteadyFire: Heat given to the room and energy in the wood burned.
         """
-        if self.certification:
-            stove = WoodStove.from_certification(*vars(self.certification).values())
-        else:
-            stove = WoodStove.from_type(self.type)
+        certified = WoodStove.from_certification(*vars(self.certification).values()) if self.certification else None
+        stove = InstalledWoodStove.from_type(self.type, certified)
         wood_lb_per_h = self.pieces * self.lb_per_piece / self.interval_h
-        result = stove.run_at_burn_rate(wood_lb_per_h * (1 - self.moisture), self.moisture)
-        is_certified = self.type in (StoveType.NONCATALYTIC, StoveType.CATALYTIC)
-        home_factor = CERTIFIED_HOME_FACTOR if is_certified else CONVENTIONAL_HOME_FACTOR
-        return SteadyFire(home_factor * float(result.heat_btu_per_h), float(result.fuel_btu_per_h))
+        result = stove.run_at_burn_rate(wood_lb_per_h * (1 - self.moisture), wood_moisture=self.moisture)
+        return SteadyFire(float(result.heat_btu_per_h), float(result.fuel_btu_per_h))
 
 
 @dataclasses.dataclass(frozen=True)

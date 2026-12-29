@@ -97,7 +97,7 @@ def test_cost_table_matches_the_heat_pump_model(settings):
     heat, temps_f = np.array([17_000.0, 31_000.0]), np.array([25.0, 5.0])
     table, _ = build_cost_tables(settings, temps_f)[0]
     heater, _ = settings.create_heaters()[0]
-    power_kw = heater.run_at_load(heat, temps_f, settings.comfort.usual).power_kw
+    power_kw = heater.run_at_load(heat, outdoor_temp_f=temps_f, room_temp_f=settings.comfort.usual).power_kw
     assert table.interpolate("energy_btu_per_h", heat) == pytest.approx(power_kw * BTU_PER_KWH, rel=0.01)
     assert table.interpolate("cost", heat) == pytest.approx(power_kw * settings.electricity_price, rel=0.01)
 

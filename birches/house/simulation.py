@@ -154,7 +154,9 @@ class HouseSimulation:
         heaters = self._heaters or []
         supplied, inlet_temps_f = np.zeros((2, len(heaters), setting_f.shape[1]))
         outdoor_temp_f = self._outdoor_temp_f[self._hour : self._hour + setting_f.shape[1]]
-        max_heats = [heater.compute_max_heat(outdoor_temp_f[:, None], _INLET_TEMPS_F) for heater, _ in heaters]
+        max_heats = [
+            heater.compute_max_heat(outdoor_temp_f[:, None], room_temp_f=_INLET_TEMPS_F) for heater, _ in heaters
+        ]
         for hour in range(setting_f.shape[1]):
             start_temps_f = np.array([zone.room_temp_f for zone in self._zones])
             wanted = np.array(
@@ -182,7 +184,7 @@ class HouseSimulation:
                 temps_f[i, hour] = zone.end_hour(heat[i, hour] / self._sizes[i])
         self._hour += setting_f.shape[1]
         points = [
-            heater.run_at_load(load, outdoor_temp_f, inlet_temp_f)
+            heater.run_at_load(load, outdoor_temp_f=outdoor_temp_f, room_temp_f=inlet_temp_f)
             for (heater, _), load, inlet_temp_f in zip(heaters, supplied, inlet_temps_f, strict=True)
         ]
         stacked = np.array(points).reshape(len(points), len(OperatingPoint._fields), setting_f.shape[1])

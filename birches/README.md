@@ -8,7 +8,7 @@ after what it describes, where the details are.
 | `birches.heat_pump` | `HeatPump` as tested in a laboratory, `InstalledHeatPump` as it works in a home | [laboratory](../docs/heat-pump-model.md), [homes](../docs/installed-heat-pump-model.md) |
 | `birches.boiler` | `OilBoiler`, `CondensingBoiler` | [oil](../docs/oil-boiler-model.md), [condensing](../docs/duct-propane-model.md) |
 | `birches.furnace` | `Furnace`, `DuctSystem` | [ducts and propane](../docs/duct-propane-model.md) |
-| `birches.stove` | `WoodStove` | [wood stoves](../docs/wood-stove-model.md) |
+| `birches.stove` | `WoodStove` as tested in a laboratory, `InstalledWoodStove` as it works in a home | [wood stoves](../docs/wood-stove-model.md) |
 | `birches.electric_heater` | `ElectricHeater` | |
 | `birches.house` | `Building` and its parts, `HouseSimulation`, `compute_zone_loss` | [the house](../docs/house-model.md) |
 | `birches.emissions` | `compute_emissions`, `WoodCarbon` | [greenhouse gases](../docs/emissions-model.md) |
@@ -48,8 +48,11 @@ import birches
 heaters = [birches.HeatPump(24_000), birches.OilBoiler(100_000), birches.Furnace(60_000, rated_efficiency=0.95)]
 for heater in heaters:
     result = heater.run_at_load(12_000, outdoor_temp_f=17)
-    print(heater.energy_source.value, float(result.energy_btu_per_h))
+    print(heater.energy_source.value, float(result.energy_btu_per_h), float(result.efficiency))
 ```
+
+`efficiency` is the heat over the electricity and fuel together. Two more ratios are those of ratings: `fuel_efficiency`
+leaves out the electricity, and `cop` belongs to equipment that burns nothing. Each is NaN where it does not apply.
 
 Equipment is named for its kind, and what it burns is an argument. The measurements behind the models do not cover every
 combination:

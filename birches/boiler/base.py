@@ -113,7 +113,7 @@ class Boiler(abc.ABC):
         """Main source of energy."""
         return self.fuel.source
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f=None, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat for the rooms, which hot water or the baseboards may limit.
 
         Args:
@@ -128,7 +128,7 @@ class Boiler(abc.ABC):
             self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h, self._compute_emitted_heat(room_temp_f)
         )
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -149,7 +149,7 @@ class Boiler(abc.ABC):
         )
         if np.any(load_btu_per_h < 0):
             raise ValueError("Loads must not be negative.")
-        heat_btu_per_h = np.minimum(load_btu_per_h, self.compute_max_heat(outdoor_temp_f, room_temp_f))
+        heat_btu_per_h = np.minimum(load_btu_per_h, self.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f))
         heat_fraction = (heat_btu_per_h + self.hot_water_load_btu_per_h) / self.nominal_heat_btu_per_h
         fuel_fraction = self._compute_fuel_fraction(heat_fraction, room_temp_f)
 

@@ -106,7 +106,7 @@ class InstalledHeatPump:
         """Main source of energy."""
         return self.heat_pump.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the unit can deliver, which is that of the laboratory model.
 
         Args:
@@ -116,9 +116,9 @@ class InstalledHeatPump:
         Returns:
             np.ndarray: The most heat in Btu/h.
         """
-        return self.heat_pump.compute_max_heat(outdoor_temp_f, room_temp_f)
+        return self.heat_pump.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
         Args:
@@ -130,6 +130,6 @@ class InstalledHeatPump:
             OperatingPoint: Performance including fans, defrosting and standby. Resistance heat is not included. Maximum
             heat output is that of the laboratory model.
         """
-        laboratory = self.heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f)
+        laboratory = self.heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
         factor = self.field_factor * compute_temperature_factor(outdoor_temp_f)
         return laboratory._replace(power_kw=laboratory.power_kw / factor)

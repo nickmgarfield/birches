@@ -147,8 +147,8 @@ class MeterModel:
         # The power of one unit, tabulated because the fit evaluates it many times.
         unit = settings.heat_pumps.create_heater()
         temps_f, heats = np.arange(-40.0, 90.0, 2.5), np.linspace(0, 40_000, 100)
-        limited = np.minimum(heats, unit.compute_max_heat(temps_f, self._usual_temp_f)[:, None])
-        power_kw = unit.run_at_load(limited, temps_f[:, None], self._usual_temp_f).power_kw
+        limited = np.minimum(heats, unit.compute_max_heat(temps_f, room_temp_f=self._usual_temp_f)[:, None])
+        power_kw = unit.run_at_load(limited, outdoor_temp_f=temps_f[:, None], room_temp_f=self._usual_temp_f).power_kw
         self._power_kw = RegularGridInterpolator((temps_f, heats), power_kw)
 
     def predict_kw(self, fit: HouseFit) -> tuple[np.ndarray, np.ndarray]:
@@ -302,7 +302,7 @@ def _find_overloads(hours: pd.DataFrame, fit: HouseFit, settings: Settings) -> s
     """Finds zones that would lose more heat in the coldest tenth of the hours than their heat pumps can supply."""
     coldest = hours[hours["temp"] <= hours["temp"].quantile(0.1)]
     unit = settings.heat_pumps.create_heater()
-    most = unit.compute_max_heat(coldest["temp"].to_numpy(), settings.comfort.usual).mean()
+    most = unit.compute_max_heat(coldest["temp"].to_numpy(), room_temp_f=settings.comfort.usual).mean()
     found = []
     for name, has_stove, column in (("stove zone", True, "stove_load_f"), ("other zone", False, "other_load_f")):
         units = settings.outdoor_units[settings.has_stove == has_stove].sum()

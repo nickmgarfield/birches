@@ -126,9 +126,9 @@ def compute_cop_errors(heat_pump: HeatPump, tests: pd.DataFrame) -> np.ndarray:
     """
     predicted_cop = heat_pump.compute_steady_cop(
         tests["heat_btu_per_h"].to_numpy(),
-        tests["outdoor_temp_f"].to_numpy(),
-        tests["indoor_temp_f"].to_numpy(),
-        tests["airflow_fraction"].to_numpy(),
+        outdoor_temp_f=tests["outdoor_temp_f"].to_numpy(),
+        room_temp_f=tests["indoor_temp_f"].to_numpy(),
+        airflow_fraction=tests["airflow_fraction"].to_numpy(),
     )
     return np.log(predicted_cop / tests["cop"].to_numpy())
 
@@ -151,9 +151,9 @@ def compute_heat_and_power_errors(heat_pump: HeatPump, tests: pd.DataFrame) -> t
         tests = tests[has_speed]
         predicted = heat_pump.run_at_speed(
             tests["speed_hz"].to_numpy(),
-            tests["outdoor_temp_f"].to_numpy(),
-            tests["indoor_temp_f"].to_numpy(),
-            tests["airflow_fraction"].to_numpy(),
+            outdoor_temp_f=tests["outdoor_temp_f"].to_numpy(),
+            room_temp_f=tests["indoor_temp_f"].to_numpy(),
+            airflow_fraction=tests["airflow_fraction"].to_numpy(),
         )
         measured_heat_btu_per_h = tests["heat_btu_per_h"].to_numpy()
         measured_power_kw = measured_heat_btu_per_h / (tests["cop"].to_numpy() * BTU_PER_KWH)

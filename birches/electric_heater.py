@@ -32,7 +32,7 @@ class ElectricHeater:
         """Main source of energy."""
         return EnergySource.ELECTRICITY
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f=None, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the heaters can deliver. The temperatures do not matter.
 
         Args:
@@ -46,7 +46,7 @@ class ElectricHeater:
             np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.max_heat_btu_per_h)
         )
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a load.
 
         Args:

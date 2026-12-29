@@ -14,7 +14,7 @@ from birches.electric_heater import ElectricHeater
 from birches.fuel import NATURAL_GAS, OIL, PROPANE, WOOD, Fuel
 from birches.heat_pump import HeatPump, HeatPumpSystemType, InstalledHeatPump
 from birches.heater import Heater, HeaterGroup
-from birches.stove import CERTIFIED_HOME_FACTOR, StoveType, WoodStove
+from birches.stove import InstalledWoodStove, StoveType
 from comparison.demand import Demand
 
 # Highest output at 47 F of a typical single-zone ductless unit, and of the largest ducted unit for homes.
@@ -91,7 +91,7 @@ def _run_heater(create: Callable, demand: Demand, percentile: float) -> Use:
     # A boiler that nobody needs is off, so days without heating do not count.
     is_on = demand.heat_btu_per_h.reshape(-1, 24).sum(axis=1).repeat(24) > 0
     heat, temp_f = demand.heat_btu_per_h[is_on], demand.outdoor_temp_f[is_on]
-    point = heater.run_at_load(heat, temp_f)
+    point = heater.run_at_load(heat, outdoor_temp_f=temp_f)
     unmet_btu = float(point.unmet_load_btu_per_h.sum())
     amounts = {"electricity_kwh": float(point.power_kw.sum()) + unmet_btu / BTU_PER_KWH}
     for name, fuel in FUELS.items():
@@ -101,9 +101,13 @@ def _run_heater(create: Callable, demand: Demand, percentile: float) -> Use:
 
 
 def _burn_wood(demand: Demand, _) -> Use:
-    point = WoodStove.from_type(StoveType.NONCATALYTIC).run_at_burn_rate(_BURN_RATE_LB_PER_H, wood_moisture=0.2)
-    efficiency = float(point.efficiency) * CERTIFIED_HOME_FACTOR
-    return Use({"wood_cord": demand.total_btu / efficiency / WOOD.btu_per_unit}, "if stoves could heat the whole house")
+    point = InstalledWoodStove.from_type(StoveType.NONCATALYTIC).run_at_burn_rate(
+        _BURN_RATE_LB_PER_H, wood_moisture=0.2
+    )
+    return Use(
+        {"wood_cord": demand.total_btu / float(point.efficiency) / WOOD.btu_per_unit},
+        "if stoves could heat the whole house",
+    )
 
 
 class System(NamedTuple):

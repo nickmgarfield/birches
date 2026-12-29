@@ -111,7 +111,12 @@ def predict_benchmarks(benchmarks: pd.DataFrame, **resistances) -> np.ndarray:
     return np.array(
         [
             _create_ducts(row, row.insulation_r, DuctLocation.BASEMENT, **resistances)
-            .run_at_heat(row.heat_btu_per_h, row.airflow_cfm, row.outdoor_temp_f, _ROOM_TEMP_F)
+            .run_at_heat(
+                row.heat_btu_per_h,
+                airflow_cfm=row.airflow_cfm,
+                outdoor_temp_f=row.outdoor_temp_f,
+                room_temp_f=_ROOM_TEMP_F,
+            )
             .delivery_efficiency
             for row in benchmarks.itertuples()
         ]
@@ -125,7 +130,10 @@ def _run_duct_test(row, **resistances) -> ducts.DuctOperatingPoint:
     heat_btu_per_h = rise_f * AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM * row.airflow_cfm
     # Cooling losses mirror heating losses, so cooling is computed as heating.
     return _create_ducts(row, insulation_r, DuctLocation.ATTIC, **resistances).run_at_heat(
-        heat_btu_per_h, row.airflow_cfm, _ROOM_TEMP_F - _ROOM_LESS_OUTDOOR_F, _ROOM_TEMP_F
+        heat_btu_per_h,
+        airflow_cfm=row.airflow_cfm,
+        outdoor_temp_f=_ROOM_TEMP_F - _ROOM_LESS_OUTDOOR_F,
+        room_temp_f=_ROOM_TEMP_F,
     )
 
 
@@ -206,7 +214,10 @@ def predict_cold_homes(homes: pd.DataFrame, supply_share: float = 0.5, pressure_
             location=DuctLocation.CRAWLSPACE,
         )
         point = system.run_at_heat(
-            home["heat_btu_per_h"], fan_flow_cfm[group], home["outdoor_temp_f"], home["room_temp_f"]
+            home["heat_btu_per_h"],
+            airflow_cfm=fan_flow_cfm[group],
+            outdoor_temp_f=home["outdoor_temp_f"],
+            room_temp_f=home["room_temp_f"],
         )
         predictions[group] = {
             "delivery_pct": 100 * float(point.delivery_efficiency),
@@ -331,7 +342,12 @@ def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float =
             name: {
                 location.name: float(
                     DuctSystem.from_house(floor_area_ft2, location, is_sealed, insulation_r)
-                    .run_at_heat(furnace.nominal_heat_btu_per_h, furnace.airflow_cfm, outdoor_temp_f, _ROOM_TEMP_F)
+                    .run_at_heat(
+                        furnace.nominal_heat_btu_per_h,
+                        airflow_cfm=furnace.airflow_cfm,
+                        outdoor_temp_f=outdoor_temp_f,
+                        room_temp_f=_ROOM_TEMP_F,
+                    )
                     .distribution_efficiency
                 )
                 for location in DuctLocation
@@ -354,7 +370,10 @@ def compute_low_airflow_losses(ducts_system: DuctSystem, flow_fractions, outdoor
     """
     flow_fractions = np.asarray(flow_fractions, dtype=float)
     return ducts_system.run_at_heat(
-        34_000 * flow_fractions, 1000.0 * flow_fractions, outdoor_temp_f, _ROOM_TEMP_F
+        34_000 * flow_fractions,
+        airflow_cfm=1000.0 * flow_fractions,
+        outdoor_temp_f=outdoor_temp_f,
+        room_temp_f=_ROOM_TEMP_F,
     ).distribution_efficiency
 
 
@@ -416,11 +435,14 @@ def main() -> None:
     print("\nFuel in and heat out, 17,000 Btu/h load at 25 F")
     for efficiency in (0.80, 0.95):
         for label, system in (("no ducts", None), ("bare basement ducts", DuctSystem.from_house(1600.0))):
-            point = Furnace(60_000, efficiency, ducts=system).run_at_load(17_000, 25.0, _ROOM_TEMP_F)
-            print(f"{efficiency:.0%} {label}: {float(point.efficiency):.3f}, fan {float(point.power_kw) * 1000:.0f} W")
+            point = Furnace(60_000, efficiency, ducts=system).run_at_load(
+                17_000, outdoor_temp_f=25.0, room_temp_f=_ROOM_TEMP_F
+            )
+            fan_w = float(point.power_kw) * 1000
+            print(f"{efficiency:.0%} {label}: {float(point.fuel_efficiency):.3f}, fan {fan_w:.0f} W")
     for water_temp_f in (110.0, 130.0, 150.0):
         point = CondensingBoiler(85_000, return_water_temp_f=water_temp_f).run_at_load(17_000)
-        print(f"Boiler, water returning at {water_temp_f:.0f} F: {float(point.efficiency):.3f}")
+        print(f"Boiler, water returning at {water_temp_f:.0f} F: {float(point.fuel_efficiency):.3f}")
 
 
 if __name__ == "__main__":

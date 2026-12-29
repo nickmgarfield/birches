@@ -59,13 +59,21 @@ class OperatingPoint(NamedTuple):
 
     @property
     def efficiency(self) -> np.ndarray:
-        """Heat delivered divided by fuel energy, leaving out electricity. Zero when no fuel is used."""
-        return _divide(self.heat_btu_per_h, self.fuel_btu_per_h, otherwise=0.0)
+        """Heat delivered divided by electricity and fuel together, which means the same for all equipment.
+
+        Above 1 for a heat pump. NaN when no energy is used.
+        """
+        return _divide(self.heat_btu_per_h, self.energy_btu_per_h)
+
+    @property
+    def fuel_efficiency(self) -> np.ndarray:
+        """Heat delivered divided by fuel energy, as ratings of boilers and furnaces have it. NaN without fuel."""
+        return _divide(self.heat_btu_per_h, self.fuel_btu_per_h)
 
     @property
     def cop(self) -> np.ndarray:
-        """Heat delivered divided by electricity used, in the same unit. NaN when no electricity is used."""
-        return _divide(self.heat_btu_per_h, self.power_kw * BTU_PER_KWH, otherwise=np.nan)
+        """Heat delivered divided by electricity used, in the same unit. NaN with fuel, or without electricity."""
+        return _divide(self.heat_btu_per_h, np.where(self.fuel_btu_per_h > 0, np.nan, self.power_kw * BTU_PER_KWH))
 
 
 class Heater(Protocol):
@@ -79,7 +87,7 @@ class Heater(Protocol):
     def energy_source(self) -> EnergySource:
         """Main source of energy."""
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the heater can deliver to the rooms.
 
         Args:
@@ -90,7 +98,7 @@ class Heater(Protocol):
             np.ndarray: The most heat in Btu/h.
         """
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -113,7 +121,8 @@ class HeaterGroup:
 
     Attributes:
         unit: One of the heaters.
-        count: Number of heaters.
+        count: Number of heaters. It may be a fraction: 1.5 behaves like one heater of one and a half times the size,
+            with that much more output and electricity at the same share of its load.
 
     Example:
         >>> from birches import ElectricHeater
@@ -133,7 +142,7 @@ class HeaterGroup:
         """Main source of energy."""
         return self.unit.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the group can deliver. See Heater.
 
         Args:
@@ -143,9 +152,9 @@ class HeaterGroup:
         Returns:
             np.ndarray: The most heat of all heaters together, in Btu/h.
         """
-        return self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f)
+        return self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes the performance of the whole group while meeting a load.
 
         Args:
@@ -156,10 +165,13 @@ class HeaterGroup:
         Returns:
             OperatingPoint: Sums over the heaters of the group.
         """
-        one = self.unit.run_at_load(np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f, room_temp_f)
+        one = self.unit.run_at_load(
+            np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
+        )
         return OperatingPoint(*(self.count * value for value in one))
 
 
-def _divide(numerator, denominator, otherwise: float) -> np.ndarray:
+def _divide(numerator, denominator) -> np.ndarray:
+    """Divides where the denominator is positive, and returns NaN elsewhere."""
     numerator, denominator = np.broadcast_arrays(np.asarray(numerator, dtype=float), denominator)
-    return np.divide(numerator, denominator, out=np.full(numerator.shape, otherwise), where=denominator > 0)
+    return np.divide(numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0)

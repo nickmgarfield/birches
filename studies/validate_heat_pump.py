@@ -159,12 +159,12 @@ def evaluate_cold_max_heat(unit: str) -> pd.DataFrame:
     constants, _, _ = calibrate_heat_pump.calibrate_population(all_tests[~is_this_unit])
     heat_pump = dataclasses.replace(
         calibrate_heat_pump.create_heat_pump(tests, constants), has_frost_losses=False, shutoff_temp_f=-40.0
-    ).calibrate_max_heat(known_temps_f, known_heats_btu_per_h, room_temp_f=70.0)
+    ).calibrate_max_heat(outdoor_temp_f=known_temps_f, max_heat_btu_per_h=known_heats_btu_per_h, room_temp_f=70.0)
 
     rows = []
     for test in tests[tests["test"].isin(_COLDER_MAX_HEAT_TESTS)].itertuples():
         predictions_btu_per_h = {
-            "model": float(heat_pump.compute_max_heat(test.outdoor_temp_f, test.indoor_temp_f)),
+            "model": float(heat_pump.compute_max_heat(test.outdoor_temp_f, room_temp_f=test.indoor_temp_f)),
             "constant": known_heats_btu_per_h[0],
             "straight_line": extrapolate_line(test.outdoor_temp_f, known_temps_f, known_heats_btu_per_h),
         }
@@ -208,7 +208,7 @@ def compute_marsik_errors() -> np.ndarray:
     measurements = _load_marsik_measurements()
     # A nominal heat of 1 makes heat output equal to the load fraction.
     predicted_cop = HeatPump(nominal_heat_btu_per_h=1.0).compute_steady_cop(
-        measurements["load_fraction"].to_numpy(), measurements["outdoor_temp_f"].to_numpy()
+        measurements["load_fraction"].to_numpy(), outdoor_temp_f=measurements["outdoor_temp_f"].to_numpy()
     )
     return np.log(predicted_cop / measurements["cop"].to_numpy())
 

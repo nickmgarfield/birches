@@ -1,12 +1,14 @@
 """Performance model of a wood stove.
 
 The model follows the energy in the wood: some leaves unburned, some as water vapor, some as hot flue gas, and the rest
-heats the room. See docs/wood-stove-model.md. Efficiencies use the
-higher heating value of the wood.
+heats the room. See docs/wood-stove-model.md. Efficiencies use the higher heating value of the wood.
+
+A stove follows its fire instead of a load, so it is not a Heater. The rest works like the other equipment:
+InstalledWoodStove corrects a WoodStove for use in a home, as InstalledHeatPump does for a HeatPump.
 
 Typical usage example:
 
-  stove = WoodStove.from_type(StoveType.NONCATALYTIC)
+  stove = InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
   stove.run_at_burn_rate(dry_burn_rate_lb_per_h=3.0, wood_moisture=0.20)
 
   # A particular stove, from the test runs in its certification report.
@@ -27,7 +29,7 @@ from scipy import optimize
 
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.common.units import FAHRENHEIT_TO_RANKINE
-from birches.heater import RATING_ROOM_TEMP_F
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
 WATER_FROM_HYDROGEN_LB_PER_LB = 0.54  # Burning the 6% of dry wood that is hydrogen.
@@ -43,7 +45,6 @@ CONDUCTANCE_EXPONENT = 0.476
 # Burn rate over which the smoldering loss falls by a factor of e. The tests of a single type do not determine it well,
 # so all types share it.
 SMOLDER_BURN_RATE_LB_PER_H = 2.2
-
 
 # Heat radiated and convected by the outside of a stove.
 _SURFACE_EMISSIVITY = 0.9
@@ -64,10 +65,12 @@ class StoveType(enum.Enum):
 class StoveOperatingPoint(NamedTuple):
     """Performance at a steady burn rate. Losses are shares of the energy in the wood.
 
+    In a laboratory the efficiency and the losses add up to 1. In a home some heat is missing, because the measurements
+    do not say where it went.
+
     Attributes:
         heat_btu_per_h: Heat that reaches the room.
         fuel_btu_per_h: Energy in the wood burned, on the higher heating value.
-        efficiency: Heat divided by the energy in the wood.
         chemical_loss: Loss with smoke and gases that did not burn.
         latent_loss: Loss with the water vapor from the wood and its combustion.
         sensible_loss: Loss with the hot flue gas.
@@ -77,12 +80,16 @@ class StoveOperatingPoint(NamedTuple):
 
     heat_btu_per_h: np.ndarray
     fuel_btu_per_h: np.ndarray
-    efficiency: np.ndarray
     chemical_loss: np.ndarray
     latent_loss: np.ndarray
     sensible_loss: np.ndarray
     flue_temp_f: np.ndarray
     flue_flow_lb_per_h: np.ndarray
+
+    @property
+    def efficiency(self) -> np.ndarray:
+        """Heat that reaches the room divided by the energy in the wood."""
+        return self.heat_btu_per_h / self.fuel_btu_per_h
 
 
 @dataclasses.dataclass(frozen=True)
@@ -164,8 +171,13 @@ class WoodStove:
         leak, slope = optimize.nnls(line, flue_flows_lb_per_h)[0]
         return cls(float(leak), float(slope), 1 - float(np.mean(combustion_efficiencies)), 0.0)
 
+    @property
+    def energy_source(self) -> EnergySource:
+        """Main source of energy."""
+        return EnergySource.WOOD
+
     def run_at_burn_rate(
-        self, dry_burn_rate_lb_per_h, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
+        self, dry_burn_rate_lb_per_h, *, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
     ) -> StoveOperatingPoint:
         """Computes performance at a steady burn rate.
 
@@ -204,7 +216,6 @@ class WoodStove:
         return StoveOperatingPoint(
             heat_btu_per_h=efficiency * fuel_btu_per_h,
             fuel_btu_per_h=fuel_btu_per_h,
-            efficiency=efficiency,
             chemical_loss=chemical_loss,
             latent_loss=np.broadcast_to(latent_loss, burn_rate.shape),
             sensible_loss=sensible_loss,
@@ -233,11 +244,76 @@ TYPICAL_STOVES = {
 # certified (noncatalytic and catalytic) stoves. See `python -m studies.validate_stove`.
 CONVENTIONAL_HOME_FACTOR = 0.84
 CERTIFIED_HOME_FACTOR = 0.91
+_HOME_FACTORS = {
+    StoveType.CONVENTIONAL: CONVENTIONAL_HOME_FACTOR,
+    StoveType.NONCATALYTIC: CERTIFIED_HOME_FACTOR,
+    StoveType.CATALYTIC: CERTIFIED_HOME_FACTOR,
+    # ASSUMED: like a conventional stove. No fireplace was measured in a home.
+    StoveType.OPEN_FIREPLACE: CONVENTIONAL_HOME_FACTOR,
+}
 
 # Room heat drawn up the chimney after a fire dies, with the stove's air inlet left open or closed. Midpoints for three
 # modern stoves measured in Germany. See docs/wood-stove-model.md.
 CHIMNEY_LOSS_AIR_OPEN_BTU = 14_300
 CHIMNEY_LOSS_AIR_CLOSED_BTU = 8_200
+
+
+@dataclasses.dataclass(frozen=True)
+class InstalledWoodStove:
+    """A wood stove whose efficiency is corrected for use in a home.
+
+    Attributes:
+        stove: Laboratory model of the stove.
+        home_factor: Efficiency in the home over that in the laboratory, at the same burn rate.
+
+    Example:
+        >>> stove = InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
+        >>> round(float(stove.run_at_burn_rate(4, wood_moisture=0.2).efficiency), 2)
+        0.63
+    """
+
+    stove: WoodStove
+    home_factor: float
+
+    def __post_init__(self):
+        check_positive(home_factor=self.home_factor)
+
+    @classmethod
+    def from_type(cls, stove_type: StoveType, stove: WoodStove | None = None) -> "InstalledWoodStove":
+        """Creates a stove with the average correction for its type.
+
+        Args:
+            stove_type (StoveType): Kind of stove.
+            stove (WoodStove | None): Laboratory model, such as one from a certification report. None uses the typical
+                stove of that kind.
+
+        Returns:
+            InstalledWoodStove: The stove in a home.
+        """
+        return cls(stove or WoodStove.from_type(stove_type), _HOME_FACTORS[stove_type])
+
+    @property
+    def energy_source(self) -> EnergySource:
+        """Main source of energy."""
+        return self.stove.energy_source
+
+    def run_at_burn_rate(
+        self, dry_burn_rate_lb_per_h, *, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
+    ) -> StoveOperatingPoint:
+        """Computes performance at a steady burn rate. See WoodStove.run_at_burn_rate().
+
+        Args:
+            dry_burn_rate_lb_per_h (float | np.ndarray): Wood burned per hour, without its water. Must be positive.
+            wood_moisture (float): Share of the wood's total weight that is water.
+            room_temp_f (float): Room temperature.
+
+        Returns:
+            StoveOperatingPoint: That of the laboratory model, with less heat for the room.
+        """
+        laboratory = self.stove.run_at_burn_rate(
+            dry_burn_rate_lb_per_h, wood_moisture=wood_moisture, room_temp_f=room_temp_f
+        )
+        return laboratory._replace(heat_btu_per_h=self.home_factor * laboratory.heat_btu_per_h)
 
 
 def _compute_flue_water(wood_moisture) -> np.ndarray:

@@ -37,7 +37,7 @@ from birches.house import (
     WindowType,
     Zone,
 )
-from birches.stove import StoveType, WoodStove
+from birches.stove import InstalledWoodStove, StoveType, WoodStove
 
 # These need OCHRE, so they are loaded when first used.
 _SIMULATOR_NAMES = ("HouseSimulation", "Site", "ZoneSimulation")
@@ -46,9 +46,9 @@ __all__ = [
     "AtticConstruction", "Boiler", "BoilerControl", "Building", "CalibrationWarning", "CondensingBoiler",
     "DuctLocation", "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel",
     "Furnace", "Heater", "HeaterGroup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType", "HouseSimulation",
-    "InstalledHeatPump", "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType", "OperatingPoint", "PROPANE",
-    "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction", "WindowType", "WOOD", "WoodCarbon", "WoodStove",
-    "Zone", "ZoneSimulation", "compute_emissions",
+    "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType",
+    "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction", "WindowType",
+    "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneSimulation", "compute_emissions",
 ]  # fmt: skip
 
 

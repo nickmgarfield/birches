@@ -29,17 +29,17 @@ def test_transcribed_efficiencies_match_the_source():
 
 
 def test_efficiency_at_full_load_is_steady_efficiency():
-    assert BOILER.run_at_load(100_000).efficiency == pytest.approx(0.80)
+    assert BOILER.run_at_load(100_000).fuel_efficiency == pytest.approx(0.80)
 
 
 def test_idle_fuel_use_is_idle_loss():
     result = BOILER.run_at_load(0.0)
     assert result.fuel_btu_per_h == pytest.approx(0.02 * 100_000 / 0.80)
-    assert result.efficiency == 0
+    assert result.fuel_efficiency == 0
 
 
 def test_efficiency_rises_with_load():
-    assert np.all(np.diff(BOILER.run_at_load(np.linspace(0, 100_000, 50)).efficiency) > 0)
+    assert np.all(np.diff(BOILER.run_at_load(np.linspace(0, 100_000, 50)).fuel_efficiency) > 0)
 
 
 def test_heating_and_hot_water_loads_add():
@@ -94,7 +94,7 @@ def test_cooler_water_lowers_what_baseboards_emit():
 def test_warm_rooms_get_less_heat_from_baseboards():
     boiler = dataclasses.replace(BOILER, baseboard_rating_btu_per_h=60_000)
     assert np.all(np.diff(boiler.compute_max_heat(room_temp_f=[60, 70, 80])) < 0)
-    assert boiler.compute_max_heat(np.zeros((3, 1)), [60, 70]).shape == (3, 2)
+    assert boiler.compute_max_heat(np.zeros((3, 1)), room_temp_f=[60, 70]).shape == (3, 2)
 
 
 def test_large_baseboards_leave_the_boiler_as_the_limit():
@@ -120,14 +120,16 @@ def test_invalid_efficiency_is_rejected():
 
 def test_calibration_recovers_a_known_boiler():
     heat_btu_per_h = np.array([0.0, 10_000, 33_000, 100_000])
-    fitted = OilBoiler(100_000).calibrate_to_tests(heat_btu_per_h, BOILER.run_at_load(heat_btu_per_h).fuel_btu_per_h)
+    fitted = OilBoiler(100_000).calibrate_to_tests(
+        heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=BOILER.run_at_load(heat_btu_per_h).fuel_btu_per_h
+    )
     assert fitted.steady_efficiency == pytest.approx(0.80, abs=1e-3)
     assert fitted.idle_loss_fraction == pytest.approx(0.02, abs=1e-4)
 
 
 def test_calibration_needs_two_tests():
     with pytest.raises(ValueError, match="two tests"):
-        BOILER.calibrate_to_tests([10.0], [12.0])
+        BOILER.calibrate_to_tests(heat_btu_per_h=[10.0], fuel_btu_per_h=[12.0])
 
 
 def test_typical_constants_match_a_fresh_calibration(tests, units):
@@ -181,7 +183,7 @@ def test_condensing_boiler_in_another_home_is_predicted():
 
 def test_condensing_boiler_prefers_cool_water():
     efficiencies = [
-        float(CondensingBoiler(85_000, return_water_temp_f=temp).run_at_load(17_000).efficiency)
+        float(CondensingBoiler(85_000, return_water_temp_f=temp).run_at_load(17_000).fuel_efficiency)
         for temp in (90, 110, 140, 170)
     ]
     assert np.all(np.diff(efficiencies) < 0)
