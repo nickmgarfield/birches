@@ -13,6 +13,7 @@ All but the first two need the extra "house". They are loaded when first used, b
 """
 
 import importlib
+import importlib.util
 
 from birches.house.building import (
     AtticConstruction,
@@ -65,6 +66,9 @@ __all__ = [
     "compute_zone_loss",
     "compute_zone_response",
 ]
+# `from birches.house import *` asks for every name here, so those that need OCHRE are left out where it is missing.
+if importlib.util.find_spec("ochre") is None:
+    __all__ = [name for name in __all__ if name not in _SIMULATOR_MODULES]
 
 
 def __getattr__(name: str) -> object:

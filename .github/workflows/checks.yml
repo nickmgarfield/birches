@@ -47,4 +47,4 @@ jobs:
       - run: pip install . pytest
       - run: python -m pytest tests/test_checks.py tests/test_docstrings.py tests/test_geometry.py tests/test_heaters.py
       - name: Use the installed copy, away from the repository
-        run: cd / && python -c "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17))"
+        run: cd / && python -c "from birches import *; print(HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17))"
