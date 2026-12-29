@@ -5,7 +5,7 @@
   weather          Site, the weather around it.
   simulation       HouseSimulation, which steps a house and its heaters through the hours.
   zone_simulation  ZoneSimulation, which does so for one zone.
-  heat_loss        Its steady heat loss, and how it responds to heat.
+  heat_loss        Its steady heat loss.
   ochre_model      Translation of a zone into the terms of OCHRE, which simulates it.
   ochre_loader     Import of OCHRE.
 
@@ -32,10 +32,8 @@ from birches.house.geometry import SurfaceAreas, compute_surface_areas
 
 _SIMULATOR_MODULES = {
     "ZoneLoss": "heat_loss",
-    "ZoneResponse": "heat_loss",
     "compute_buildings_ua": "heat_loss",
     "compute_zone_loss": "heat_loss",
-    "compute_zone_response": "heat_loss",
     "HouseResult": "simulation",
     "HouseSimulation": "simulation",
     "ZoneSimulation": "zone_simulation",
@@ -59,12 +57,10 @@ __all__ = [
     "WindowType",
     "Zone",
     "ZoneLoss",
-    "ZoneResponse",
     "ZoneSimulation",
     "compute_buildings_ua",
     "compute_surface_areas",
     "compute_zone_loss",
-    "compute_zone_response",
 ]
 # `from birches.house import *` asks for every name here, so those that need OCHRE are left out where it is missing.
 if importlib.util.find_spec("ochre") is None:

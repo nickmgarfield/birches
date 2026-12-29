@@ -32,7 +32,7 @@ after what it describes, where the details are.
 | `house.geometry` | Areas of its walls, windows, roof and foundation |
 | `house.simulation` | The house and its heaters hour by hour |
 | `house.zone_simulation` | One zone of it, in OCHRE |
-| `house.heat_loss` | The steady heat loss by part, and how the house responds to heat |
+| `house.heat_loss` | The steady heat loss by part |
 | `house.ochre_model`, `house.ochre_loader` | The connection to OCHRE, which does the simulation |
 
 `Building` and `compute_surface_areas` work everywhere. The rest of `birches.house` needs the extra `house`.

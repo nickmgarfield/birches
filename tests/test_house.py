@@ -28,7 +28,6 @@ from birches.house import (
     ZoneSimulation,
     compute_buildings_ua,
     compute_zone_loss,
-    compute_zone_response,
 )
 from birches.house.building import TYPICAL_ZONE
 from birches.house.heat_loss import PARTS
@@ -110,8 +109,6 @@ def test_windows_with_their_own_glazing_need_none_from_the_zone():
 def test_results_that_others_share_cannot_be_changed():
     with pytest.raises(AttributeError):
         compute_zone_loss(ZONE, LEAKAGE).walls_btu_per_h = 0
-    with pytest.raises(ValueError, match="read-only"):
-        compute_zone_response(ZONE, LEAKAGE).heat_response_f[0] = 99
 
 
 def test_losses_from_other_processes_are_remembered(monkeypatch):
@@ -132,20 +129,19 @@ def test_steady_loss_has_settled_and_does_not_depend_on_the_order():
     assert np.array_equal(losses[0], losses[2]) and losses[1].sum() < losses[0].sum()
 
 
-def test_house_is_linear_enough_for_responses_to_add_up():
-    state = compute_zone_response(ZONE, LEAKAGE)
-    simulation = ZoneSimulation(ZONE, LEAKAGE, Site.from_constant_weather(25, hour_count=400))
-    for _ in range(300):
-        heat = simulation.run_hour()
-    left_out = np.array([0.8] * 5 + [0.0] * 5) * heat
-    temps_f = []
-    for hour in range(10):
-        simulation.run_hour(heat - left_out[hour])
-        temps_f.append(simulation.room_temp_f)
-    expected = [68 - left_out[: hour + 1][::-1] @ state.heat_response_f[: hour + 1] for hour in range(10)]
-    assert temps_f == pytest.approx(expected, abs=1.0)
-    # Radiated heat first warms the surfaces.
-    assert state.stove_response_f[0] < state.heat_response_f[0]
+def test_radiated_heat_first_warms_the_surfaces():
+    temps_f = {}
+    for radiant_share in (0.0, 1.0):
+        simulation = ZoneSimulation(ZONE, LEAKAGE, Site.from_constant_weather(25, hour_count=30))
+        heat = simulation.run_until_steady()
+        temps_f[radiant_share] = []
+        for hour in range(11):
+            simulation.run_hour(heat, stove_btu_per_h=10_000.0 if hour == 0 else 0.0, radiant_share=radiant_share)
+            temps_f[radiant_share].append(simulation.room_temp_f)
+    in_air, radiated = temps_f[0.0], temps_f[1.0]
+    # Radiated heat warms the room less while the fire burns, and more hours later, when the surfaces give it back.
+    assert 69 < radiated[0] < in_air[0] - 1
+    assert radiated[10] > in_air[10] + 0.01
 
 
 def _create_winter_weather(day_count: int, cloud: float) -> pd.DataFrame:
