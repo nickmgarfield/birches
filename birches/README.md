@@ -27,7 +27,7 @@ after what it describes, where the details are.
 | `boiler.base` | What all boilers share: idle losses, hot water, baseboards and electricity |
 | `boiler.oil`, `boiler.condensing` | The efficiency of each kind |
 | `furnace.furnace`, `furnace.ducts` | The furnace, and the heat that its ducts lose |
-| `house.building` | Walls, windows, attic and foundation of a house, known or not |
+| `house.building` | Walls, windows, attic and foundation of a house, known or not, and typical values for what is not |
 | `house.weather` | The weather around the house |
 | `house.geometry` | Areas of its walls, windows, roof and foundation |
 | `house.simulation` | The house and its heaters hour by hour |
@@ -40,7 +40,7 @@ after what it describes, where the details are.
 ## All heaters work alike
 
 `compute_max_heat` says how much heat a heater can give, and `run_at_load` says what it uses to meet a load. A comparison
-is therefore a loop:
+is therefore a loop, as in [examples/compare_heaters.py](../examples/compare_heaters.py):
 
 ```python
 import birches

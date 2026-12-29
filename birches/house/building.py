@@ -2,7 +2,8 @@
 
 A Building consists of zones, such as a main house and an ell. A Zone holds its size and one object for the construction
 of its walls, attic, foundation, and windows and doors. Any attribute that nobody has measured is None. Guesses can then
-fill the gaps without touching what is known, and birches.house simulates the complete building.
+fill the gaps without touching what is known, and birches.house simulates the complete building. fill_with_typical()
+takes them from TYPICAL_ZONE, and fill_unknowns() from any other building.
 
     Building
       Zone
@@ -12,7 +13,7 @@ Typical usage example:
 
   known = Building.from_toml("building.toml")
   print(known.list_unknowns())
-  building = known.fill_unknowns(typical)
+  building = known.fill_with_typical()
   losses = compute_zone_loss(building.zones[0], building.compute_air_changes(building.zones[0]))
 
 Lengths are in feet, and resistances (R) in ft2 F h/Btu.
@@ -99,6 +100,11 @@ class FoundationType(enum.Enum):
     VENTED_CRAWLSPACE = "vented_crawlspace"
     SEALED_CRAWLSPACE = "sealed_crawlspace"
     SLAB = "slab"
+
+
+def _check_glazing(glazing: WindowType | float | None) -> None:
+    if not isinstance(glazing, WindowType):
+        check_positive(glazing=glazing)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -359,6 +365,22 @@ class Zone:
         return tuple(getattr(self, name) for name in names)
 
 
+# ASSUMED: an old house in Maine that has seen some improvements.
+TYPICAL_YEAR_BUILT = 1900
+TYPICAL_ZONE = Zone(
+    name="typical",
+    width_ft=26,
+    length_ft=32,
+    stories=2,
+    ceiling_height_ft=7.5,
+    walls=WallConstruction(cavity_r=11, stud_depth_in=3.5),
+    attic=AtticConstruction(insulation_r=30),
+    foundation=FoundationConstruction(FoundationType.UNHEATED_BASEMENT, 1.5, 5.5, wall_r=0, floor_insulation_r=0),
+    glazing=WindowType.DOUBLE,
+    unlisted_windows=UnlistedWindows(window_share=0.12),
+)
+
+
 @dataclasses.dataclass(frozen=True)
 class Building:
     """A house.
@@ -465,6 +487,25 @@ class Building:
         zones = tuple(records.fill_unknowns(mine, theirs) for mine, theirs in zip(self.zones, guess.zones, strict=True))
         return dataclasses.replace(records.fill_unknowns(self, guess), zones=zones)
 
+    def fill_with_typical(self) -> "Building":
+        """Takes each unknown attribute from TYPICAL_ZONE and TYPICAL_YEAR_BUILT, an old house in Maine.
+
+        Windows are added only for walls that Zone.unlisted_windows counts. For a zone whose windows are all unknown,
+        set its wall_share to 1. Otherwise the zone has the windows in its openings and no others.
+
+        Returns:
+            Building: A copy in which nothing that the heat loss needs is unknown.
+
+        Example:
+            >>> house = Zone("house", width_ft=28, length_ft=32, unlisted_windows=UnlistedWindows(wall_share=1))
+            >>> building = Building((house,)).fill_with_typical()
+            >>> building.zones[0].length_ft, building.zones[0].attic.insulation_r, building.year_built
+            (32, 30, 1900)
+        """
+        year_built = TYPICAL_YEAR_BUILT if self.air_changes_at_50_pa is None else None
+        zones = tuple(dataclasses.replace(TYPICAL_ZONE, name=zone.name) for zone in self.zones)
+        return self.fill_unknowns(Building(zones, year_built=year_built))
+
     def list_unknowns(self) -> list[str]:
         """Lists the attributes that the heat loss needs and that are unknown, such as "ell: attic.insulation_r".
 
@@ -507,11 +548,6 @@ class Building:
                 raise ValueError("The air leakage needs air_changes_at_50_pa or year_built.")
             air_changes = estimate_air_changes(self.year_built, zone.floor_area_ft2, zone.height_ft, zone.volume_ft3)
         return air_changes * (1 - self.sealed_leak_share)
-
-
-def _check_glazing(glazing: WindowType | float | None) -> None:
-    if not isinstance(glazing, WindowType):
-        check_positive(glazing=glazing)
 
 
 def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: float, volume_ft3: float) -> float:

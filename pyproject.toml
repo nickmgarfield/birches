@@ -25,9 +25,9 @@ house = [
 [project.urls]
 Repository = "https://github.com/nickmgarfield/birches"
 
-# What comparison, heating and studies need, and the tools for changing the code. `uv sync` installs both.
+# What studies and docs need, and the tools for changing the code. `uv sync` installs both.
 [dependency-groups]
-apps = [
+studies = [
     "birches[house]",
     "matplotlib>=3.10.8",
     "scikit-learn>=1.8",
@@ -38,11 +38,10 @@ dev = [
     "openpyxl>=3.1",
     "pytest>=9",
     "ruff==0.16.9",    # one version, so that everyone's checks agree
-    "xlrd>=2.0.1",
 ]
 
 [tool.uv]
-default-groups = ["apps", "dev"]
+default-groups = ["studies", "dev"]
 
 [tool.mypy]
 packages = ["birches"]
@@ -54,9 +53,9 @@ warn_unused_ignores = true
 module = ["ochre.*", "pandas.*", "pvlib.*", "scipy.*", "threadpoolctl.*"]
 ignore_missing_imports = true
 
-# The library runs on newer versions of Python, but the programs need OCHRE, which does not.
+# The library runs on newer versions of Python, but the studies need OCHRE, which does not.
 [tool.uv.dependency-groups]
-apps = { requires-python = ">=3.11,<3.13" }
+studies = { requires-python = ">=3.11,<3.13" }
 
 [tool.uv.sources]
 birches = { workspace = true }

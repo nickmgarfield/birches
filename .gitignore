@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 
-# Your own house: its description, meter data and weather
+# A real house, whose description and meter data are private
 my-house/
 
 # Downloads of a program that was removed. They can hold addresses.

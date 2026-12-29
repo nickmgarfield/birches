@@ -1,4 +1,4 @@
-"""Tests of the simulated house: its engine, the equipment that heats it and the plans that run in it."""
+"""Tests of the simulated house: its engine and the equipment that heats it."""
 
 import dataclasses
 import pathlib
@@ -9,7 +9,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from birches.boiler import CondensingBoiler, OilBoiler
 from birches.electric_heater import ElectricHeater
+from birches.furnace import DuctSystem, Furnace
 from birches.heat_pump import HeatPump
 from birches.heater import ZoneHeater
 from birches.house import (
@@ -28,15 +30,11 @@ from birches.house import (
     compute_zone_loss,
     compute_zone_response,
 )
+from birches.house.building import TYPICAL_ZONE
 from birches.house.heat_loss import PARTS
-from heating.data import features, load
-from heating.envelope import TYPICAL
-from heating.house import House
-from heating.planner import Planner
-from heating.settings import Settings, System
 from studies import validate_house
 
-ZONE = dataclasses.replace(TYPICAL, name="house", unlisted_windows=UnlistedWindows(1.0, 0.12))
+ZONE = dataclasses.replace(TYPICAL_ZONE, name="house", unlisted_windows=UnlistedWindows(1.0, 0.12))
 LEAKAGE = 9.0
 
 
@@ -365,41 +363,55 @@ def test_heat_pump_is_more_efficient_in_a_cool_house():
     assert cool.equipment.cop.mean() > 1.05 * warm.equipment.cop.mean()
 
 
-@pytest.fixture(scope="module")
-def hours():
-    return features(load()).loc["2024-06-01":]
+@pytest.mark.parametrize(
+    "heater",
+    [
+        HeatPump(60_000),
+        OilBoiler(100_000),
+        CondensingBoiler(85_000),
+        Furnace(60_000, rated_efficiency=0.95, ducts=DuctSystem.from_house(1500)),
+    ],
+    ids=lambda heater: type(heater).__name__,
+)
+def test_setback_and_fire_save_energy_with_every_heater(heater):
+    building = Building((ZONE, OTHER_ZONE), air_changes_at_50_pa=LEAKAGE)
+    site = Site.from_constant_weather(30.0, hour_count=80)
+    usual, no_fire = np.full((2, 24), 68.0), np.zeros((2, 24))
+    setback, fire = usual.copy(), no_fire.copy()
+    setback[:, :8] = 60.0
+    fire[0, 10:14] = 15_000.0
+    results = []
+    for setting_f, stove_btu_per_h in ((usual, no_fire), (setback, no_fire), (usual, fire)):
+        house = HouseSimulation(building, site, heaters=[ZoneHeater(heater, [0, 1])])
+        house.warm_up(48)
+        results.append(house.run_hours(setting_f, stove_btu_per_h))
+    held, cooler, by_fire = results
+    for result in results:
+        # The heater alone, asked for the same heat in the same rooms, uses the same energy.
+        alone = heater.run_at_load(
+            result.heat_btu_per_h.sum(axis=0), outdoor_temp_f=30.0, room_temp_f=result.room_temp_f.mean(axis=0)
+        )
+        assert result.equipment.energy_btu_per_h.sum() == pytest.approx(alone.energy_btu_per_h.sum(), rel=0.02)
+        assert result.room_temp_f[:, -1] == pytest.approx([68.0, 68.0], abs=0.1)
+    assert np.all(cooler.room_temp_f[:, :8] < 67) and np.all(cooler.room_temp_f > 59.9)
+    for saving in (cooler, by_fire):
+        assert saving.equipment.energy_btu_per_h.sum() < 0.98 * held.equipment.energy_btu_per_h.sum()
+    # The fire heats its own zone only.
+    assert by_fire.heat_btu_per_h[1] == pytest.approx(held.heat_btu_per_h[1])
 
 
-@pytest.mark.parametrize("system", System, ids=lambda system: system.name.lower())
-def test_plan_does_what_it_promises_in_the_simulator(system, hours):
-    settings = dataclasses.replace(Settings.load(), system=system)
-    house = House(settings)
-    start = pd.Timestamp("2025-02-10 11:00", tz="UTC")
-    (day,) = house.create_days(hours, [start])
-    planner = Planner(settings, day)
-    fire = planner.light_fire(10, 6)
-    plan = planner.solve(fire)
-    thermostats = np.array([planner.compute_thermostat(plan, zone) for zone in range(2)])
-    check = house.simulate_plan(hours, start, thermostats, np.outer([1, 0], fire.heat_btu_per_h))
-    paid = plan.energy_btu_per_h.sum()
-    used = check.result.equipment.energy_btu_per_h.sum()
-    assert used == pytest.approx(paid, rel=0.12)
-    assert np.abs(check.result.room_temp_f - plan.room_temp_f).mean() < 2
-
-
-def test_metered_loss_scales_the_house(hours):
-    settings = Settings.load()
-    start = pd.Timestamp("2025-01-10 11:00", tz="UTC")
-    doubled = settings.building.replace_zones(
-        lambda zone: dataclasses.replace(zone, metered_ua_btu_per_h_per_f=2 * zone.metered_ua_btu_per_h_per_f)
-    )
-    cases = (
-        dataclasses.replace(settings, building=building, internal_gain_btu_per_h=0.0)
-        for building in (settings.building, doubled)
-    )
-    once, twice = (House(case).create_days(hours, [start])[0] for case in cases)
-    assert twice.held_heat_btu_per_h == pytest.approx(2 * once.held_heat_btu_per_h, rel=1e-6)
-    assert twice.heat_response_f == pytest.approx(once.heat_response_f / 2)
+def test_size_scales_the_heat_but_not_the_temperature():
+    building = Building((ZONE,), air_changes_at_50_pa=LEAKAGE)
+    site = Site.from_constant_weather(20.0, hour_count=40)
+    setting_f = np.array([[68.0] * 4 + [60.0] * 4 + [68.0] * 4])
+    results = []
+    for size in (1.0, 2.0):
+        house = HouseSimulation(building, site, sizes=[size])
+        house.warm_up(24)
+        results.append(house.run_hours(setting_f))
+    once, twice = results
+    assert twice.heat_btu_per_h == pytest.approx(2 * once.heat_btu_per_h)
+    assert twice.room_temp_f == pytest.approx(once.room_temp_f)
 
 
 def test_measured_houses_are_predicted_within_a_fifth():

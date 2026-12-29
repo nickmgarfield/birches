@@ -16,9 +16,10 @@ from birches.house import (
     UnlistedWindows,
     WindowType,
     Zone,
+    compute_buildings_ua,
 )
-from birches.house.building import estimate_air_changes
-from heating import envelope
+from birches.house.building import TYPICAL_YEAR_BUILT, TYPICAL_ZONE, estimate_air_changes
+from birches.house.heat_loss import PARTS
 
 KNOWN = Building(
     zones=(
@@ -60,8 +61,6 @@ def test_meter_covers_the_house_only_if_every_zone_has_a_value():
     assert Building((main, ell)).metered_ua_btu_per_h_per_f == 600
     assert Building((main, Zone("ell"))).metered_ua_btu_per_h_per_f is None
     assert Building(()).metered_ua_btu_per_h_per_f is None
-    uas = envelope.compute_zone_ua(Building((main, Zone("ell"))))
-    assert uas["main"] == 420 and uas["ell"] > 100
 
 
 def test_only_places_may_be_negative():
@@ -73,13 +72,23 @@ def test_only_places_may_be_negative():
 def test_filling_keeps_what_is_known():
     assert "house: attic.insulation_r" in KNOWN.list_unknowns()
     with pytest.raises(ValueError, match=r"attic\.insulation_r"):
-        envelope.compute_heat_loss(KNOWN)
-    full = envelope.fill_with_typical(KNOWN)
+        compute_buildings_ua([KNOWN])
+    full = KNOWN.fill_with_typical()
     assert full.list_unknowns() == []
     zone = full.zones[0]
     assert zone.foundation.kind is FoundationType.SEALED_CRAWLSPACE and zone.foundation.wall_r == 13
     assert (zone.glazing, zone.openings) == (0.3, KNOWN.zones[0].openings)
-    assert zone.foundation.floor_height_ft == envelope.TYPICAL.foundation.floor_height_ft
+    assert zone.foundation.floor_height_ft == TYPICAL_ZONE.foundation.floor_height_ft
+
+
+def test_house_without_a_test_or_an_age_gets_a_typical_age():
+    ell = Zone("ell", stories=1)
+    full = Building((ell, Zone("main"))).fill_with_typical()
+    assert full.list_unknowns() == [] and full.year_built == TYPICAL_YEAR_BUILT
+    assert [zone.stories for zone in full.zones] == [1, TYPICAL_ZONE.stories]
+    assert Building((ell,), year_built=1990).fill_with_typical().year_built == 1990
+    # A blower door test makes the age irrelevant, so none is invented.
+    assert KNOWN.fill_with_typical().year_built is None
 
 
 def test_only_what_the_house_needs_must_be_known():
@@ -117,15 +126,15 @@ def test_missing_sizes_are_named(quantity, missing):
 
 
 def test_missing_age_is_named():
-    zone = envelope.fill_with_typical(KNOWN).zones[0]
+    zone = KNOWN.fill_with_typical().zones[0]
     with pytest.raises(ValueError, match="year_built"):
         Building((zone,)).compute_air_changes(zone)
 
 
 def test_better_attic_lowers_the_loss():
-    full = envelope.fill_with_typical(KNOWN)
+    full = KNOWN.fill_with_typical()
     better = full.replace_zones(lambda zone: dataclasses.replace(zone, attic=AtticConstruction(insulation_r=60)))
-    losses = [envelope.compute_heat_loss(house).loc["ceilings", "house"] for house in (full, better)]
+    losses = compute_buildings_ua([full, better])[:, 0, PARTS.index("ceilings")]
     assert losses[1] < 0.7 * losses[0]
 
 

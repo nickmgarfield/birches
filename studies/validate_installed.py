@@ -9,9 +9,9 @@ each hour, over the electricity that the unit used. A factor of 0.8 means a COP 
 import numpy as np
 import pandas as pd
 
-from birches.common.units import BTU_PER_KWH, celsius_to_fahrenheit
+from birches.common.units import BTU_PER_KWH
 from birches.heat_pump import HeatPump, HeatPumpSystemType, InstalledHeatPump, installed
-from studies import EXAMPLE_DIR, load_table
+from studies import load_table
 
 _WARM_RATING_TEMP_F = 47.0
 _COLD_RATING_TEMP_F = 5.0
@@ -37,8 +37,6 @@ _MAINE_MAX_HEAT_COP = np.array([2.95, 2.40, 2.21])
 _EXAMPLE_DESIGN_LOAD_BTU_PER_H = 25_700
 _EXAMPLE_BALANCE_TEMP_F = 60.0
 _EXAMPLE_NOMINAL_HEAT_BTU_PER_H = 41_000
-_WEATHER_PATH = EXAMPLE_DIR / "weather.csv"
-_EXAMPLE_SEASON = ("2024-07-01", "2025-06-30 23:59")
 
 
 def load_field_units() -> pd.DataFrame:
@@ -270,8 +268,7 @@ def estimate_example_season() -> pd.DataFrame:
     Returns:
         pd.DataFrame: One row per estimate, with the seasonal COP and the electricity used in kWh.
     """
-    weather = pd.read_csv(_WEATHER_PATH, comment="#", parse_dates=["time"]).set_index("time")["temp"]
-    outdoor_temp_f = celsius_to_fahrenheit(weather.sort_index().loc[slice(*_EXAMPLE_SEASON)].dropna())
+    outdoor_temp_f = load_table("augusta_weather.csv")["outdoor_temp_f"]
     load_btu_per_h = _EXAMPLE_DESIGN_LOAD_BTU_PER_H * np.clip(
         (_EXAMPLE_BALANCE_TEMP_F - outdoor_temp_f) / (_EXAMPLE_BALANCE_TEMP_F - _COLD_RATING_TEMP_F), 0, None
     )
