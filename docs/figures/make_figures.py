@@ -451,18 +451,41 @@ def draw_stove_griddle() -> None:
     _save(figure, "stove_griddle.png")
 
 
-def draw_duct_homes() -> None:
-    """Draws predicted against measured delivery efficiency of ducts in homes."""
-    results = validate_ducts.evaluate_duct_tests(validate_ducts.load_duct_tests())
-    figure, axes = plt.subplots(figsize=(5.2, 4.8))
-    axes.plot([30, 100], [30, 100], color=_GRAY, linewidth=1)
-    for stage, color, label in (("before", _ORANGE, "As found"), ("after", _BLUE, "Sealed and insulated")):
-        rows = results[results["stage"] == stage]
-        axes.scatter(rows["delivery_pct"], rows["predicted_pct"], color=color, s=36, label=label)
-    axes.set(
-        xlabel="Measured heat or cooling delivered, %", ylabel="Predicted, %", xlim=(40, 100), ylim=(40, 100), aspect=1
-    )
+def draw_duct_retrofit() -> None:
+    """Draws the measured delivery efficiency of each home's ducts before and after they were sealed and insulated."""
+    tests = validate_ducts.load_duct_tests()
+    homes = tests.pivot(index="house", columns="stage", values="delivery_pct").sort_values(["before", "after"])
+    figure, axes = plt.subplots(figsize=(7, 5.2))
+    positions = np.arange(len(homes))
+    for position, home in zip(positions, homes.itertuples(), strict=True):
+        axes.annotate(
+            "",
+            xy=(home.after, position),
+            xytext=(home.before, position),
+            arrowprops={"arrowstyle": "-|>", "color": _GRAY, "linewidth": 1.5, "shrinkA": 4, "shrinkB": 4},
+        )
+    axes.scatter(homes["before"], positions, color=_ORANGE, s=42, label="As found", zorder=3)
+    axes.scatter(homes["after"], positions, color=_BLUE, s=42, label="Sealed and insulated", zorder=3)
+    axes.set_yticks(positions, [f"Home {house}" for house in homes.index], fontsize=9)
+    axes.grid(axis="y", visible=False)
+    axes.set(xlabel="Measured delivery efficiency, %", xlim=(40, 100))
     axes.legend(loc="lower right")
+    _save(figure, "duct_retrofit.png")
+
+
+def draw_duct_homes() -> None:
+    """Draws predicted against measured delivery efficiency, before and after the ducts were sealed and insulated."""
+    results = validate_ducts.evaluate_duct_tests(validate_ducts.load_duct_tests())
+    figure, panels = plt.subplots(1, 2, figsize=(7.4, 4), sharey=True, layout="constrained")
+    for axes, stage, color, title in (
+        (panels[0], "before", _ORANGE, "(a) As found"),
+        (panels[1], "after", _BLUE, "(b) Sealed and insulated"),
+    ):
+        rows = results[results["stage"] == stage]
+        axes.plot([40, 100], [40, 100], color=_GRAY, linewidth=1)
+        axes.scatter(rows["delivery_pct"], rows["predicted_pct"], color=color, zorder=3, **_DOT_STYLE)
+        axes.set(title=title, xlabel="Measured delivery efficiency, %", xlim=(40, 100), ylim=(40, 100), aspect=1)
+    panels[0].set_ylabel("Predicted delivery efficiency, %")
     _save(figure, "duct_homes.png")
 
 
@@ -477,7 +500,7 @@ def draw_duct_airflow() -> None:
         system = DuctSystem.from_house(1600.0, DuctLocation.BASEMENT, is_sealed, insulation_r)
         efficiency = validate_ducts.compute_low_airflow_losses(system, flow_fractions)
         axes.plot(100 * flow_fractions, 100 * efficiency, color=color, label=label)
-    axes.set(xlabel="Heat and airflow, % of full", ylabel="Heat that benefits the house, %", ylim=(50, 100))
+    axes.set(xlabel="Heat and airflow, % of full", ylabel="Distribution efficiency, %", ylim=(50, 100))
     axes.legend(loc="lower right")
     _save(figure, "duct_airflow.png")
 
@@ -592,6 +615,7 @@ def main() -> None:
     draw_stove_losses()
     draw_stove_thermometer()
     draw_stove_griddle()
+    draw_duct_retrofit()
     draw_duct_homes()
     draw_duct_airflow()
     draw_condensing()

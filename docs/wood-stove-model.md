@@ -12,17 +12,17 @@ These numbers come from 73 laboratory tests, the certification report of a moder
 
 ## Introduction
 
-Heating cost calculators divide the energy in a cord of wood by one efficiency. For oil boilers and heat pumps that shortcut goes wrong, because both do much worse under conditions that homes see all the time.
+Heating cost calculators give each kind of system a single efficiency [7]. For [oil boilers](oil-boiler-model.md) and [heat pumps](installed-heat-pump-model.md) that shortcut goes wrong, because both do much worse under conditions that homes see all the time.
 
-A stove could have the same problem. It loses energy up the flue as unburned smoke, as water vapor and as hot gas, and the size of the fire changes all three. Damped down for the night, a stove smolders. With the air wide open, it sends hot gas up the chimney. The wood may also be wet.
+A stove could have the same problem. It loses energy up the flue as unburned smoke, as water vapor and as hot gas [1, 2], and the size of the fire changes the balance between them. Damped down for the night, a stove smolders, which the Environmental Protection Agency (EPA) calls neither safe nor efficient [8]. With the air wide open, it sends hot gas up the chimney. The wood may also hold more water than the 20% that the EPA advises as a limit [8].
 
-Published tests can settle most of this. The model here was fitted to one study and then checked against others.
+Laboratories have measured these losses since the 1980s [1, 2], and one study followed stoves through winter weeks in occupied homes [4]. The model here was fitted to one of the laboratory studies and then checked against the others.
 
 ## Methods
 
 ### Model
 
-The model starts with the energy in the wood, 8,510 Btu per lb of dry wood (the higher heating value), and takes away three losses to get the efficiency, $\eta$:
+The model starts with the energy in the wood, 8,510 Btu per lb of dry wood (the higher heating value; hardwood pellets in one of the studies measured 8,538 [2]), and takes away three losses to get the efficiency, $\eta$:
 
 ```math
 \eta = 1 - L_{chem} - L_{latent} - L_{flue}
@@ -30,7 +30,7 @@ The model starts with the energy in the wood, 8,510 Btu per lb of dry wood (the 
 
 $L_{chem}$ is smoke: gases and particles that leave unburned. In older and noncatalytic stoves it shrinks as the fire burns faster, so the model uses a constant plus a term that decays exponentially with burn rate. A catalytic stove burns its smoke in a coated honeycomb at a lower temperature. Its smoke loss showed no clear trend, so there it is a constant.
 
-$L_{latent}$ is the heat that leaves in water vapor. A pound of dry wood makes 0.54 lb of water as it burns, and damp wood adds more. At 20% moisture, measured as a share of the total weight, this loss is 10%.
+$L_{latent}$ is the heat that leaves in water vapor. About 6% of dry wood is hydrogen [2], so a pound of it makes 0.54 lb of water as it burns, and damp wood adds more. At 20% moisture, measured as a share of the total weight, this loss is 10%.
 
 $L_{flue}$ is the heat in gas that leaves warmer than the room. The stove and its exposed pipe act as a heat exchanger between the gas and the room:
 
@@ -68,7 +68,7 @@ At 1.5 lb/h, a noncatalytic stove loses 24% of the energy as smoke and 2% as hot
 
 *Figure 1. As a noncatalytic stove burns faster, it loses less energy to smoke and more to hot flue gas. Curves are the model, for wood with 18% moisture.*
 
-Smoldering is still a bad idea. The smoke pollutes the air, and the creosote it leaves can catch fire in the chimney.
+Smoldering is still a bad idea. The fine particles in the smoke harm the lungs and heart [9], and the creosote it leaves in the chimney is a fire risk [10].
 
 The type of stove makes a bigger difference (Table 1). At 3 lb/h, the model gives 50% for an open fireplace stove and 78% for a catalytic one. The open stove burns its wood well but pulls in several times more air, which takes the heat with it.
 
@@ -148,7 +148,7 @@ The air that the fire itself burns costs less. Outdoor air replaces it, and warm
 
 ### Cost of heat
 
-A cord of mixed hardwood is usually counted as 22 million Btu. At $300 a cord, the evening fires above cost $21 to $23 per million Btu, chimney losses included. Electric heat at 24 cents per kWh costs $70, so a heat pump breaks even at a coefficient of performance of 3.1 to 3.4. [Heat pumps in homes](installed-heat-pump-model.md) fall on both sides of that. The work of handling the wood isn't counted.
+Suppose that a cord holds 22 million Btu, which is about 2,600 lb of dry wood, and costs $300. The evening fires above then cost $21 to $23 per million Btu, chimney losses included. Electric heat at 24 cents per kWh costs $70, so a heat pump breaks even at a coefficient of performance of 3.1 to 3.4. [Heat pumps in homes](installed-heat-pump-model.md) fall on both sides of that. The work of handling the wood isn't counted.
 
 ### Limits of the model
 
@@ -172,3 +172,7 @@ The model is in `birches/stove.py` and the test data are in `data/`. `python -m 
 4. Barnett and Bidhouse (1992). *In-Home Demonstration of the Reduction of Woodstove Emissions from the Use of Densified Logs*. OMNI Environmental Services. https://www.osti.gov/biblio/10178450
 5. OMNI-Test Laboratories (2019). *Certification Test Report, Model: Dauntless FlexBurn*. Report 0061WS104E. https://downloads.hearthnhome.com/communications/EPA%20Test%20Report%20Summaries/Vermont%20Castings/Dauntless_Non-Catalytic_WebsiteReport.pdf
 6. Hartmann, Mack and Volz (2017). *Quantification of energy losses during wood combustion in stoves*. TFZ, Straubing, Germany. https://www.tfz.bayern.de/mam/cms08/en/dateien/vortrag_mack_quantification_of_energy_losses_2017.pdf
+7. Efficiency Maine. *Compare Home Heating Costs*. https://www.efficiencymaine.com/?p=3657
+8. Environmental Protection Agency. *Best Wood-Burning Practices*. https://www.epa.gov/burnwise/best-wood-burning-practices
+9. Environmental Protection Agency. *Wood Smoke and Your Health*. https://www.epa.gov/burnwise/wood-smoke-and-your-health
+10. Environmental Protection Agency. *Burn Wise: Facts & Figures + Health and Safety Tips*. https://www.epa.gov/burnwise/burn-wise-facts-figures-health-and-safety-tips

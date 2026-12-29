@@ -10,15 +10,17 @@ One number still needs checking. The simulated house cools by 11 °F in the firs
 
 ## Introduction
 
-What heating costs on a given day depends on the house as much as on the equipment. The rate of heat loss sets how hard the equipment works. The heat stored in walls and furniture sets how long a room stays warm after the heating stops, and with it the value of a lower thermostat setting or an evening fire.
+What heating costs on a given day depends on the house as much as on the equipment. The rate of heat loss sets how hard the equipment works. The heat stored in walls and furniture sets how long a room stays warm after the heating stops, and with it the value of a lower thermostat setting or an evening fire. In one simulation study, heavy buildings saved less from a night setback than light ones, though field tests of four buildings varied too much to confirm it [6].
 
-Homeowners can't measure most of this, but simulators can work it out from the construction. OCHRE was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings, and for one house the electricity for heating differed by 8.7% and the total by 0.4% [1]. They left tests against laboratory and field data as future work. Two of those tests follow: how OCHRE compares with measured houses, and whether a fast planner based on it picks schedules that work in the full simulation.
+Whether a setback pays at all is less clear with a heat pump. Two simulation studies from the 1970s, both covering Minneapolis, disagreed. One found that lowering a 68 °F setting to 60 °F at night saved energy [7]. The other found that night setbacks of 5 °F or more can raise the electricity used [8]. For variable-speed heat pumps the question is still open [9]. The answer has to be worked out for the house and the equipment at hand.
+
+Homeowners can't easily measure how their house holds heat, but simulators can work it out from the construction. OCHRE was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings, and for one house the electricity for heating differed by 8.7% and the total by 0.4% [1]. They left tests against laboratory and field data as future work. Two of those tests follow: how OCHRE compares with measured houses, and whether a fast planner based on it picks schedules that work in the full simulation.
 
 ## Methods
 
 ### The simulated house
 
-OCHRE treats each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately. Each heating zone is its own model, built from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
+OCHRE treats each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately [1]. Each heating zone is its own model, built from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
 
 OCHRE offers insulation in fixed steps, such as R-7, R-15 and R-19 in a wall, and nothing better than R-19. The layers of each wall are therefore computed. Heat passes side by side through studs and the insulation between them, and foam over the studs adds its full resistance. The share of the wall that is framing (22%) and the resistance of an empty cavity (R-1.2) were set to match OCHRE's five walls, which they do within 3%. Ceilings, floors and foundations are interpolated between OCHRE's assemblies, and the trend is extended beyond the best of them. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so it is estimated from cloud cover.
 
@@ -26,7 +28,7 @@ When a meter shows how much heat a zone really loses, the simulated zone is scal
 
 ### Equipment
 
-Each hour, OCHRE works out the heat that would hold every thermostat at its setting. The equipment models deliver as much of it as they can and report the electricity or fuel used, and if a heater is too small, the room cools. Capacity and efficiency follow the temperature of the rooms, which matters for a heat pump. A boiler that serves several zones shares its output among them, and a second heater in a zone supplies what the first cannot. The stove ignores the thermostats and heats only its own zone. Half of its heat is assumed to radiate to walls and furniture, and half to go into the air.
+Each hour, OCHRE works out the heat that would hold every thermostat at its setting. The equipment models deliver as much of it as they can and report the electricity or fuel used, and if a heater is too small, the room cools. Capacity and efficiency follow the temperature of the rooms, which matters for a [heat pump](heat-pump-model.md). A boiler that serves several zones shares its output among them, and a second heater in a zone supplies what the first cannot. The stove ignores the thermostats and heats only its own zone. Half of its heat is assumed to radiate to walls and furniture, and half to go into the air.
 
 ### Planning
 
@@ -82,7 +84,7 @@ When the heating stops at 30 °F outdoors, the main house cools by 7 °F in the 
 
 With an error in heat loss of about 12% when the air leakage is known, OCHRE is accurate enough to compare heating equipment and improvements. The fast planner finds schedules whose savings survive the full simulation.
 
-Their agreement doesn't show that either one matches a real house, because the planner and the simulator share the same walls and furniture. The cooling rate is the least certain part. A house that stores more heat than the simulated one would save less from a night setback. An owner can check: turn off the heating for three hours on a cold night and read an indoor thermometer.
+Their agreement doesn't show that either one matches a real house, because the planner and the simulator share the same walls and furniture. The cooling rate is the least certain part. A house that stores more heat than the simulated one would probably save less from a night setback [6]. An owner can check: turn off the heating for three hours on a cold night and read an indoor thermometer.
 
 ## Code and data
 
@@ -95,3 +97,7 @@ The house model is in `birches/house/`, the link to the planner in `heating/hous
 3. Burch, D., and Hunt, C. (1978). *Retrofitting an existing wood-frame residence for energy conservation*. National Bureau of Standards. https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience105.pdf
 4. Levy, E., and others (2016). *Field evaluation of advances in energy-efficiency practices for manufactured homes*. ARIES Collaborative. https://docs.nlr.gov/docs/fy16osti/65436.pdf
 5. Francisco, P., and Palmiter, L. (1996). *Modeled and measured infiltration in ten single-family homes*. Ecotope, ACEEE Summer Study on Energy Efficiency in Buildings. https://www.aceee.org/files/proceedings/1996/data/papers/SS96_Panel1_Paper11.pdf
+6. Burch, D., Jacobsen, T., Johns, W., Walton, G., and Reeve, C. (1984). *Effect of thermal mass on night temperature setback savings*. ASHRAE Transactions 90(2A), 184–206. https://firedoc.nist.gov/article/2HcyXYQBWEcjUZEYn6hs
+7. Ellison, R. (1977). *Effects of reduced indoor temperature and night setback on energy consumption of residential heat pumps*. ASHRAE Journal 19(2). https://www.osti.gov/biblio/7116632
+8. Bullock, C. (1978). *Energy savings through thermostat setback with residential heat pumps*. ASHRAE Journal. https://www.osti.gov/biblio/6265622
+9. Marsik, T., and others (2023). *Empirical study of the effect of thermal loading on the heating efficiency of variable-speed air source heat pumps*. Sustainability 15(3), 1880. https://doi.org/10.3390/su15031880

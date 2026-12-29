@@ -8,11 +8,11 @@ Wood has no single answer. The same stove in the same house emits 2,000, 8,100 o
 
 ## Introduction
 
-For fossil fuels and electricity, the accounting is settled. Multiply the energy by a published emission factor, and what remains is a question of how efficient the equipment is.
+About half of the homes in Maine still heat with oil [8], and many households are weighing a change. For fossil fuels and electricity, what each choice emits is settled accounting: multiply the energy by a published emission factor [4]. What remains is a question of how efficient the equipment is.
 
-Wood is the hard case. A stove puts out more CO₂ per unit of energy than an oil boiler does. But the tree took that carbon out of the air as it grew, and the next tree will do the same if there is one. National inventories leave this CO₂ out of the energy sector [1]. Searchinger and colleagues call that an error when it is applied to a single user, because burning wood only cuts emissions if the wood is additional growth [2]. Cherubini and colleagues work out how much the CO₂ warms the climate before regrowth has taken it back [3].
+Wood is the hard case. It releases more CO₂ per unit of energy than oil, gas or coal [6]. But the tree took that carbon out of the air as it grew, and the next tree will do the same if there is one. National inventories leave this CO₂ out of the energy sector [1]. Searchinger and colleagues call that an error when it is applied to a single user, because burning wood only cuts emissions if the wood is additional growth [2]. Cherubini and colleagues work out how much the CO₂ warms the climate before regrowth has taken it back [3].
 
-All three methods are applied here to the same house.
+The choice matters in practice: the Manomet Center found that wood can take years or decades to beat the fuel it replaces, depending on the fuel and the forest [6]. All three methods are applied here to the same house.
 
 ## Methods
 
@@ -41,7 +41,7 @@ The *stack* method counts all of the CO₂, as for a fossil fuel. It follows the
 
 ### Example house
 
-The house loses as much heat as the average home in a Maine field study, 25,700 Btu/h at 5 °F, and stands in Augusta. It needs 62 million Btu a year. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pump-model.md), [oil boilers](oil-boiler-model.md), [propane and gas](duct-propane-model.md) and [wood stoves](wood-stove-model.md).
+The house loses as much heat as the average home in a Maine field study, 25,700 Btu/h at 5 °F [9], and stands in Augusta. It needs 62 million Btu a year. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pump-model.md), [oil boilers](oil-boiler-model.md), [propane and gas](duct-propane-model.md) and [wood stoves](wood-stove-model.md).
 
 ## Results
 
@@ -73,9 +73,9 @@ Studies of northeastern forests land between the extremes. For Massachusetts, th
 
 ### Limits of the estimates
 
-Only burning fuel and making electricity are counted. Methane leaking from gas wells and pipes, the energy used to refine and deliver fuels, refrigerant escaping from heat pumps, and the chainsaws and trucks behind firewood are all left out. That probably flatters natural gas the most, because its leaks are methane.
+Only burning fuel and making electricity are counted. Methane leaking from gas wells and pipes, the energy used to refine and deliver fuels, refrigerant escaping from heat pumps, and the chainsaws and trucks behind firewood are all left out. That probably flatters natural gas the most, because its leaks are methane, and natural gas systems are the second largest source of methane from human activity in the United States [10].
 
-The methane factor for wood is one value for every household fire, and tests of stoves vary widely. Soot isn't counted. Nor is the smoke itself, which harms health whatever it does to the climate.
+The methane factor for wood is one value for every household fire [5]. Soot isn't counted. Nor is the smoke itself, whose fine particles harm health whatever they do to the climate [11].
 
 The regrowth method assumes a forest that is cut and grows back completely. Wood that would have been burned or left to rot anyway deserves a lower share. Land cleared for good belongs under the stack method.
 
@@ -98,3 +98,7 @@ The model is in `birches/emissions.py`. `python -m comparison.compare` prints th
 5. Environmental Protection Agency (2024). *Inventory of US Greenhouse Gas Emissions and Sinks: 1990–2022*, Annex 3, Table A-66. https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-annex-3-additional-source-or-sink-categories-part-a.pdf
 6. Manomet Center for Conservation Sciences (2010). *Biomass Sustainability and Carbon Policy Study*. Report to the Massachusetts Department of Energy Resources. https://www.manomet.org/wp-content/uploads/old-files/Manomet_Biomass_Report_Full_June2010.pdf
 7. Buchholz, Gunn and Saah (2017). Greenhouse gas emissions of local wood pellet heat from northeastern US forests. *Energy* 141, 483–491. https://doi.org/10.1016/j.energy.2017.09.062
+8. Office of Governor Janet T. Mills (2025). *Governor Mills Announces Reduction of Heating Oil Reliance in Maine*. https://www.maine.gov/governor/mills/index.php/news/governor-mills-announces-reduction-heating-oil-reliance-maine-2025-09-30
+9. Efficiency Maine Trust (2026). *Assessment of Heat Pumps in Maine Homes*. Prepared by Ridgeline Energy Analytics and Demand Side Analytics. https://www.efficiencymaine.com/docs/Efficiency_Maine_Whole_Home_Heat_Pump_Study_2026.pdf
+10. Environmental Protection Agency (2024). *Inventory of US Greenhouse Gas Emissions and Sinks: 1990–2022*, main report. https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-main-text_04-18-2024.pdf
+11. Environmental Protection Agency. *Wood Smoke and Your Health*. https://www.epa.gov/burnwise/wood-smoke-and-your-health

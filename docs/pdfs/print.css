@@ -27,3 +27,8 @@ math[display="block"] { margin: 8pt 0; }
 /* The flow, whose dot is too small to see in the fonts for equations. */
 mi.flow { font: italic 1em Georgia, "Liberation Serif", serif; }
 li { break-inside: avoid; }
+
+ol {
+  font-size: 0.85em;
+  line-height: 1.25;
+}

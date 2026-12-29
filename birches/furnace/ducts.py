@@ -71,8 +71,8 @@ class DuctOperatingPoint(NamedTuple):
     """Performance under given conditions. Losses are fractions of the heat put into the ducts.
 
     Attributes:
-        delivery_efficiency: Heat that comes out of the registers.
-        distribution_efficiency: Heat that benefits the house, including what it recovers from the losses.
+        delivery_efficiency: Heat that comes out of the registers, over the heat put into the ducts.
+        distribution_efficiency: The same, plus the lost heat that still reaches the rooms or spares them a loss.
         leakage_loss: Heat lost with air that leaks from the supply ducts.
         conduction_loss: Heat lost through the walls of the supply ducts.
         return_loss: Heat needed to warm the air in the return ducts back to room temperature.

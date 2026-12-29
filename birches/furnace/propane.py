@@ -104,8 +104,9 @@ class PropaneFurnace:
             room_temp_f (float | np.ndarray): Room temperature, which affects only the ducts.
 
         Returns:
-            OperatingPoint: Performance averaged over the burner's on and off periods. The heat is what benefits the
-            house. If the ducts lose all of it, the furnace runs without a break and the whole load is unmet.
+            OperatingPoint: Performance averaged over the burner's on and off periods. The heat is what is left after
+            the losses of the ducts. If the ducts lose all of it, the furnace runs without a break and the whole load
+            is unmet.
 
         Raises:
             ValueError: A load is negative.

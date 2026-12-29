@@ -10,17 +10,17 @@ So calibrate it with test data for the exact product. And expect less from a hea
 
 ## Introduction
 
-A heat pump moves heat from the outdoor air into a building. Its efficiency is the coefficient of performance (COP), the heat delivered divided by the electricity used, in the same unit. One kWh of electricity equals 3,412 Btu, so a heat pump with a COP of 3 delivers 10,236 Btu for each kWh.
+A heat pump moves heat from the outdoor air into a building. Its efficiency is the coefficient of performance (COP), the heat delivered divided by the electricity used, in the same unit [6]. One kWh of electricity equals 3,412 Btu, so a heat pump with a COP of 3 delivers 10,236 Btu for each kWh.
 
-COP falls in cold weather because the compressor has to raise the heat through a larger temperature difference. It also depends on load, the rate at which the building needs heat. Most modern units slow their compressors when the load is small. Less heat then crosses each heat exchanger, the refrigerant can run closer to the air temperatures, and the compressor has less work to do. For a typical unit at 47 °F, the model gives a COP of 5.0 at a quarter of maximum output and 3.7 at full output (Figure 1).
+COP falls in cold weather because the compressor has to raise the heat through a larger temperature difference [9]. It also depends on load, the rate at which the building needs heat. Many modern units have variable-speed compressors [2, 4], which slow down when the load is small. Less heat then crosses each heat exchanger, the refrigerant can run closer to the air temperatures, and the compressor has less work to do. A prototype with heat exchangers larger than its compressor needed gained efficiency in the same way [9], and laboratory tests have found COPs well above those at full load [3, 6]. For a typical unit at 47 °F, the model gives a COP of 5.0 at a quarter of maximum output and 3.7 at full output (Figure 1).
 
 ![COP rises with outdoor temperature and falls with load](figures/map.png)
 
 *Figure 1. COP depends on load as well as temperature. The curves are model predictions for a typical unit that delivers at most 20,000 Btu/h at 47 °F. The bend near freezing is the effect of frost on the outdoor coil.*
 
-Maximum output falls in cold weather too, just when the building needs the most heat. Sizing a system, estimating its running cost or deciding when to use backup heat takes both numbers across the whole winter. Data sheets usually list a few points at 47, 17 and 5 °F and often leave out part load.
+Maximum output falls in cold weather too, just when the building needs the most heat. At −13 °F, a typical single-speed unit gives only 20 to 40% of its output at 47 °F [9]. A variable-speed unit can make up part of the loss by speeding up [4]. Sizing a system, estimating its running cost or deciding when to use backup heat takes both numbers across the whole winter. The largest public list of cold-climate units gives them at 47, 17 and 5 °F [7], and how COP changes with load has been studied much less than how it changes with temperature [6].
 
-Could a simple physical model supply the rest, and how much would it have to know about the machine? The model tested here represents the refrigeration cycle with six adjustable constants. It was compared with 218 laboratory tests, with a target error of 5%.
+Marsik et al. fitted a curve to their own tests of four ductless units [6]. Could a physical model do the same for any unit, and how much would it have to know about the machine? The model tested here represents the refrigeration cycle with six adjustable constants. It was compared with 218 laboratory tests, with a target error of 5%.
 
 ## Methods
 
@@ -64,7 +64,7 @@ Maximum output takes one more piece of information, the highest speed that the m
 
 ### Test data
 
-The test data are 218 steady heating tests from four laboratory reports (Table 1). They cover 13 heat pump configurations, called units here, at outdoor temperatures from 64 °F to −15 °F. For ten of the units, the reports include the compressor speed, which gives 143 tests of heat output and electricity use at a known speed.
+The test data are 218 steady heating tests from four laboratory reports [2–5] (Table 1). They cover 13 heat pump configurations, called units here, at outdoor temperatures from 64 °F to −15 °F. For ten of the units, the reports include the compressor speed, which gives 143 tests of heat output and electricity use at a known speed.
 
 *Table 1. Sources of the laboratory tests.*
 
@@ -75,9 +75,9 @@ The test data are 218 steady heating tests from four laboratory reports (Table 1
 | National Renewable Energy Laboratory [4] | Carrier 25VNA0 | 41 |
 | Oak Ridge National Laboratory [5] | Rheem cold-climate unit | 9 |
 
-The reports differ on whether COP includes the electricity used by the indoor fan. Calibrated predictions don't suffer, because the constant draw $P_0$ absorbs the difference within each unit. Uncalibrated ones do.
+The reports [2–5] differ on whether COP includes the electricity used by the indoor fan. Calibrated predictions don't suffer, because the constant draw $P_0$ absorbs the difference within each unit. Uncalibrated ones do.
 
-Two more sources served as separate checks. Marsik et al. [6] measured 93 operating points on four units in Alaska, which test the uncalibrated model on independent data. The Northeast Energy Efficiency Partnerships (NEEP) publishes ratings declared by manufacturers, and its March 2018 list [7] has 251 distinct outdoor units with which to compare brands. Some declared ratings are engineering estimates, so they were not used to judge the model's accuracy at ordinary conditions.
+Two more sources served as separate checks. Marsik et al. [6] measured 93 operating points on four units in Alaska, which test the uncalibrated model on independent data. The Northeast Energy Efficiency Partnerships (NEEP) publishes ratings declared by manufacturers, and its March 2018 list [7] has 251 distinct outdoor units with which to compare brands. Some of what manufacturers declare comes from their own engineering data and not from independent tests [6], so they were not used to judge the model's accuracy at ordinary conditions.
 
 ### Calibration and error measurement
 
@@ -173,3 +173,4 @@ The equations are in `birches/heat_pump/cycle.py`, the user interface is in `bir
 6. Marsik et al. (2023). Empirical study of the effect of thermal loading on the heating efficiency of variable-speed air source heat pumps. *Sustainability* 15(3), 1880. https://doi.org/10.3390/su15031880
 7. NEEP (2018). *Cold Climate Air-Source Heat Pump Specification Product Listing*. https://neep.org/sites/default/files/ColdClimateAir-SourceHeatPumpSpecificationProductListing-Updated3.28.18.xlsx
 8. Williamson and Aldrich (2015). *Field Performance of Inverter-Driven Heat Pumps in Cold Climates*. https://docs.nlr.gov/docs/fy15osti/63913.pdf
+9. Munk, Shen and Gehl (2021). *Cost-Optimized Cold Climate Heat Pump Development and Field Test*. ORNL/TM-2021/2044. https://doi.org/10.2172/1814297

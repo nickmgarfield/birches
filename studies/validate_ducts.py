@@ -368,6 +368,12 @@ def main() -> None:
     results = evaluate_duct_tests(tests)
     print(f"\nHomes: mean error {results['error'].abs().mean():.1f}, bias {results['error'].mean():.1f}")
     print(f"Average of all homes instead: {(tests['delivery_pct'] - tests['delivery_pct'].mean()).abs().mean():.1f}")
+    for stage, rows in results.groupby("stage"):
+        guess_error = (rows["delivery_pct"] - rows["delivery_pct"].mean()).abs().mean()
+        print(
+            f"  {stage}: mean error {rows['error'].abs().mean():.1f}, bias {rows['error'].mean():.1f}, "
+            f"average of the {stage} homes instead {guess_error:.1f}"
+        )
     by_stage = results.pivot(index="house", columns="stage", values=["delivery_pct", "predicted_pct"])
     gains = pd.DataFrame(
         {name: by_stage[name]["after"] - by_stage[name]["before"] for name in ("delivery_pct", "predicted_pct")}

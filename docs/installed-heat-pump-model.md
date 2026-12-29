@@ -10,9 +10,9 @@ The evidence is 58 heat pumps metered in 44 homes, each compared with a laborato
 
 ## Introduction
 
-The efficiency of a heat pump is its coefficient of performance (COP): the heat it delivers divided by the electricity it uses. Averaged over a winter, this is the seasonal COP. At a seasonal COP of 3, a heat pump uses a third as much electricity as a resistance heater, and at 2 it uses half as much. That difference can decide whether it costs less to run than an oil boiler.
+The efficiency of a heat pump is its coefficient of performance (COP): the heat it delivers divided by the electricity it uses [4]. Averaged over a winter, this is the seasonal COP. At a seasonal COP of 3, a heat pump uses a third as much electricity as a resistance heater, and at 2 it uses half as much. That difference can decide whether it costs less to run than an oil boiler.
 
-Laboratories measure COP with the compressor held at one speed, the airflow controlled and the coils free of frost. In a home, the unit picks its own speed, starts and stops, melts frost off its outdoor coil and draws power while it waits. It may also push air through leaky or undersized ducts. Field studies report average seasonal COPs from about 2.4 [1] to 3.2 [2], but those averages mix the effects of cold weather and of the installation. A COP of 2.4 may be good in a cold week and poor in a mild one.
+In a standard laboratory test, the compressor and the airflow are held at fixed speeds [5]. In a home, the unit picks its own speed, starts and stops, melts frost off its outdoor coil and draws power while it waits [3]. It may also push air through leaky or undersized ducts [3, 6]. For seven ductless units in the Northeast, average COPs over the months monitored ran from 1.1 to 2.3, and the authors suspected low airflow, badly placed outdoor units and thermostat setbacks [7]. Larger field studies report average seasonal COPs from about 2.4 [1] to 3.2 [2], but those averages mix the effects of cold weather and of the installation. A COP of 2.4 may be good in a cold week and poor in a mild one.
 
 To separate the two, a laboratory-based model was run here through the same hours that each metered unit went through.
 
@@ -24,7 +24,7 @@ The reference is a [model of variable-speed heat pumps](heat-pump-model.md) cali
 
 ### Field data
 
-Two studies published both heat and electricity, hourly or more often (Table 1). In each, heat was calculated from the airflow and the temperature rise across the indoor unit. The third study, from Maine, published only averages, so its performance curve was kept back as an independent test.
+Two studies published both heat and electricity, hourly or more often (Table 1). Their measurements are in a public database [8]. In each, heat was calculated from the airflow and the temperature rise across the indoor unit. The third study, from Maine, published only averages, so its performance curve was kept back as an independent test.
 
 *Table 1. Field studies.*
 
@@ -74,7 +74,7 @@ Both studies found ducted systems well short of the laboratory, with medians of 
 
 ### The gap widens in mild weather
 
-Every type of system did worst against the laboratory when it was warm out. Between 40 and 60 °F, the field factor was typically 17% below its value at 20 to 30 °F, and below 10 °F it was 10% higher. COP is still highest in mild weather, but it doesn't climb as steeply as the laboratory model expects. A house needs little heat then, so the unit cycles, and fans and electronics take a larger share of the power.
+Every type of system did worst against the laboratory when it was warm out. Between 40 and 60 °F, the field factor was typically 17% below its value at 20 to 30 °F, and below 10 °F it was 10% higher. COP is still highest in mild weather, but it doesn't climb as steeply as the laboratory model expects. A house needs little heat then, so the unit cycles, and fans and electronics take a larger share of the power. An earlier field study saw COP drop on mild days for the same reason [7].
 
 The Maine units show the same pattern (Figure 2), although no temperature factor was fitted to them. Correcting for it cut the median error in their COP from 7 to 5%. Below 0 °F the correction goes too far, and the installed model is 3 to 8% too optimistic.
 
@@ -131,7 +131,7 @@ These figures assume that every system heats the whole house equally well. A sin
 
 ### Limits of the comparison
 
-Heat is hard to measure in a home. Both studies inferred airflow from the power or current of the fan, and any error in airflow becomes an equal error in COP. Some of the spread in Figure 1 is therefore measurement error. The three highest points, at 129 to 161% of the laboratory model, more likely come from faulty measurement than from exceptional machines. The ranges given here may be too wide as a result. The medians are less affected.
+Heat is hard to measure in a home. Both studies inferred airflow from the power or current of the fan [1, 3], and any error in airflow becomes an equal error in COP. Some of the spread in Figure 1 is therefore measurement error. The three highest points, at 129 to 161% of the laboratory model, more likely come from faulty measurement than from exceptional machines. The ranges given here may be too wide as a result. The medians are less affected.
 
 The Cadmus units are of unknown make, so a factor below 1 may mean a weaker product and not a poor installation. Someone choosing between types of system can ignore the distinction, but the factors don't grade installers.
 
@@ -141,7 +141,7 @@ The homes were not a random sample, and the equipment behind the factors dates f
 
 Laboratory efficiency is a good guide to a ductless heat pump that serves one zone and a poor guide to anything more complicated. Comparisons that give every heat pump the same efficiency mislead most about the systems meant to heat a whole house from one outdoor unit.
 
-Where the layout allows it, single-zone units are the safer choice over one outdoor unit that serves many rooms. In a ducted home, the controls should run resistance heat only when the heat pump can't keep up. Having the ducts checked is sensible too, although the evidence for it here is a single home.
+Where the layout allows it, single-zone units are the safer choice over one outdoor unit that serves many rooms. In a ducted home, the controls should run resistance heat only when the heat pump can't keep up. Having the ducts checked is sensible too. The evidence for it here is a single home, but ducts in attics and crawlspaces typically lose 25 to 40% of the heat put into them [6].
 
 Multi-zone systems varied the most, for reasons that the data don't explain. The next study should record the product, its size and how many rooms call for heat at once, which would show whether oversized outdoor units are to blame.
 
@@ -154,3 +154,8 @@ The model is in `birches/heat_pump/installed.py`, and `python -m studies.validat
 1. Cadmus (2022). *Residential ccASHP Building Electrification Study*. https://neep.org/sites/default/files/media-files/residential_ccashp_building_electrification_study_cadmus_final_031022_public.pdf
 2. Efficiency Maine Trust (2026). *Assessment of Heat Pumps in Maine Homes*. Prepared by Ridgeline Energy Analytics and Demand Side Analytics. https://www.efficiencymaine.com/docs/Efficiency_Maine_Whole_Home_Heat_Pump_Study_2026.pdf
 3. Winkler and Ramaraj (2023). *Field Validation of Air-Source Heat Pumps for Cold Climates*. NREL/TP-5500-84745. https://www.osti.gov/biblio/1973090
+4. Marsik et al. (2023). Empirical study of the effect of thermal loading on the heating efficiency of variable-speed air source heat pumps. *Sustainability* 15(3), 1880. https://doi.org/10.3390/su15031880
+5. Munk and Gehl (2022). *Cold Climate Heat Pump Evaluation*. ORNL/TM-2021/2029. https://doi.org/10.2172/1905425
+6. US Department of Energy (2004). *Better Duct Systems for Home Heating and Cooling*. DOE/GO-102004-1606. https://docs.nlr.gov/docs/fy05osti/30506.pdf
+7. Williamson and Aldrich (2015). *Field Performance of Inverter-Driven Heat Pumps in Cold Climates*. https://docs.nlr.gov/docs/fy15osti/63913.pdf
+8. US Department of Energy. *Heat Pump Field Database*. https://heatpumpdata.energy.gov

@@ -12,9 +12,9 @@ The results cover the boiler alone, without the heat lost from pipes and baseboa
 
 ## Introduction
 
-An oil boiler heats water, and a pump sends it through baseboards or radiators. Often it makes the domestic hot water too. In the United States its label gives an annual fuel utilization efficiency (AFUE), typically near 85%, and cost comparisons usually divide the heat a house needs by that number.
+About half of the homes in Maine still heat with oil [6]. An oil boiler heats water, and a pump sends it through baseboards or radiators. In the Northeast it often makes the domestic hot water too [1]. In the United States its label gives an annual fuel utilization efficiency (AFUE) [7], which must be at least 86% for a new boiler and 84% for one made before 2021 [8]. Calculators of heating costs divide the heat a house needs by an efficiency like this one [9].
 
-The trouble is that efficiency falls with the load. A boiler is sized for more than the coldest day of the year, so its burner is off most of the time, and all that while it loses heat to the chimney and the room around it. That loss is roughly the same whether the house needs much heat or little, so in mild weather it takes a larger share of the fuel. One boiler with a label of 84% did measure 84% with its burner on continuously, but 42% while making only hot water (Figure 1).
+The trouble is that efficiency falls with the load. Boilers are sized for more than the coldest day of the year, and a 1978 study called it "not uncommon" to find one more than twice as large as needed [2]. The burner is therefore off most of the time, and all that while the boiler loses heat to the chimney and the room around it [2]. That loss is roughly the same whether the house needs much heat or little, so in mild weather it takes a larger share of the fuel. One boiler with a label of 84% did measure 84% with its burner on continuously, but 42% while making only hot water [1] (Figure 1).
 
 ![Boiler efficiency collapses at low load](figures/boiler_load.png)
 
@@ -32,11 +32,11 @@ The boiler is either firing or idle. While it fires, it turns a fixed fraction o
 F = \frac{Q_{max}}{\eta}\left[\frac{Q}{Q_{max}} + i\left(1 - \frac{Q}{Q_{max}}\right)\right]
 ```
 
-where $Q$ is the average heat output, for heating and hot water together, and $Q_{max}$ is the maximum output. Efficiencies use the higher heating value of the fuel, as US ratings do.
+where $Q$ is the average heat output, for heating and hot water together, and $Q_{max}$ is the maximum output. Efficiencies use the higher heating value of the fuel, as US ratings do [7].
 
 This is a straight line in load, which makes a year easy to add up. Only the total heat and the number of hours that the boiler stays ready matter, not how the load moved from hour to hour.
 
-Hotter water loses more. Tests of two systems at different temperatures imply that the idle loss grows with roughly the square of the difference between water and room. The model uses that for controls that cool the water in mild weather. It rests on 11 tests and has not been checked on other boilers. Electricity is taken as 200 W for the burner and 100 W for the pump, which are typical measured values.
+Hotter water loses more. Tests of two systems at different temperatures imply that the idle loss grows with roughly the square of the difference between water and room. The model uses that for controls that cool the water in mild weather. It rests on 11 tests, and an older one disagrees. When Brookhaven lowered the water of one boiler from 185 to 150 °F, the idle loss fell by 26 to 34% at the lightest loads [2]. The square predicts 52% and a simple proportion 30%, so the model may promise too much from cooler water. The results below assume a constant water temperature and are not affected. Electricity is taken as 200 W for the burner and 100 W for the pump, which are typical measured values.
 
 If the rating of the baseboards is given, the model also checks that they can deliver the heat. Ratings assume water at 180 °F on average and air at 65 °F, and include 15% that is not heat from the water [4]. Output falls with the temperature difference between water and room, raised to the power of 1.33, the median of four published rating tables [5] whose exponents range from 1.24 to 1.44. With water leaving at 180 °F and cooling by 20 °F on its way, baseboards give 72% of their rating to a room at 70 °F. In the results below, they are assumed to be large enough.
 
@@ -80,11 +80,11 @@ Over a year, every rated oil boiler fell short of its label (Figure 2). In the e
 
 *Figure 2. Boilers with nearly the same label differ widely over a year. Annual values are calculated from laboratory tests for the example house, with a boiler three times larger than needed. Numbers identify the units.*
 
-A tankless coil is one reason. It makes hot water inside the boiler, which must then stay hot at all times. Unit 12 was idled both with a coil and with a separate tank, and the coil's idle loss was four times larger. In the example house, that would burn about a third more fuel a year.
+A tankless coil is one reason. It makes hot water inside the boiler, which must then stay hot at all times. Unit 12 was idled both with a coil and with a separate tank [1], and the coil's idle loss was four times larger. In the example house, that would burn about a third more fuel a year.
 
 ### Estimates without a test
 
-Few boilers will ever be tested, so something else has to stand in for the two constants. The combustion efficiency that a technician measures in the flue can replace the steady efficiency. It typically read 5 percentage points higher, because it misses heat lost through the jacket and a few smaller leaks. The type of control gives a typical idle loss (Table 2).
+Few boilers will ever be tested, so something else has to stand in for the two constants. The combustion efficiency that a technician measures in the flue, also reported in the Brookhaven tests [1], can replace the steady efficiency. It typically read 5 percentage points higher, because it misses heat lost through the jacket and a few smaller leaks. The type of control gives a typical idle loss (Table 2).
 
 *Table 2. Typical idle loss by type of control.*
 
@@ -135,3 +135,7 @@ The model is in `birches/boiler/oil.py` and the test data are in `data/`. `pytho
 3. Batey and McDonald (2015). *Ultra Low Sulfur Home Heating Oil Demonstration Project*. BNL-108353-2015-IR. https://www.osti.gov/servlets/purl/1232685
 4. Slant/Fin. *Fine/Line 15 ratings chart*. https://slantfin.com/images/stories/Technical-Literature/ratings_fineline15_r.pdf
 5. Arena, L. (2013). *Measure guideline: condensing boilers, control strategies for optimizing performance and comfort in residential applications*. Consortium for Advanced Residential Buildings, Tables 3 and 4. https://docs.nlr.gov/docs/fy13osti/57826.pdf
+6. Office of Governor Janet T. Mills (2025). *Governor Mills Announces Reduction of Heating Oil Reliance in Maine*. https://www.maine.gov/governor/mills/index.php/news/governor-mills-announces-reduction-heating-oil-reliance-maine-2025-09-30
+7. US Department of Energy. *Uniform test method for measuring the energy consumption of consumer boilers*, 10 CFR 430, subpart B, appendix EE. https://www.law.cornell.edu/cfr/text/10/appendix-EE_to_subpart_B_of_part_430
+8. US Department of Energy. *Energy and water conservation standards and their compliance dates*, 10 CFR 430.32. https://www.law.cornell.edu/cfr/text/10/430.32
+9. Efficiency Maine. *Compare Home Heating Costs*. https://www.efficiencymaine.com/?p=3657
