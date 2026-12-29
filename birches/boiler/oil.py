@@ -22,6 +22,7 @@ import numpy as np
 from scipy import optimize
 
 from birches.boiler.base import DESIGN_WATER_TEMP_F, Boiler, check_water_temp
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_convergence, check_not_negative, check_positive, warn_of_poor_fit
 from birches.fuel import OIL, Fuel
 from birches.heater import RATING_ROOM_TEMP_F
@@ -78,7 +79,7 @@ class OilBoiler(Boiler):
     water_temp_f: float = DESIGN_WATER_TEMP_F
     idle_loss_fraction: float = _TYPICAL_IDLE_LOSS_FRACTIONS["kept_warm"]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         super().__post_init__()
         check_water_temp(water_temp_f=self.water_temp_f)
         if not 0 < self.steady_efficiency <= 1:
@@ -114,7 +115,7 @@ class OilBoiler(Boiler):
             idle_loss_fraction=_TYPICAL_IDLE_LOSS_FRACTIONS[control.value],
         )
 
-    def compute_test_errors(self, *, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
+    def compute_test_errors(self, *, heat_btu_per_h: Numbers, fuel_btu_per_h: Numbers) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured fuel use, less 1.
 
         A few percent is normal after a calibration.
@@ -131,7 +132,7 @@ class OilBoiler(Boiler):
         fuel_fraction = self._compute_fuel_fraction(heat_fraction, RATING_ROOM_TEMP_F)
         return fuel_fraction * self.nominal_fuel_btu_per_h / np.asarray(fuel_btu_per_h, dtype=float) - 1
 
-    def calibrate_to_tests(self, *, heat_btu_per_h, fuel_btu_per_h) -> "OilBoiler":
+    def calibrate_to_tests(self, *, heat_btu_per_h: Numbers, fuel_btu_per_h: Numbers) -> "OilBoiler":
         """Fits the steady efficiency and idle loss to measured performance.
 
         Args:
@@ -150,9 +151,7 @@ class OilBoiler(Boiler):
         Warns:
             CalibrationWarning: The fitted boiler is far from the tests. See compute_test_errors().
         """
-        heat_btu_per_h, fuel_btu_per_h = np.broadcast_arrays(
-            np.asarray(heat_btu_per_h, dtype=float), np.asarray(fuel_btu_per_h, dtype=float)
-        )
+        heat_btu_per_h, fuel_btu_per_h = broadcast_floats(heat_btu_per_h, fuel_btu_per_h)
         if heat_btu_per_h.size < 2:
             raise ValueError("At least two tests are needed.")
         check_not_negative(heat_btu_per_h=heat_btu_per_h)
@@ -167,7 +166,7 @@ class OilBoiler(Boiler):
         if np.ptp(heat_btu_per_h) < _LEAST_HEAT_RANGE * self.nominal_heat_btu_per_h:
             raise ValueError("The tests need clearly different heat outputs, such as an idle and a steady test.")
 
-        def create_candidate(parameters):
+        def create_candidate(parameters: np.ndarray) -> "OilBoiler":
             steady_efficiency, log_idle_loss_fraction = parameters
             return dataclasses.replace(
                 self, steady_efficiency=steady_efficiency, idle_loss_fraction=np.exp(log_idle_loss_fraction)

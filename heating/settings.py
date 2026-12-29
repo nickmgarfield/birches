@@ -29,7 +29,6 @@ from birches import (
     DuctSystem,
     EnergySource,
     Furnace,
-    Heater,
     HeaterGroup,
     HeatPump,
     HeatPumpSystemType,
@@ -39,6 +38,7 @@ from birches import (
     OperatingPoint,
     StoveType,
     WoodStove,
+    ZoneHeater,
 )
 from birches.common import records
 from birches.common.checks import check_not_negative
@@ -507,12 +507,12 @@ class Settings:
     def _get_zone_heating(self, name: str) -> ZoneHeating:
         return self.zone_heating.get(name, ZoneHeating())
 
-    def create_heaters(self) -> list[tuple[Heater, list[int]]]:
+    def create_heaters(self) -> list[ZoneHeater]:
         """Creates the equipment that heats the house.
 
         Returns:
-            list[tuple[Heater, list[int]]]: Each heater with the indices of the zones that it heats. Every zone has its
-            own heat pumps, whereas a boiler or furnace heats them all.
+            list[ZoneHeater]: Each heater with the zones that it heats. Every zone has its own heat pumps, whereas a
+            boiler or furnace heats them all.
 
         Raises:
             ValueError: The settings lack the table of the chosen system, or a zone has no heat pump.
@@ -522,8 +522,9 @@ class Settings:
             raise ValueError(f"The settings do not describe the {self.system.value}.")
         heater = equipment.create_heater()
         if self.system is not System.HEAT_PUMPS:
-            return [(heater, list(range(len(self.building.zones))))]
+            return [ZoneHeater(heater, list(range(len(self.building.zones))))]
         for zone, count in zip(self.building.zones, self.outdoor_units, strict=True):
             if not count:
                 raise ValueError(f"The {zone.name} has no heat pump. Set outdoor_units for it under zone_heating.")
-        return [(HeaterGroup(heater, float(count)), [index]) for index, count in enumerate(self.outdoor_units)]
+        groups = [HeaterGroup(heater, float(count)) for count in self.outdoor_units]
+        return [ZoneHeater(group, [index]) for index, group in enumerate(groups)]

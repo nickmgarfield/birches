@@ -4,12 +4,13 @@ import contextlib
 import importlib.util
 import sys
 import types
+from collections.abc import Iterator
 
 __all__ = ["Envelope", "envelope_utils", "load_csv"]
 
 
 @contextlib.contextmanager
-def _replace_missing_tkinter():
+def _replace_missing_tkinter() -> Iterator[None]:
     """Lets OCHRE be imported without tkinter, which it needs only for windows that nobody opens here.
 
     The substitute is removed again, because other libraries take any module of that name for the real one.
@@ -20,7 +21,7 @@ def _replace_missing_tkinter():
     names = ("tkinter", "tkinter.filedialog")
     for name in names:
         sys.modules[name] = types.ModuleType(name)
-    sys.modules["tkinter"].filedialog = sys.modules["tkinter.filedialog"]
+    vars(sys.modules["tkinter"])["filedialog"] = sys.modules["tkinter.filedialog"]
     try:
         yield
     finally:

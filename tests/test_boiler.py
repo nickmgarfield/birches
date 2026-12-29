@@ -71,7 +71,7 @@ def test_baseboards_limit_the_heat():
     result = boiler.run_at_load([20_000, 80_000])
     # Real output is below the rating, which counts water at 180 F, air at 65 F and a bonus of 15%.
     assert 40_000 < boiler.compute_max_heat() < 60_000 / 1.15
-    assert result.heat_btu_per_h == pytest.approx([20_000, boiler.compute_max_heat()])
+    assert result.heat_btu_per_h == pytest.approx([20_000, float(boiler.compute_max_heat())])
     assert result.unmet_load_btu_per_h[1] == pytest.approx(80_000 - boiler.compute_max_heat())
     assert result.fuel_btu_per_h[1] < BOILER.run_at_load(80_000).fuel_btu_per_h
     # The pump runs all the time if the baseboards are too small.

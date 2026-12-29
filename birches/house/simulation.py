@@ -6,18 +6,21 @@ Energy Laboratory. This module shares the heat of the equipment, or of a stove, 
 Typical usage example:
 
   site = Site.from_weather(hours, latitude=44.32, longitude=-69.8)
-  house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
+  house = HouseSimulation(building, site, start, end, heaters=[ZoneHeater(HeatPump(24_000), [0])])
   result = house.run_hours(setting_f=np.full((1, 24), 68.0))
 
 Zones exchange no heat with each other.
 """
 
+from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np
+import pandas as pd
 
+from birches.common.arrays import Numbers
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
-from birches.heater import Heater, OperatingPoint
+from birches.heater import OperatingPoint, ZoneHeater
 from birches.house.building import Building
 from birches.house.weather import Site
 from birches.house.zone_simulation import HELD_ROOM_TEMP_F, ZoneSimulation
@@ -57,12 +60,12 @@ class HouseSimulation:
         self,
         building: Building,
         site: Site,
-        start=None,
-        end=None,
-        heaters: list[tuple[Heater, list[int]]] | None = None,
-        gains_btu_per_h: list[float] | None = None,
-        sizes: list[float] | None = None,
-    ):
+        start: pd.Timestamp | str | None = None,
+        end: pd.Timestamp | str | None = None,
+        heaters: Sequence[ZoneHeater] | None = None,
+        gains_btu_per_h: Numbers | None = None,
+        sizes: Numbers | None = None,
+    ) -> None:
         """Creates the house. Every attribute of the building must be known.
 
         Args:
@@ -70,7 +73,7 @@ class HouseSimulation:
             site: Its weather.
             start: First hour, or None for that of the weather.
             end: Last hour, or None for that of the weather.
-            heaters: Heaters, each with the indices of the zones it heats. Where several heat the same zone, the first
+            heaters: Heaters, each with the zones it heats. Where several heat the same zone, the first
                 in the list supplies what it can and the next ones the rest, as a heat pump and its backup do. A zone
                 without a heater gets no heat. None delivers all the heat that the thermostats ask for.
             gains_btu_per_h: Heat from people and appliances in each zone.
@@ -92,14 +95,14 @@ class HouseSimulation:
             raise ValueError(f"gains_btu_per_h and sizes need one value for each of the {count} zones.")
         check_not_negative(gains_btu_per_h=self._gains)
         check_positive(sizes=self._sizes)
-        if any(not 0 <= zone < count for _, zones in heaters or [] for zone in zones):
+        self._heaters = None if heaters is None else [ZoneHeater(*heater) for heater in heaters]
+        if any(not 0 <= zone < count for _, zones in self._heaters or [] for zone in zones):
             raise ValueError(f"Heaters must name zones from 0 to {count - 1}.")
         self._zones = [
             ZoneSimulation(zone, building.compute_air_changes(zone), site, start, end) for zone in building.zones
         ]
         self.index = self._zones[0].index
         self._outdoor_temp_f = site.outdoor_temp_f.loc[start:end].to_numpy()
-        self._heaters = heaters
         self._hour = 0
 
     def warm_up(self, hour_count: int, setting_f: float = HELD_ROOM_TEMP_F) -> None:

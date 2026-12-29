@@ -23,7 +23,7 @@ from birches.emissions import WoodCarbon, compute_emissions
 from birches.fuel import NATURAL_GAS, OIL, PROPANE, WOOD, Fuel
 from birches.furnace import DuctLocation, DuctSystem, Furnace
 from birches.heat_pump import HeatPump, HeatPumpConstants, HeatPumpSystemType, InstalledHeatPump
-from birches.heater import EnergySource, Heater, HeaterGroup, OperatingPoint
+from birches.heater import EnergySource, Heater, HeaterGroup, OperatingPoint, ZoneHeater
 from birches.house import (
     AtticConstruction,
     Building,
@@ -48,11 +48,11 @@ __all__ = [
     "Furnace", "Heater", "HeaterGroup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType", "HouseSimulation",
     "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType",
     "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction", "WindowType",
-    "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneSimulation", "compute_emissions",
+    "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation", "compute_emissions",
 ]  # fmt: skip
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> object:
     if name not in _SIMULATOR_NAMES:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     return getattr(house, name)

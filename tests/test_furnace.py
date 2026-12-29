@@ -25,7 +25,7 @@ def test_flue_loss_grows_with_temperature_and_excess_air():
 
 def test_uncondensed_water_accounts_for_the_latent_loss():
     # Dry room air at room temperature leaves only the latent heat of the fuel's own water.
-    latent_loss = NATURAL_GAS.hydrogen / 2 * 18_917 / NATURAL_GAS.heating_value_btu_per_lb_mol
+    latent_loss = NATURAL_GAS.gas.hydrogen / 2 * 18_917 / NATURAL_GAS.gas.heating_value_btu_per_lb_mol
     just_above_dew_point_f = float(compute_dew_point(NATURAL_GAS, 0.0, room_humidity=0.0)) + 0.01
     loss = compute_flue_loss(NATURAL_GAS, just_above_dew_point_f, 0.0, just_above_dew_point_f, room_humidity=0.0)
     assert float(loss) == pytest.approx(latent_loss, rel=1e-3)

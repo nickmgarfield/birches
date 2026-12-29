@@ -144,3 +144,16 @@ def test_stoves_do_worse_at_home(stove_type):
     assert home.energy_source is EnergySource.WOOD
     # The factor belongs to the type, and the stove may be a particular one.
     assert InstalledWoodStove.from_type(StoveType.CATALYTIC, laboratory) == InstalledWoodStove(laboratory, 0.91)
+
+
+def test_moisture_and_room_temperature_may_be_arrays():
+    moistures, room_temps_f = [0.15, 0.35], [60.0, 80.0]
+    together = NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=moistures, room_temp_f=room_temps_f)
+    alone = [
+        NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=moisture, room_temp_f=temp_f)
+        for moisture, temp_f in zip(moistures, room_temps_f, strict=True)
+    ]
+    np.testing.assert_allclose(np.array(together), np.array(alone).T)
+    assert all(type(value) is np.ndarray for value in alone[0])
+    with pytest.raises(ValueError, match="moisture of 90% has no heat to spare"):
+        NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=[0.2, 0.9])

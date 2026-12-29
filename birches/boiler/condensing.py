@@ -14,6 +14,7 @@ import dataclasses
 import numpy as np
 
 from birches.boiler.base import Boiler, check_water_temp
+from birches.common.arrays import Numbers
 from birches.common.checks import check_finite, check_share
 from birches.fuel import PROPANE, Fuel, compute_flue_loss
 
@@ -58,7 +59,7 @@ class CondensingBoiler(Boiler):
     jacket_loss: float = _CONDENSING_JACKET_LOSS
     idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         super().__post_init__()
         check_water_temp(return_water_temp_f=self.return_water_temp_f, supply_water_temp_f=self.supply_water_temp_f)
         check_finite(approach_f=self.approach_f)
@@ -78,7 +79,7 @@ class CondensingBoiler(Boiler):
         """Efficiency with the burner on continuously, for water returning at return_water_temp_f."""
         return float(self.compute_steady_efficiency(self.return_water_temp_f))
 
-    def compute_steady_efficiency(self, return_water_temp_f) -> np.ndarray:
+    def compute_steady_efficiency(self, return_water_temp_f: Numbers) -> np.ndarray:
         """Computes the efficiency with the burner on, for water returning at any temperature.
 
         Args:

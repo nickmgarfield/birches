@@ -50,6 +50,9 @@ functions of `birches/common/checks.py`, which name the attribute and its value.
 an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
 gives a missing result. Add the bad values to `tests/test_checks.py`.
 
+**The library is annotated**, and `mypy` checks it. An argument that may be one number or many is of type `Numbers`, from
+`birches/common/arrays.py`, and results are NumPy arrays even for a single number.
+
 **Docstrings say how to call the code.** They follow the Google style and give the type of each argument and result:
 `outdoor_temp_f (float | np.ndarray): Outdoor temperature.` They also name the errors that the function raises on purpose.
 Dataclasses list `Attributes:`, whose types are in the code. The main classes have an `Example:`, which
@@ -58,8 +61,9 @@ prose.
 
 ## Commits and issues
 
-GitHub runs `ruff check .`, `ruff format --check .` and all tests on every push, on each version of Python that OCHRE
-supports. It also installs the library alone on the newest version. The steps are in `.github/workflows/checks.yml`.
+GitHub runs `ruff check .`, `ruff format --check .`, `mypy` and all tests on every push, on each version of Python that
+OCHRE supports. It also installs the library alone on the newest version. The steps are in
+`.github/workflows/checks.yml`.
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
 

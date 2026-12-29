@@ -16,10 +16,12 @@ A wood stove is not a Heater, because it follows its fire instead of the load. S
 
 import dataclasses
 import enum
+from collections.abc import Sequence
 from typing import NamedTuple, Protocol
 
 import numpy as np
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_positive
 from birches.common.units import BTU_PER_KWH
 
@@ -52,10 +54,27 @@ class OperatingPoint(NamedTuple):
     fuel_btu_per_h: np.ndarray
     unmet_load_btu_per_h: np.ndarray
 
+    @classmethod
+    def from_values(
+        cls, *, heat_btu_per_h: Numbers, power_kw: Numbers, fuel_btu_per_h: Numbers, unmet_load_btu_per_h: Numbers
+    ) -> "OperatingPoint":
+        """Creates a result whose values are all arrays, also where they are single numbers.
+
+        Args:
+            heat_btu_per_h (float | np.ndarray): Heat delivered to the rooms.
+            power_kw (float | np.ndarray): Electricity used.
+            fuel_btu_per_h (float | np.ndarray): Energy content of the fuel used.
+            unmet_load_btu_per_h (float | np.ndarray): Load beyond what the heater can deliver.
+
+        Returns:
+            OperatingPoint: The values as arrays of one shape.
+        """
+        return cls(*broadcast_floats(heat_btu_per_h, power_kw, fuel_btu_per_h, unmet_load_btu_per_h))
+
     @property
     def energy_btu_per_h(self) -> np.ndarray:
         """Electricity and fuel used, together."""
-        return self.fuel_btu_per_h + self.power_kw * BTU_PER_KWH
+        return np.asarray(self.fuel_btu_per_h + self.power_kw * BTU_PER_KWH)
 
     @property
     def efficiency(self) -> np.ndarray:
@@ -87,7 +106,7 @@ class Heater(Protocol):
     def energy_source(self) -> EnergySource:
         """Main source of energy."""
 
-    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f: Numbers, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the heater can deliver to the rooms.
 
         Args:
@@ -98,7 +117,9 @@ class Heater(Protocol):
             np.ndarray: The most heat in Btu/h.
         """
 
-    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -134,7 +155,7 @@ class HeaterGroup:
     unit: Heater
     count: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(count=self.count)
 
     @property
@@ -142,7 +163,7 @@ class HeaterGroup:
         """Main source of energy."""
         return self.unit.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f: Numbers, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that the group can deliver. See Heater.
 
         Args:
@@ -152,9 +173,11 @@ class HeaterGroup:
         Returns:
             np.ndarray: The most heat of all heaters together, in Btu/h.
         """
-        return self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
+        return np.asarray(self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f))
 
-    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> OperatingPoint:
         """Computes the performance of the whole group while meeting a load.
 
         Args:
@@ -168,10 +191,22 @@ class HeaterGroup:
         one = self.unit.run_at_load(
             np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
         )
-        return OperatingPoint(*(self.count * value for value in one))
+        return OperatingPoint(*(np.asarray(self.count * value) for value in one))
 
 
-def _divide(numerator, denominator) -> np.ndarray:
+class ZoneHeater(NamedTuple):
+    """A heater and the zones of a house that it heats, for HouseSimulation.
+
+    Attributes:
+        heater: The heater.
+        zones: Indices of the zones, in the order of the building.
+    """
+
+    heater: Heater
+    zones: Sequence[int]
+
+
+def _divide(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     """Divides where the denominator is positive, and returns NaN elsewhere."""
-    numerator, denominator = np.broadcast_arrays(np.asarray(numerator, dtype=float), denominator)
+    numerator, denominator = broadcast_floats(numerator, denominator)
     return np.divide(numerator, denominator, out=np.full(numerator.shape, np.nan), where=denominator > 0)

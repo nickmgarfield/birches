@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.common.arrays import Numbers
 from birches.common.checks import check_not_negative
 from birches.common.units import BTU_PER_MMBTU, LB_PER_KG
 from birches.heater import EnergySource
@@ -105,8 +106,8 @@ def compute_wood_carbon_share(wood_carbon: WoodCarbon, regrowth_years: float = T
 
 def compute_emissions(
     energy_source: EnergySource,
-    fuel_btu,
-    electricity_kwh=0.0,
+    fuel_btu: Numbers,
+    electricity_kwh: Numbers = 0.0,
     *,
     grid_lb_per_kwh: float = NEW_ENGLAND_GRID_LB_PER_KWH,
     wood_carbon: WoodCarbon = WoodCarbon.REGROWTH,

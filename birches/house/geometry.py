@@ -11,6 +11,7 @@ Typical usage example:
 import math
 from typing import NamedTuple
 
+from birches.common.checks import get_known
 from birches.house.building import FoundationType, OpeningType, Side, WindowType, Zone
 
 # ASSUMED: pitch of the roof.
@@ -23,7 +24,7 @@ class SurfaceAreas(NamedTuple):
     Attributes:
         walls_ft2: Outdoor walls without their windows and doors.
         windows_by_side_ft2: Windows on each side. Those whose side is unknown count as spread over all sides.
-        windows_by_glazing_ft2: The same windows by their kind or U-value.
+        windows_by_glazing_ft2: The same windows by their kind or U-value, or None where that is unknown.
         doors_ft2: Outdoor doors.
         shared_wall_ft2: Wall between this zone and a heated neighbor.
         ceiling_ft2: Ceiling below the attic, as large as the lowest floor.
@@ -35,7 +36,7 @@ class SurfaceAreas(NamedTuple):
 
     walls_ft2: float
     windows_by_side_ft2: dict[Side, float]
-    windows_by_glazing_ft2: tuple[tuple[WindowType | float, float], ...]
+    windows_by_glazing_ft2: tuple[tuple[WindowType | float | None, float], ...]
     doors_ft2: float
     shared_wall_ft2: float
     ceiling_ft2: float
@@ -76,7 +77,9 @@ def compute_surface_areas(zone: Zone) -> SurfaceAreas:
             rises above the neighbor than there is.
 
     Example:
-        >>> zone = Zone("house", width_ft=20, length_ft=30, stories=1, ceiling_height_ft=8)
+        >>> from birches.house import FoundationConstruction
+        >>> slab = FoundationConstruction(FoundationType.SLAB)
+        >>> zone = Zone("house", width_ft=20, length_ft=30, stories=1, ceiling_height_ft=8, foundation=slab)
         >>> compute_surface_areas(zone).walls_ft2
         800.0
     """
@@ -102,9 +105,11 @@ def compute_surface_areas(zone: Zone) -> SurfaceAreas:
             f"wall that it shares, which is {zone.shared_wall_ft * zone.height_ft:g} ft2."
         )
     foundation_wall_ft2 = rim_ft2 = 0.0
-    if zone.foundation.kind is not FoundationType.SLAB:
-        foundation_wall_ft2 = zone.exposed_perimeter_ft * (zone.foundation.depth_ft or 0.0)
-        rim_ft2 = zone.exposed_perimeter_ft * (zone.foundation.floor_height_ft or 0.0)
+    if get_known(zone.foundation.kind, f"foundation.kind of the {zone.name}") is not FoundationType.SLAB:
+        depth_ft = get_known(zone.foundation.depth_ft, f"foundation.depth_ft of the {zone.name}")
+        height_ft = get_known(zone.foundation.floor_height_ft, f"foundation.floor_height_ft of the {zone.name}")
+        foundation_wall_ft2 = zone.exposed_perimeter_ft * depth_ft
+        rim_ft2 = zone.exposed_perimeter_ft * height_ft
     return SurfaceAreas(
         walls_ft2=walls_ft2,
         windows_by_side_ft2=by_side,
@@ -120,4 +125,7 @@ def compute_surface_areas(zone: Zone) -> SurfaceAreas:
 
 
 def _get_width(zone: Zone) -> float:
-    return min(zone.width_ft, zone.length_ft)
+    return min(
+        get_known(zone.width_ft, f"width_ft of the {zone.name}"),
+        get_known(zone.length_ft, f"length_ft of the {zone.name}"),
+    )

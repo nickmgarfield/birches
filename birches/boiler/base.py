@@ -10,6 +10,7 @@ import dataclasses
 
 import numpy as np
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_not_negative, check_positive
 from birches.fuel import Fuel
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
@@ -73,7 +74,7 @@ class Boiler(abc.ABC):
     hot_water_load_btu_per_h: float = 0.0
     water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(
             nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
             baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
@@ -113,7 +114,9 @@ class Boiler(abc.ABC):
         """Main source of energy."""
         return self.fuel.source
 
-    def compute_max_heat(self, outdoor_temp_f=None, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(
+        self, outdoor_temp_f: Numbers | None = None, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
         """Computes the most heat for the rooms, which hot water or the baseboards may limit.
 
         Args:
@@ -123,12 +126,17 @@ class Boiler(abc.ABC):
         Returns:
             np.ndarray: The most heat in Btu/h.
         """
-        room_temp_f, _ = np.broadcast_arrays(np.asarray(room_temp_f, dtype=float), outdoor_temp_f)
-        return np.minimum(
-            self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h, self._compute_emitted_heat(room_temp_f)
-        )
+        room_temps_f, _ = broadcast_floats(room_temp_f, 0.0 if outdoor_temp_f is None else outdoor_temp_f)
+        spare_heat_btu_per_h = self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h
+        return np.asarray(np.minimum(spare_heat_btu_per_h, self._compute_emitted_heat(room_temps_f)))
 
-    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(
+        self,
+        load_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers | None = None,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+    ) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
@@ -144,8 +152,8 @@ class Boiler(abc.ABC):
         Raises:
             ValueError: A load is negative.
         """
-        load_btu_per_h, room_temp_f, _ = np.broadcast_arrays(
-            np.asarray(load_btu_per_h, dtype=float), np.asarray(room_temp_f, dtype=float), outdoor_temp_f
+        load_btu_per_h, room_temp_f, _ = broadcast_floats(
+            load_btu_per_h, room_temp_f, 0.0 if outdoor_temp_f is None else outdoor_temp_f
         )
         if np.any(load_btu_per_h < 0):
             raise ValueError("Loads must not be negative.")
@@ -158,14 +166,14 @@ class Boiler(abc.ABC):
         circulator_on_fraction = np.where(load_btu_per_h > 0, 1.0, 0.0)
         can_satisfy = load_btu_per_h < emitted_btu_per_h
         np.divide(load_btu_per_h, emitted_btu_per_h, out=circulator_on_fraction, where=can_satisfy)
-        return OperatingPoint(
+        return OperatingPoint.from_values(
             heat_btu_per_h=heat_btu_per_h,
             power_kw=fuel_fraction * self.burner_power_kw + circulator_on_fraction * self.circulator_power_kw,
             fuel_btu_per_h=fuel_fraction * self.nominal_fuel_btu_per_h,
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
 
-    def _compute_emitted_heat(self, room_temp_f) -> np.ndarray:
+    def _compute_emitted_heat(self, room_temp_f: np.ndarray) -> np.ndarray:
         """Computes the heat that the baseboards emit while water circulates."""
         if self.baseboard_rating_btu_per_h is None:
             return np.full(np.shape(room_temp_f), self.nominal_heat_btu_per_h)
@@ -175,7 +183,7 @@ class Boiler(abc.ABC):
         rated_heat_btu_per_h = self.baseboard_rating_btu_per_h / _BASEBOARD_HEATING_EFFECT
         return rated_heat_btu_per_h * relative_difference**_BASEBOARD_TEMP_EXPONENT
 
-    def _compute_fuel_fraction(self, heat_fraction, room_temp_f) -> np.ndarray:
+    def _compute_fuel_fraction(self, heat_fraction: np.ndarray, room_temp_f: np.ndarray | float) -> np.ndarray:
         """Computes fuel use from heat output, both as fractions of their values with the burner on continuously."""
         # The idle loss was measured against the hottest water in the boiler, so it is scaled by it too.
         temp_factor = (
@@ -186,7 +194,7 @@ class Boiler(abc.ABC):
         return heat_fraction + self.idle_loss_fraction * temp_factor * (1 - heat_fraction)
 
 
-def check_water_temp(**temps_f) -> None:
+def check_water_temp(**temps_f: float) -> None:
     """Checks that the water of a boiler neither freezes nor boils.
 
     Args:

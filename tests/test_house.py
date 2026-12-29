@@ -11,6 +11,7 @@ import pytest
 
 from birches.electric_heater import ElectricHeater
 from birches.heat_pump import HeatPump
+from birches.heater import ZoneHeater
 from birches.house import (
     AtticConstruction,
     Building,
@@ -169,7 +170,7 @@ def test_small_heat_pump_lets_the_house_cool():
     building = Building((ZONE,), air_changes_at_50_pa=LEAKAGE)
     results = []
     for size in (12_000, 60_000):
-        heaters = [(HeatPump(size), [0])]
+        heaters = [ZoneHeater(HeatPump(size), [0])]
         house = HouseSimulation(building, Site.from_constant_weather(0, hour_count=100), heaters=heaters)
         house.warm_up(48)
         results.append(house.run_hours(np.full((1, 24), 68.0)))
@@ -234,8 +235,8 @@ def _run_house(zones, heaters, setting_f=68.0, outdoor_temp_f=0.0, warmup_h=48, 
 
 def test_backup_supplies_what_the_first_heater_cannot():
     primary, backup = ElectricHeater(12_000), ElectricHeater(100_000)
-    together = _run_house((ZONE,), [(primary, [0]), (backup, [0])])
-    alone = _run_house((ZONE,), [(backup, [0])])
+    together = _run_house((ZONE,), [ZoneHeater(primary, [0]), ZoneHeater(backup, [0])])
+    alone = _run_house((ZONE,), [ZoneHeater(backup, [0])])
     assert together.heat_btu_per_h == pytest.approx(alone.heat_btu_per_h)
     assert together.equipment.heat_btu_per_h.sum(axis=0) == pytest.approx(together.heat_btu_per_h[0])
     assert together.equipment.heat_btu_per_h[0] == pytest.approx(12_000)
@@ -243,13 +244,15 @@ def test_backup_supplies_what_the_first_heater_cannot():
 
 
 def test_heater_shares_its_heat_between_zones():
-    result = _run_house((ZONE, OTHER_ZONE), [(ElectricHeater(10_000), [0, 1]), (ElectricHeater(4_000), [1])])
+    result = _run_house(
+        (ZONE, OTHER_ZONE), [ZoneHeater(ElectricHeater(10_000), [0, 1]), ZoneHeater(ElectricHeater(4_000), [1])]
+    )
     assert result.equipment.heat_btu_per_h.sum() == pytest.approx(result.heat_btu_per_h.sum())
     assert np.all(result.heat_btu_per_h[1] > result.heat_btu_per_h[0]) and result.unmet_load_btu_per_h.min() > 0
 
 
 def test_zone_without_a_heater_gets_no_heat():
-    result = _run_house((ZONE, OTHER_ZONE), [(ElectricHeater(100_000), [0])])
+    result = _run_house((ZONE, OTHER_ZONE), [ZoneHeater(ElectricHeater(100_000), [0])])
     assert result.unmet_load_btu_per_h[0].max() < 1 and result.heat_btu_per_h[1].max() == 0
     assert result.unmet_load_btu_per_h[1].min() > 0 and result.room_temp_f[1, -1] < result.room_temp_f[0, -1] - 10
 
@@ -261,7 +264,7 @@ def test_unlimited_heat_is_only_for_houses_without_equipment():
 
 def test_heater_for_a_missing_zone_is_rejected():
     with pytest.raises(ValueError, match="zones from 0 to 0"):
-        _run_house((ZONE,), [(ElectricHeater(1_000), [1])])
+        _run_house((ZONE,), [ZoneHeater(ElectricHeater(1_000), [1])])
 
 
 @pytest.mark.parametrize(
@@ -318,7 +321,8 @@ def test_running_past_the_end_of_the_weather_is_explained():
 
 def test_heat_pump_is_more_efficient_in_a_cool_house():
     cool, warm = (
-        _run_house((ZONE,), [(HeatPump(60_000), [0])], setting_f=value, outdoor_temp_f=30.0) for value in (58.0, 72.0)
+        _run_house((ZONE,), [ZoneHeater(HeatPump(60_000), [0])], setting_f=value, outdoor_temp_f=30.0)
+        for value in (58.0, 72.0)
     )
     expected = HeatPump(60_000).run_at_load(cool.heat_btu_per_h[0], outdoor_temp_f=30.0, room_temp_f=58.0)
     assert cool.equipment.power_kw[0] == pytest.approx(expected.power_kw, rel=0.01)

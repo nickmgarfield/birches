@@ -9,6 +9,8 @@ import json
 
 import numpy as np
 
+from birches.common.arrays import Numbers
+
 SUPERHEAT_F = 9.0
 SUBCOOLING_F = 9.0
 EVAPORATING_RANGE_F = (-67.0, 77.0)
@@ -28,7 +30,7 @@ def _load_coefficients() -> dict[str, np.ndarray]:
 _COEFFICIENTS = _load_coefficients()
 
 
-def compute_saturation_pressure(temp_f):
+def compute_saturation_pressure(temp_f: Numbers) -> np.ndarray:
     """Computes the saturation pressure.
 
     Args:
@@ -40,7 +42,7 @@ def compute_saturation_pressure(temp_f):
     return np.exp(np.polyval(_COEFFICIENTS["log_pressure"], temp_f))
 
 
-def compute_suction_density(evaporating_temp_f):
+def compute_suction_density(evaporating_temp_f: Numbers) -> np.ndarray:
     """Computes the density of the vapor that enters the compressor.
 
     Args:
@@ -52,7 +54,7 @@ def compute_suction_density(evaporating_temp_f):
     return np.exp(np.polyval(_COEFFICIENTS["log_suction_density"], evaporating_temp_f))
 
 
-def compute_suction_enthalpy(evaporating_temp_f):
+def compute_suction_enthalpy(evaporating_temp_f: Numbers) -> np.ndarray:
     """Computes the enthalpy of the vapor that enters the compressor.
 
     Args:
@@ -64,7 +66,7 @@ def compute_suction_enthalpy(evaporating_temp_f):
     return np.polyval(_COEFFICIENTS["suction_enthalpy"], evaporating_temp_f)
 
 
-def compute_liquid_enthalpy(condensing_temp_f):
+def compute_liquid_enthalpy(condensing_temp_f: Numbers) -> np.ndarray:
     """Computes the enthalpy of the liquid that leaves the condenser.
 
     Args:
@@ -76,7 +78,7 @@ def compute_liquid_enthalpy(condensing_temp_f):
     return np.polyval(_COEFFICIENTS["liquid_enthalpy"], condensing_temp_f)
 
 
-def compute_isentropic_work(evaporating_temp_f, condensing_temp_f):
+def compute_isentropic_work(evaporating_temp_f: Numbers, condensing_temp_f: Numbers) -> np.ndarray:
     """Computes the ideal work of compression.
 
     Args:
@@ -90,7 +92,7 @@ def compute_isentropic_work(evaporating_temp_f, condensing_temp_f):
     return np.maximum(terms @ _COEFFICIENTS["isentropic_work"], 0)
 
 
-def compute_work_terms(evaporating_temp_f, condensing_temp_f):
+def compute_work_terms(evaporating_temp_f: Numbers, condensing_temp_f: Numbers) -> np.ndarray:
     """Computes the terms of the polynomial for the ideal work: every product of powers up to its order.
 
     Args:

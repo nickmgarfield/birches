@@ -68,3 +68,16 @@ def test_wall_above_a_lower_neighbor_faces_the_outdoors():
 def test_slab_has_no_foundation_wall():
     areas = compute_surface_areas(dataclasses.replace(ZONE, foundation=FoundationConstruction(FoundationType.SLAB)))
     assert areas.foundation_wall_ft2 == areas.rim_ft2 == 0
+
+
+@pytest.mark.parametrize(
+    ("changes", "name"),
+    [
+        ({"length_ft": None}, "length_ft"),
+        ({"ceiling_height_ft": None}, "ceiling_height_ft"),
+        ({"foundation": FoundationConstruction(FoundationType.HEATED_BASEMENT, floor_height_ft=1)}, "depth_ft"),
+    ],
+)
+def test_unknown_dimensions_are_named(changes, name):
+    with pytest.raises(ValueError, match=name):
+        compute_surface_areas(dataclasses.replace(ZONE, **changes))

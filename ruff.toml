@@ -3,12 +3,15 @@ target-version = "py311"
 extend-exclude = [".claude"]
 
 [lint]
-select = ["E", "F", "I", "N", "D", "UP", "B"]
-ignore = ["E402", "D105", "D107"]
+select = ["E", "F", "I", "N", "D", "UP", "B", "ANN"]
+# typing.Any is right for what a file may hold.
+ignore = ["E402", "D105", "D107", "ANN401"]
 pydocstyle.convention = "google"
 
 [format]
 skip-magic-trailing-comma = true
 
 [lint.per-file-ignores]
-"tests/*" = ["D103"]
+"tests/*" = ["D103", "ANN"]
+# The library is annotated. The programs state the types in their docstrings.
+"{comparison,heating,studies,docs}/*" = ["ANN"]

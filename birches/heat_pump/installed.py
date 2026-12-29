@@ -19,6 +19,7 @@ import enum
 
 import numpy as np
 
+from birches.common.arrays import Numbers
 from birches.common.checks import check_positive
 from birches.heat_pump.laboratory import HeatPump
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
@@ -47,7 +48,7 @@ FACTOR_TEMPS_F = (6.2, 16.2, 25.4, 34.2, 46.3)
 TEMPERATURE_FACTORS = (1.10, 1.05, 1.0, 0.97, 0.83)
 
 
-def compute_temperature_factor(outdoor_temp_f) -> np.ndarray:
+def compute_temperature_factor(outdoor_temp_f: Numbers) -> np.ndarray:
     """Computes how much better or worse the field factor is than at 25 F.
 
     Args:
@@ -77,7 +78,7 @@ class InstalledHeatPump:
     heat_pump: HeatPump
     field_factor: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(field_factor=self.field_factor)
 
     @classmethod
@@ -106,7 +107,7 @@ class InstalledHeatPump:
         """Main source of energy."""
         return self.heat_pump.energy_source
 
-    def compute_max_heat(self, outdoor_temp_f, *, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f: Numbers, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the unit can deliver, which is that of the laboratory model.
 
         Args:
@@ -118,7 +119,9 @@ class InstalledHeatPump:
         """
         return self.heat_pump.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
 
-    def run_at_load(self, load_btu_per_h, *, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
         Args:
@@ -132,4 +135,4 @@ class InstalledHeatPump:
         """
         laboratory = self.heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
         factor = self.field_factor * compute_temperature_factor(outdoor_temp_f)
-        return laboratory._replace(power_kw=laboratory.power_kw / factor)
+        return laboratory._replace(power_kw=np.asarray(laboratory.power_kw / factor))

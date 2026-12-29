@@ -86,7 +86,14 @@ def test_refrigerant_polynomials_match_coolprop():
 
 def test_solution_satisfies_the_cycle_equations():
     heat_fraction, outdoor_temp_f, room_temp_f, air_capacity_rate = 0.5, 14.0, 70.0, 0.028
-    result = cycle.solve_cycle(GENERIC_CONSTANTS, heat_fraction, outdoor_temp_f, room_temp_f, 1.0, air_capacity_rate)
+    result = cycle.solve_cycle(
+        GENERIC_CONSTANTS,
+        heat_fraction=heat_fraction,
+        outdoor_temp_f=outdoor_temp_f,
+        room_temp_f=room_temp_f,
+        airflow_fraction=1.0,
+        air_capacity_rate=air_capacity_rate,
+    )
     work = result.power_fraction - GENERIC_CONSTANTS.standby_power
 
     # Repeat the calculation by hand, starting from the solution.
@@ -114,7 +121,14 @@ def test_solver_converges_for_unusual_units_and_weather():
         variation = 2 * GENERIC_LOG_SPREAD * random.normal(size=6)
         constants = cycle.HeatPumpConstants(*np.exp(np.log(GENERIC_CONSTANTS) + variation))
         varied_weather, fixed_weather = (
-            cycle.solve_cycle(constants, heat_fractions, temp_f, 70.0, 1.0, TYPICAL_AIR_CAPACITY_RATE)
+            cycle.solve_cycle(
+                constants,
+                heat_fraction=heat_fractions,
+                outdoor_temp_f=temp_f,
+                room_temp_f=70.0,
+                airflow_fraction=1.0,
+                air_capacity_rate=TYPICAL_AIR_CAPACITY_RATE,
+            )
             for temp_f in (outdoor_temps_f, -4.0)
         )
         assert np.all(np.isfinite(varied_weather.power_fraction))

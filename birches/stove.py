@@ -27,6 +27,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy import optimize
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.common.units import FAHRENHEIT_TO_RANKINE
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource
@@ -89,7 +90,7 @@ class StoveOperatingPoint(NamedTuple):
     @property
     def efficiency(self) -> np.ndarray:
         """Heat that reaches the room divided by the energy in the wood."""
-        return self.heat_btu_per_h / self.fuel_btu_per_h
+        return np.asarray(self.heat_btu_per_h / self.fuel_btu_per_h)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -113,7 +114,7 @@ class WoodStove:
     clean_chemical_loss: float
     smolder_chemical_loss: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(flue_leak_lb_per_h=self.flue_leak_lb_per_h, flue_gas_lb_per_lb=self.flue_gas_lb_per_lb)
         if self.flue_leak_lb_per_h + self.flue_gas_lb_per_lb == 0:
             raise ValueError("A stove needs some flue gas.")
@@ -155,21 +156,21 @@ class WoodStove:
         Raises:
             ValueError: The runs do not match, have impossible values or all have the same burn rate.
         """
-        burn_rates, air_fuel_ratios, combustion_efficiencies = (
+        burn_rates, air_ratios, efficiencies = (
             np.asarray(values, dtype=float)
             for values in (dry_burn_rates_lb_per_h, air_fuel_ratios, combustion_efficiencies)
         )
-        if not burn_rates.shape == air_fuel_ratios.shape == combustion_efficiencies.shape or burn_rates.ndim != 1:
+        if not burn_rates.shape == air_ratios.shape == efficiencies.shape or burn_rates.ndim != 1:
             raise ValueError("Each run needs a burn rate, an air-fuel ratio and a combustion efficiency.")
-        check_positive(dry_burn_rates_lb_per_h=burn_rates, air_fuel_ratios=air_fuel_ratios)
-        if not np.all((combustion_efficiencies > 0) & (combustion_efficiencies <= 1)):
+        check_positive(dry_burn_rates_lb_per_h=burn_rates, air_fuel_ratios=air_ratios)
+        if not np.all((efficiencies > 0) & (efficiencies <= 1)):
             raise ValueError("combustion_efficiencies must be fractions above 0 and at most 1, such as 0.95.")
         if len(set(burn_rates)) < 2:
             raise ValueError("At least two runs with different burn rates are needed.")
-        flue_flows_lb_per_h = (air_fuel_ratios + 1) * burn_rates  # The wood itself becomes gas.
+        flue_flows_lb_per_h = (air_ratios + 1) * burn_rates  # The wood itself becomes gas.
         line = np.column_stack([np.ones_like(burn_rates), burn_rates])
         leak, slope = optimize.nnls(line, flue_flows_lb_per_h)[0]
-        return cls(float(leak), float(slope), 1 - float(np.mean(combustion_efficiencies)), 0.0)
+        return cls(float(leak), float(slope), 1 - float(np.mean(efficiencies)), 0.0)
 
     @property
     def energy_source(self) -> EnergySource:
@@ -177,14 +178,18 @@ class WoodStove:
         return EnergySource.WOOD
 
     def run_at_burn_rate(
-        self, dry_burn_rate_lb_per_h, *, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
+        self,
+        dry_burn_rate_lb_per_h: Numbers,
+        *,
+        wood_moisture: Numbers = 0.18,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
     ) -> StoveOperatingPoint:
         """Computes performance at a steady burn rate.
 
         Args:
             dry_burn_rate_lb_per_h (float | np.ndarray): Wood burned per hour, without its water. Must be positive.
-            wood_moisture (float): Share of the wood's total weight that is water.
-            room_temp_f (float): Room temperature.
+            wood_moisture (float | np.ndarray): Share of the wood's total weight that is water.
+            room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
             StoveOperatingPoint: Performance averaged over a load of wood.
@@ -193,19 +198,19 @@ class WoodStove:
             ValueError: A burn rate is not positive, or the wood is too wet to burn.
         """
         check_finite(room_temp_f=room_temp_f)
-        burn_rate = np.asarray(dry_burn_rate_lb_per_h, dtype=float)
+        burn_rate, moisture, room_temp_f = broadcast_floats(dry_burn_rate_lb_per_h, wood_moisture, room_temp_f)
         if np.any(burn_rate <= 0):
             raise ValueError("dry_burn_rate_lb_per_h must be positive.")
-        if not 0 <= wood_moisture < 1:
+        if not np.all((moisture >= 0) & (moisture < 1)):
             raise ValueError("wood_moisture must be at least 0 and below 1.")
         chemical_loss = self.clean_chemical_loss + self.smolder_chemical_loss * np.exp(
             -burn_rate / SMOLDER_BURN_RATE_LB_PER_H
         )
-        latent_loss = compute_latent_loss(wood_moisture)
-        if np.any(chemical_loss + latent_loss >= 1):
-            raise ValueError(f"Wood with a moisture of {wood_moisture:.0%} has no heat to spare.")
+        latent_loss = compute_latent_loss(moisture)
+        if np.any(is_too_wet := chemical_loss + latent_loss >= 1):
+            raise ValueError(f"Wood with a moisture of {moisture[is_too_wet].min():.0%} has no heat to spare.")
         flue_flow_lb_per_h = self.flue_leak_lb_per_h + self.flue_gas_lb_per_lb * burn_rate
-        flue_capacity_btu_per_h_per_f = compute_flue_capacity(burn_rate, flue_flow_lb_per_h, wood_moisture)
+        flue_capacity_btu_per_h_per_f = compute_flue_capacity(burn_rate, flue_flow_lb_per_h, moisture)
 
         # The stove acts as a heat exchanger between the flue gas and a room at constant temperature.
         transfer_units = compute_conductance(flue_flow_lb_per_h) / flue_capacity_btu_per_h_per_f
@@ -213,14 +218,15 @@ class WoodStove:
         sensible_loss = sensible_heat * np.exp(-transfer_units)
         efficiency = sensible_heat - sensible_loss
         fuel_btu_per_h = burn_rate * WOOD_HEATING_VALUE_BTU_PER_LB
+        flue_temp_f = room_temp_f + sensible_loss * fuel_btu_per_h / flue_capacity_btu_per_h_per_f
         return StoveOperatingPoint(
-            heat_btu_per_h=efficiency * fuel_btu_per_h,
-            fuel_btu_per_h=fuel_btu_per_h,
-            chemical_loss=chemical_loss,
-            latent_loss=np.broadcast_to(latent_loss, burn_rate.shape),
-            sensible_loss=sensible_loss,
-            flue_temp_f=room_temp_f + sensible_loss * fuel_btu_per_h / flue_capacity_btu_per_h_per_f,
-            flue_flow_lb_per_h=flue_flow_lb_per_h,
+            heat_btu_per_h=np.asarray(efficiency * fuel_btu_per_h),
+            fuel_btu_per_h=np.asarray(fuel_btu_per_h),
+            chemical_loss=np.asarray(chemical_loss),
+            latent_loss=np.asarray(latent_loss),
+            sensible_loss=np.asarray(sensible_loss),
+            flue_temp_f=np.asarray(flue_temp_f),
+            flue_flow_lb_per_h=np.asarray(flue_flow_lb_per_h),
         )
 
 
@@ -275,7 +281,7 @@ class InstalledWoodStove:
     stove: WoodStove
     home_factor: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(home_factor=self.home_factor)
 
     @classmethod
@@ -298,14 +304,18 @@ class InstalledWoodStove:
         return self.stove.energy_source
 
     def run_at_burn_rate(
-        self, dry_burn_rate_lb_per_h, *, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
+        self,
+        dry_burn_rate_lb_per_h: Numbers,
+        *,
+        wood_moisture: Numbers = 0.18,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
     ) -> StoveOperatingPoint:
         """Computes performance at a steady burn rate. See WoodStove.run_at_burn_rate().
 
         Args:
             dry_burn_rate_lb_per_h (float | np.ndarray): Wood burned per hour, without its water. Must be positive.
-            wood_moisture (float): Share of the wood's total weight that is water.
-            room_temp_f (float): Room temperature.
+            wood_moisture (float | np.ndarray): Share of the wood's total weight that is water.
+            room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
             StoveOperatingPoint: That of the laboratory model, with less heat for the room.
@@ -313,15 +323,15 @@ class InstalledWoodStove:
         laboratory = self.stove.run_at_burn_rate(
             dry_burn_rate_lb_per_h, wood_moisture=wood_moisture, room_temp_f=room_temp_f
         )
-        return laboratory._replace(heat_btu_per_h=self.home_factor * laboratory.heat_btu_per_h)
+        return laboratory._replace(heat_btu_per_h=np.asarray(self.home_factor * laboratory.heat_btu_per_h))
 
 
-def _compute_flue_water(wood_moisture) -> np.ndarray:
+def _compute_flue_water(wood_moisture: Numbers) -> np.ndarray:
     """Computes the water in the flue gas in lb per lb of dry wood: that in the wood and that from its hydrogen."""
     return WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
 
 
-def compute_latent_loss(wood_moisture) -> np.ndarray:
+def compute_latent_loss(wood_moisture: Numbers) -> np.ndarray:
     """Computes the share of the wood's energy that leaves as water vapor.
 
     Args:
@@ -333,7 +343,9 @@ def compute_latent_loss(wood_moisture) -> np.ndarray:
     return _compute_flue_water(wood_moisture) * _LATENT_HEAT_BTU_PER_LB / WOOD_HEATING_VALUE_BTU_PER_LB
 
 
-def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moisture) -> np.ndarray:
+def compute_flue_capacity(
+    dry_burn_rate_lb_per_h: Numbers, flue_flow_lb_per_h: Numbers, wood_moisture: Numbers
+) -> np.ndarray:
     """Computes the heat capacity flow of the flue gas and its water vapor, in Btu/h per F.
 
     Args:
@@ -345,12 +357,12 @@ def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moist
         np.ndarray: Heat capacity flow in Btu/h per F.
     """
     return (
-        flue_flow_lb_per_h * _DRY_FLUE_GAS_CAPACITY_BTU_PER_LB_F
-        + dry_burn_rate_lb_per_h * _compute_flue_water(wood_moisture) * _WATER_VAPOR_CAPACITY_BTU_PER_LB_F
+        np.asarray(flue_flow_lb_per_h) * _DRY_FLUE_GAS_CAPACITY_BTU_PER_LB_F
+        + np.asarray(dry_burn_rate_lb_per_h) * _compute_flue_water(wood_moisture) * _WATER_VAPOR_CAPACITY_BTU_PER_LB_F
     )
 
 
-def compute_conductance(flue_flow_lb_per_h) -> np.ndarray:
+def compute_conductance(flue_flow_lb_per_h: Numbers) -> np.ndarray:
     """Computes the heat transfer from the fire to the room per degree, in Btu/h per F.
 
     Args:
@@ -362,7 +374,7 @@ def compute_conductance(flue_flow_lb_per_h) -> np.ndarray:
     return CONDUCTANCE_COEFFICIENT * np.power(flue_flow_lb_per_h, CONDUCTANCE_EXPONENT)
 
 
-def compute_surface_heat_flux(surface_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+def compute_surface_heat_flux(surface_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
     """Computes the heat that a hot surface gives a room, by radiation and natural convection.
 
     Args:

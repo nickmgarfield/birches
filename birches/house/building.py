@@ -115,7 +115,7 @@ class WallConstruction:
     stud_depth_in: float | None = None
     foam_board_r: float = 0.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(cavity_r=self.cavity_r, foam_board_r=self.foam_board_r)
         check_positive(stud_depth_in=self.stud_depth_in)
 
@@ -130,7 +130,7 @@ class AtticConstruction:
 
     insulation_r: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(insulation_r=self.insulation_r)
 
 
@@ -153,7 +153,7 @@ class FoundationConstruction:
     wall_r: float | None = None
     floor_insulation_r: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(
             floor_height_ft=self.floor_height_ft,
             depth_ft=self.depth_ft,
@@ -186,7 +186,7 @@ class Opening:
     along_ft: records.Signed | None = None
     bottom_ft: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not (self.width_ft > 0 and self.height_ft > 0):
             raise ValueError("Windows and doors need a width and a height.")
         check_positive(width_ft=self.width_ft, height_ft=self.height_ft, count=self.count)
@@ -212,7 +212,7 @@ class UnlistedWindows:
     wall_share: float = 0.0
     window_share: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_share(wall_share=self.wall_share, window_share=self.window_share)
 
     @property
@@ -222,9 +222,11 @@ class UnlistedWindows:
         Raises:
             ValueError: window_share is unknown.
         """
-        if self.wall_share and self.window_share is None:
+        if not self.wall_share:
+            return 0.0
+        if self.window_share is None:
             raise ValueError("The unlisted windows need a window_share.")
-        return self.wall_share * self.window_share if self.wall_share else 0.0
+        return self.wall_share * self.window_share
 
 
 @dataclasses.dataclass(frozen=True)
@@ -266,7 +268,7 @@ class Zone:
     unlisted_windows: UnlistedWindows = UnlistedWindows()
     metered_ua_btu_per_h_per_f: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(
             width_ft=self.width_ft,
             length_ft=self.length_ft,
@@ -282,37 +284,37 @@ class Zone:
     @property
     def footprint_ft2(self) -> float:
         """Area covered on the ground."""
-        self._check_known("footprint_ft2", "width_ft", "length_ft")
-        return self.width_ft * self.length_ft
+        width_ft, length_ft = self._get_known("footprint_ft2", "width_ft", "length_ft")
+        return width_ft * length_ft
 
     @property
     def floor_area_ft2(self) -> float:
         """Heated floor area of all stories."""
-        self._check_known("floor_area_ft2", "stories", "width_ft", "length_ft")
-        return self.stories * self.footprint_ft2
+        stories, width_ft, length_ft = self._get_known("floor_area_ft2", "stories", "width_ft", "length_ft")
+        return stories * (width_ft * length_ft)
 
     @property
     def volume_ft3(self) -> float:
         """Volume of the rooms."""
-        self._check_known("volume_ft3", "stories", "width_ft", "length_ft", "ceiling_height_ft")
-        return self.floor_area_ft2 * self.ceiling_height_ft
+        *_, ceiling_height_ft = self._get_known("volume_ft3", "stories", "width_ft", "length_ft", "ceiling_height_ft")
+        return self.floor_area_ft2 * ceiling_height_ft
 
     @property
     def height_ft(self) -> float:
         """Height from the lowest floor to the highest ceiling."""
-        self._check_known("height_ft", "stories", "ceiling_height_ft")
-        return self.stories * (self.ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
+        stories, ceiling_height_ft = self._get_known("height_ft", "stories", "ceiling_height_ft")
+        return stories * (ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
 
     @property
     def exposed_perimeter_ft(self) -> float:
         """Length of the walls that face the outdoors."""
-        self._check_known("exposed_perimeter_ft", "width_ft", "length_ft")
-        return 2 * (self.width_ft + self.length_ft) - self.shared_wall_ft
+        width_ft, length_ft = self._get_known("exposed_perimeter_ft", "width_ft", "length_ft")
+        return 2 * (width_ft + length_ft) - self.shared_wall_ft
 
     @property
     def gross_wall_area_ft2(self) -> float:
         """Area of the walls that face the outdoors, with windows and doors."""
-        self._check_known("gross_wall_area_ft2", "stories", "width_ft", "length_ft", "ceiling_height_ft")
+        self._get_known("gross_wall_area_ft2", "stories", "width_ft", "length_ft", "ceiling_height_ft")
         return self.exposed_perimeter_ft * self.height_ft + self.wall_above_neighbor_ft2
 
     @property
@@ -350,10 +352,11 @@ class Zone:
                 unneeded.add("glazing")
         return [path for path in records.find_unknowns(self) if path not in unneeded]
 
-    def _check_known(self, quantity: str, *names: str) -> None:
-        """Raises ValueError if an attribute that a quantity depends on is unknown."""
+    def _get_known(self, quantity: str, *names: str) -> tuple[float, ...]:
+        """Returns the attributes that a quantity depends on, or raises ValueError if any of them is unknown."""
         if unknowns := [name for name in names if getattr(self, name) is None]:
             raise ValueError(f"The {quantity} of the {self.name} needs {' and '.join(unknowns)}, which is unknown.")
+        return tuple(getattr(self, name) for name in names)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -380,7 +383,7 @@ class Building:
     air_changes_at_50_pa: float | None = None
     sealed_leak_share: float = 0.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if len({zone.name for zone in self.zones}) < len(self.zones):
             raise ValueError("Each zone needs a name of its own.")
         if self.year_built is not None and not _EARLIEST_YEAR <= self.year_built <= _LATEST_YEAR:
@@ -442,7 +445,8 @@ class Building:
     def metered_ua_btu_per_h_per_f(self) -> float | None:
         """Heat loss of the whole house derived from the energy used, or None if it is unknown for a zone."""
         values = [zone.metered_ua_btu_per_h_per_f for zone in self.zones]
-        return sum(values) if values and None not in values else None
+        known = [value for value in values if value is not None]
+        return sum(known) if known and len(known) == len(values) else None
 
     def fill_unknowns(self, guess: "Building") -> "Building":
         """Takes each unknown attribute from another building with the same zones. Known ones stay.

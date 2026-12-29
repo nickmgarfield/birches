@@ -124,3 +124,12 @@ def test_temperatures_cannot_be_mistaken_for_loads():
 def test_fractional_group_is_a_larger_heater():
     group, larger = HeaterGroup(ElectricHeater(5_000), 1.5), ElectricHeater(7_500)
     np.testing.assert_allclose(group.run_at_load(9_000, outdoor_temp_f=30), larger.run_at_load(9_000))
+
+
+@pytest.mark.parametrize("heater", HEATERS.values(), ids=HEATERS)
+def test_results_are_arrays_even_for_one_number(heater):
+    result = heater.run_at_load(6_000, outdoor_temp_f=30)
+    values = (*result, result.energy_btu_per_h, result.efficiency, result.cop, heater.compute_max_heat(30))
+    assert all(type(value) is np.ndarray and value.shape == () for value in values)
+    in_list = heater.run_at_load([6_000, 7_000], outdoor_temp_f=30)
+    assert all(type(value) is np.ndarray and value.shape == (2,) for value in in_list)

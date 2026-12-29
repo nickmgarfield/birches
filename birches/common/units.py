@@ -49,7 +49,7 @@ def celsius_to_fahrenheit(temp_c: _Values) -> _Values:
         >>> celsius_to_fahrenheit(100.0)
         212.0
     """
-    return temp_c * 1.8 + 32  # type: ignore[operator]
+    return temp_c * 1.8 + 32  # type: ignore[operator, return-value]
 
 
 def fahrenheit_to_celsius(temp_f: _Values) -> _Values:
@@ -65,7 +65,7 @@ def fahrenheit_to_celsius(temp_f: _Values) -> _Values:
         >>> fahrenheit_to_celsius(212.0)
         100.0
     """
-    return (temp_f - 32) / 1.8  # type: ignore[operator]
+    return (temp_f - 32) / 1.8  # type: ignore[operator, return-value]
 
 
 def fahrenheit_to_kelvin(temp_f: _Values) -> _Values:
@@ -77,4 +77,4 @@ def fahrenheit_to_kelvin(temp_f: _Values) -> _Values:
     Returns:
         float | np.ndarray: Temperature in K.
     """
-    return (temp_f + FAHRENHEIT_TO_RANKINE) / 1.8  # type: ignore[operator]
+    return (temp_f + FAHRENHEIT_TO_RANKINE) / 1.8  # type: ignore[operator, return-value]

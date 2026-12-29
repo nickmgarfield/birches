@@ -34,6 +34,7 @@ apps = [
 ]
 dev = [
     "coolprop>=8",
+    "mypy==2.5.0",     # as for ruff
     "openpyxl>=3.1",
     "pytest>=9",
     "ruff==0.16.9",    # one version, so that everyone's checks agree
@@ -42,6 +43,16 @@ dev = [
 
 [tool.uv]
 default-groups = ["apps", "dev"]
+
+[tool.mypy]
+packages = ["birches"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+# These have no type annotations.
+[[tool.mypy.overrides]]
+module = ["ochre.*", "pandas.*", "pvlib.*", "scipy.*", "threadpoolctl.*"]
+ignore_missing_imports = true
 
 # The library runs on newer versions of Python, but the programs need OCHRE, which does not.
 [tool.uv.dependency-groups]

@@ -49,7 +49,14 @@ class ZoneSimulation:
         room_temp_f: Current temperature of the rooms.
     """
 
-    def __init__(self, zone: Zone, air_changes_at_50_pa: float, site: Site, start=None, end=None):
+    def __init__(
+        self,
+        zone: Zone,
+        air_changes_at_50_pa: float,
+        site: Site,
+        start: pd.Timestamp | str | None = None,
+        end: pd.Timestamp | str | None = None,
+    ) -> None:
         """Creates the zone in balance with the weather at the start, at the usual room temperature.
 
         Args:

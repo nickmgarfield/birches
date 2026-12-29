@@ -6,11 +6,13 @@ adjusted to the value given. OCHRE works in metric units.
 
 import functools
 import pathlib
+from collections.abc import Iterable
 from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 
+from birches.common.checks import get_known
 from birches.common.units import M2_PER_FT2, M_PER_FT, W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F
 from birches.house.building import WINDOW_U_VALUES, FoundationType, Side, WindowType, Zone
 from birches.house.geometry import ROOF_PITCH_DEG, SurfaceAreas, compute_attic_height, compute_surface_areas
@@ -174,7 +176,9 @@ def write_library(surfaces: dict[str, dict], folder: pathlib.Path) -> dict[str, 
     return {name: str(folder / f"{name}.csv") for name in files}
 
 
-def _describe_surface(areas_ft2, azimuths=None, **properties) -> dict:
+def _describe_surface(
+    areas_ft2: Iterable[float], azimuths: Iterable[float] | None = None, **properties: object
+) -> dict[str, object]:
     surface = {"Area (m^2)": [area * M2_PER_FT2 for area in areas_ft2]}
     if azimuths is not None:
         surface["Azimuth (deg)"] = list(azimuths)
@@ -188,7 +192,8 @@ def _describe_surface(areas_ft2, azimuths=None, **properties) -> dict:
     return surface | {names[key]: value for key, value in properties.items()}
 
 
-def _get_solar_heat_gain(glazing: WindowType | float) -> float:
+def _get_solar_heat_gain(glazing: WindowType | float | None) -> float:
+    glazing = get_known(glazing, "The glazing of a window")
     if isinstance(glazing, WindowType):
         return _SOLAR_HEAT_GAIN[glazing]
     return _SOLAR_HEAT_GAIN[WindowType.DOUBLE_LOW_E if glazing < _COATED_BELOW_U else WindowType.DOUBLE]
@@ -198,6 +203,8 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
     """Lists the surfaces of a zone, each with its layers."""
     foundation, walls = zone.foundation, zone.walls
     areas = compute_surface_areas(zone)
+    foundation_wall_r = get_known(foundation.wall_r, "foundation.wall_r")
+    foundation_kind = get_known(foundation.kind, "foundation.kind")
     # The sides share the walls equally. Their orientation hardly matters, because little sun passes an opaque wall.
     sides = _AZIMUTHS.values()
     describe = _describe_surface
@@ -205,10 +212,15 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
         "Exterior Wall": describe(
             [areas.walls_ft2 / 4] * 4,
             sides,
-            layers=_create_wall_layers(walls.cavity_r, walls.stud_depth_in, walls.foam_board_r),
+            layers=_create_wall_layers(
+                get_known(walls.cavity_r, "walls.cavity_r"),
+                get_known(walls.stud_depth_in, "walls.stud_depth_in"),
+                walls.foam_board_r,
+            ),
         ),
         "Attic Floor": describe(
-            [areas.ceiling_ft2], layers=_adjust_layers(zone.attic.insulation_r, _ATTICS, "Attic Floor")
+            [areas.ceiling_ft2],
+            layers=_adjust_layers(get_known(zone.attic.insulation_r, "attic.insulation_r"), _ATTICS, "Attic Floor"),
         ),
         "Attic Wall": describe(
             [areas.gables_ft2 / 2] * 2,
@@ -231,27 +243,31 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
     if areas.shared_wall_ft2:
         surfaces["Adjacent Wall"] = describe([areas.shared_wall_ft2], layers=_load_layers("Adjacent Wall", "WoodStud"))
 
-    if foundation.kind is FoundationType.SLAB:
-        surfaces["Floor"] = describe([zone.footprint_ft2], layers=_adjust_layers(foundation.wall_r, _SLABS, "Floor"))
+    if foundation_kind is FoundationType.SLAB:
+        surfaces["Floor"] = describe([zone.footprint_ft2], layers=_adjust_layers(foundation_wall_r, _SLABS, "Floor"))
     else:
-        kind = _FOUNDATION_NAMES[foundation.kind]
+        kind = _FOUNDATION_NAMES[foundation_kind]
         surfaces |= {
             "Foundation Ceiling": describe(
                 [zone.footprint_ft2],
-                layers=_adjust_layers(foundation.floor_insulation_r, _FLOORS, "Foundation Ceiling"),
+                layers=_adjust_layers(
+                    get_known(foundation.floor_insulation_r, "foundation.floor_insulation_r"),
+                    _FLOORS,
+                    "Foundation Ceiling",
+                ),
             ),
             "Foundation Floor": describe(
                 [zone.footprint_ft2], layers=_load_layers("Foundation Floor", insulation="Uninsulated")
             ),
             "Foundation Wall": describe(
                 [areas.foundation_wall_ft2],
-                layers=_adjust_layers(foundation.wall_r, _FOUNDATION_WALLS, "Foundation Wall", kind),
+                layers=_adjust_layers(foundation_wall_r, _FOUNDATION_WALLS, "Foundation Wall", kind),
             ),
             # OCHRE has no foundation wall above the ground. It treats that part as the edge of the floor framing.
             "Rim Joist": describe(
                 [areas.rim_ft2 / 4] * 4,
                 sides,
-                layers=_adjust_layers(foundation.wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
+                layers=_adjust_layers(foundation_wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
             ),
             "Foundation Furniture": describe([0.4 * zone.footprint_ft2], layers=_load_layers("Foundation Furniture")),
         }
@@ -275,22 +291,23 @@ def _describe_windows(areas: SurfaceAreas) -> dict:
     )
 
 
-def _get_u_value(glazing: WindowType | float) -> float:
+def _get_u_value(glazing: WindowType | float | None) -> float:
+    glazing = get_known(glazing, "The glazing of a window")
     return WINDOW_U_VALUES[glazing] if isinstance(glazing, WindowType) else glazing
 
 
 def create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
     """Describes the volume and air leakage of the rooms, the attic and the space below the floor."""
-    foundation = zone.foundation
+    foundation, foundation_kind = zone.foundation, get_known(zone.foundation.kind, "foundation.kind")
     attic_height_ft = compute_attic_height(zone)
     footprint_m2 = zone.footprint_ft2 * M2_PER_FT2
     construction = {
         "Conditioned Volume (m^3)": zone.volume_ft3 * M_PER_FT**3,
         "Indoor Floor Area (m^2)": zone.floor_area_ft2 * M2_PER_FT2,
-        "Ceiling Height (m)": zone.ceiling_height_ft * M_PER_FT,
+        "Ceiling Height (m)": get_known(zone.ceiling_height_ft, "ceiling_height_ft") * M_PER_FT,
         "Indoor Floors": zone.stories,
         # OCHRE spreads the leaks of a house on a vented crawlspace differently.
-        "Foundation Type": "Crawlspace" if foundation.kind is FoundationType.VENTED_CRAWLSPACE else None,
+        "Foundation Type": "Crawlspace" if foundation_kind is FoundationType.VENTED_CRAWLSPACE else None,
     }
     spaces = {
         "Indoor": {
@@ -306,13 +323,15 @@ def create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
             **envelope_utils.calculate_ela_coefficients("Attic", attic_height_ft * M_PER_FT, zone.height_ft * M_PER_FT),
         },
     }
-    if foundation.kind is not FoundationType.SLAB:
+    if foundation_kind is not FoundationType.SLAB:
+        floor_height_ft = get_known(foundation.floor_height_ft, "foundation.floor_height_ft")
+        height_ft = floor_height_ft + get_known(foundation.depth_ft, "foundation.depth_ft")
         spaces["Foundation"] = {
-            "Zone Type": _FOUNDATION_NAMES[foundation.kind],
+            "Zone Type": _FOUNDATION_NAMES[foundation_kind],
             "Zone Area (m^2)": footprint_m2,
-            "Volume (m^3)": footprint_m2 * (foundation.floor_height_ft + foundation.depth_ft) * M_PER_FT,
+            "Volume (m^3)": footprint_m2 * height_ft * M_PER_FT,
             "Infiltration Method": "ACH",
-            "Air Changes (1/hour)": _AIR_CHANGES_BELOW.get(foundation.kind, _USUAL_AIR_CHANGES_BELOW),
+            "Air Changes (1/hour)": _AIR_CHANGES_BELOW.get(foundation_kind, _USUAL_AIR_CHANGES_BELOW),
         }
     return spaces
 
