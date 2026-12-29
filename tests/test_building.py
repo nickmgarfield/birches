@@ -5,7 +5,7 @@ import tomllib
 
 import pytest
 
-from birches.building import (
+from birches.house import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -16,8 +16,8 @@ from birches.building import (
     UnlistedWindows,
     WindowType,
     Zone,
-    estimate_air_changes,
 )
+from birches.house.building import estimate_air_changes
 from heating import envelope
 
 KNOWN = Building(

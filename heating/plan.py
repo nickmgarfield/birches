@@ -16,7 +16,7 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
 from heating.data import HISTORY, TZ, features, load
 from heating.forecast import fit_predict
 from heating.house import House, PlanCheck

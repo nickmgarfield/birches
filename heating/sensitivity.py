@@ -15,9 +15,9 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from birches.building import Building, UnlistedWindows, WallConstruction, WindowType, Zone
-from birches.parallel import run_in_parallel
-from birches.units import BTU_PER_KWH
+from birches.common.parallel import run_in_parallel
+from birches.common.units import BTU_PER_KWH
+from birches.house import Building, UnlistedWindows, WallConstruction, WindowType, Zone
 from heating.costs import build_cost_tables
 from heating.data import TZ, features, load
 from heating.envelope import compute_zone_ua

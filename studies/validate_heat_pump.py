@@ -30,8 +30,8 @@ import pandas as pd
 from sklearn import gaussian_process
 from sklearn.gaussian_process import kernels
 
+from birches.common.units import celsius_to_fahrenheit
 from birches.heat_pump import HeatPump
-from birches.units import celsius_to_fahrenheit
 from studies import DATA_DIR, calibrate_heat_pump, load_table
 
 RESULTS_PATH = DATA_DIR / "validation.csv"

@@ -86,7 +86,7 @@ The agreement between planner and simulator does not show that either matches a 
 
 ## Code and data
 
-The house model is in `birches/house.py`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
+The house model is in `birches/house/`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
 
 ## References
 

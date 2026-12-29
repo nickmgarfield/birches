@@ -38,10 +38,9 @@ from birches import (
     PropaneFurnace,
     StoveType,
     WoodStove,
-    records,
 )
-from birches.boiler import BTU_PER_GALLON_OIL
-from birches.combustion import BTU_PER_GALLON_PROPANE
+from birches.common import records
+from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
 from birches.stove import (
     CERTIFIED_HOME_FACTOR,
     CHIMNEY_LOSS_AIR_CLOSED_BTU,

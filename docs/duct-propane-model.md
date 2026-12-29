@@ -158,7 +158,7 @@ A test of ducts in cold-climate basements, with portable electric heaters as the
 
 ## Code and data
 
-The models are in `birches/ducts.py`, `birches/furnace.py`, `birches/boiler.py` and `birches/combustion.py`. Running `python -m studies.validate_ducts` reproduces the results. The data and their sources are in `data/duct_tests.csv`, `duct_cold_homes.csv`, `duct_home_efficiency.csv`, `duct_benchmarks.csv`, `furnace_tests.csv` and `boiler_tests.csv`.
+The models are in `birches/furnace/ducts.py`, `birches/furnace/propane.py`, `birches/boiler/condensing.py` and `birches/fuel.py`. Running `python -m studies.validate_ducts` reproduces the results. The data and their sources are in `data/duct_tests.csv`, `duct_cold_homes.csv`, `duct_home_efficiency.csv`, `duct_benchmarks.csv`, `furnace_tests.csv` and `boiler_tests.csv`.
 
 ## References
 

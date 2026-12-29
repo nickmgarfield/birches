@@ -23,8 +23,7 @@ import warnings
 import numpy as np
 from scipy import optimize
 
-from birches import cycle
-from birches.checks import (
+from birches.common.checks import (
     CalibrationWarning,
     check_convergence,
     check_finite,
@@ -32,8 +31,9 @@ from birches.checks import (
     check_positive,
     warn_of_poor_fit,
 )
+from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches.heat_pump import cycle
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
-from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
 
 NOMINAL_OUTDOOR_TEMP_F = 47.0
 

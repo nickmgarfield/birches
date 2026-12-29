@@ -1,0 +1,44 @@
+"""Imports the parts of OCHRE that are used here, and explains what to install if it is missing."""
+
+import contextlib
+import importlib.util
+import sys
+import types
+
+__all__ = ["Envelope", "envelope_utils", "load_csv"]
+
+
+@contextlib.contextmanager
+def _replace_missing_tkinter():
+    """Lets OCHRE be imported without tkinter, which it needs only for windows that nobody opens here.
+
+    The substitute is removed again, because other libraries take any module of that name for the real one.
+    """
+    if importlib.util.find_spec("tkinter") is not None:
+        yield
+        return
+    names = ("tkinter", "tkinter.filedialog")
+    for name in names:
+        sys.modules[name] = types.ModuleType(name)
+    sys.modules["tkinter"].filedialog = sys.modules["tkinter.filedialog"]
+    try:
+        yield
+    finally:
+        for name in names:
+            del sys.modules[name]
+
+
+try:
+    import pandas  # noqa: F401
+    import pvlib  # noqa: F401
+
+    with _replace_missing_tkinter():
+        from ochre.Models import Envelope as Envelope
+        from ochre.utils import envelope as envelope_utils
+        from ochre.utils.base import load_csv as load_csv
+except ModuleNotFoundError as error:
+    raise ModuleNotFoundError(
+        f"Simulating a house needs {error.name}, which is not installed. Install this package with its 'house' extra, "
+        "on Python 3.11 or 3.12.",
+        name=error.name,
+    ) from error

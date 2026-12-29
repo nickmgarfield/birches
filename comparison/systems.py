@@ -8,14 +8,13 @@ import math
 from collections.abc import Callable
 from typing import NamedTuple
 
-from birches.boiler import BTU_PER_GALLON_OIL, CondensingBoiler, OilBoiler
-from birches.combustion import BTU_PER_GALLON_PROPANE, NATURAL_GAS, PROPANE
+from birches.boiler import CondensingBoiler, OilBoiler
+from birches.common.units import BTU_PER_KWH
 from birches.electric_heater import ElectricHeater
-from birches.heat_pump import HeatPump
+from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE, NATURAL_GAS, PROPANE
+from birches.heat_pump import HeatPump, HeatPumpSystemType, InstalledHeatPump
 from birches.heater import EnergySource, Heater, HeaterGroup
-from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
 from birches.stove import CERTIFIED_HOME_FACTOR, StoveType, WoodStove
-from birches.units import BTU_PER_KWH
 from comparison.demand import Demand
 
 BTU_PER_THERM = 100_000

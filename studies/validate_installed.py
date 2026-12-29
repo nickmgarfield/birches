@@ -1,4 +1,4 @@
-"""Compares heat pumps measured in homes with the laboratory model, and derives the factors in installed_heat_pump.py.
+"""Compares heat pumps measured in homes with the laboratory model, and derives the factors in installed.py.
 
 Running `python -m studies.validate_installed` prints the results. It takes a few seconds.
 
@@ -9,10 +9,8 @@ each hour, over the electricity that the unit used. A factor of 0.8 means a COP 
 import numpy as np
 import pandas as pd
 
-from birches import installed_heat_pump
-from birches.heat_pump import HeatPump
-from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
-from birches.units import BTU_PER_KWH, celsius_to_fahrenheit
+from birches.common.units import BTU_PER_KWH, celsius_to_fahrenheit
+from birches.heat_pump import HeatPump, HeatPumpSystemType, InstalledHeatPump, installed
 from studies import EXAMPLE_DIR, load_table
 
 _WARM_RATING_TEMP_F = 47.0
@@ -210,10 +208,10 @@ def summarize_units(hours: pd.DataFrame, units: pd.DataFrame) -> pd.DataFrame:
 
     Returns:
         pd.DataFrame: The units, with their seasonal COP in the field and laboratory, their field factor over the
-        season, and their factor corrected to the reference temperature as installed_heat_pump.py uses it.
+        season, and their factor corrected to the reference temperature as installed.py uses it.
     """
     hours = hours.assign(
-        corrected_kwh=hours["laboratory_kwh"] / installed_heat_pump.compute_temperature_factor(hours["outdoor_temp_f"])
+        corrected_kwh=hours["laboratory_kwh"] / installed.compute_temperature_factor(hours["outdoor_temp_f"])
     )
     totals = hours.groupby("unit")[["heat_btu", "electricity_kwh", "laboratory_kwh", "corrected_kwh"]].sum()
     units = units.join(totals)

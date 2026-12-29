@@ -10,12 +10,15 @@ import numpy as np
 import pandas as pd
 from scipy import optimize
 
-from birches import ducts
 from birches.boiler import CondensingBoiler
-from birches.combustion import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
-from birches.ducts import DuctLocation, DuctSystem
-from birches.furnace import PropaneFurnace
-from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, CFM_PER_M3_PER_H, FT2_PER_M2, celsius_to_fahrenheit
+from birches.common.units import (
+    AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM,
+    CFM_PER_M3_PER_H,
+    FT2_PER_M2,
+    celsius_to_fahrenheit,
+)
+from birches.fuel import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
+from birches.furnace import DuctLocation, DuctSystem, PropaneFurnace, ducts
 from studies import load_table
 from studies.validate_boiler import load_boiler_tests
 

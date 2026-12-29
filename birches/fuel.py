@@ -12,7 +12,7 @@ import dataclasses
 
 import numpy as np
 
-from birches.checks import check_positive
+from birches.common.checks import check_positive
 from birches.heater import EnergySource
 
 # Average heat capacities between room and flue temperature, and latent heat of water at 77 F, in Btu per lb-mol.
@@ -60,7 +60,8 @@ PROPANE = Fuel(EnergySource.PROPANE, carbon=3.0, hydrogen=8.0, heating_value_btu
 # Mostly methane, with a little ethane.
 NATURAL_GAS = Fuel(EnergySource.NATURAL_GAS, carbon=1.03, hydrogen=4.02, heating_value_btu_per_lb_mol=390_400)
 
-# Propane contains 91,452 Btu per US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
+# Heat in a US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
+BTU_PER_GALLON_OIL = 138_500
 BTU_PER_GALLON_PROPANE = 91_452
 
 

@@ -4,6 +4,8 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
 import birches
 
 _REPO_DIR = pathlib.Path(__file__).parents[1]
@@ -28,7 +30,8 @@ def test_equipment_needs_only_numpy_and_scipy():
 def test_missing_simulator_is_explained():
     program = """
 try:
-    import birches.house
+    import birches
+    birches.HouseSimulation
 except ModuleNotFoundError as error:
     print(error)
 """
@@ -38,4 +41,16 @@ except ModuleNotFoundError as error:
 
 
 def test_package_holds_its_data():
-    assert pathlib.Path(birches.__file__).with_name("r410a.json").exists()
+    assert (pathlib.Path(birches.__file__).parent / "heat_pump" / "r410a.json").exists()
+
+
+@pytest.mark.parametrize("package", [birches, birches.boiler, birches.furnace, birches.heat_pump, birches.house])
+def test_every_public_name_can_be_used(package):
+    for name in package.__all__:
+        assert getattr(package, name) is not None
+        assert name in dir(package)
+
+
+def test_unknown_names_are_rejected():
+    with pytest.raises(AttributeError, match="Boilr"):
+        birches.Boilr  # noqa: B018

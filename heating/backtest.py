@@ -7,7 +7,7 @@ The forecast is retrained every month. The weather is what actually happened, so
 
 import pandas as pd
 
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
 from heating.data import features, load
 from heating.forecast import fit_predict
 

@@ -1,10 +1,7 @@
-"""Fuel use of boilers that supply hot water to baseboards or radiators.
+"""Fuel use of oil boilers that supply hot water to baseboards or radiators.
 
 Predicts fuel and electricity use from the heating and hot water load. A boiler loses heat for as long as it is kept
 hot, whether or not the house needs heat, so its efficiency depends on load. See docs/oil-boiler-model.md.
-
-A condensing boiler burns propane or natural gas, and its efficiency depends on how cool the water returns. It is
-described in docs/duct-propane-model.md.
 
 Typical usage example:
 
@@ -24,19 +21,8 @@ import enum
 import numpy as np
 from scipy import optimize
 
-from birches.checks import (
-    check_convergence,
-    check_finite,
-    check_not_negative,
-    check_positive,
-    check_share,
-    warn_of_poor_fit,
-)
-from birches.combustion import PROPANE, Fuel, compute_flue_loss
+from birches.common.checks import check_convergence, check_not_negative, check_positive, warn_of_poor_fit
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
-
-# Heating oil contains 138,500 Btu per US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
-BTU_PER_GALLON_OIL = 138_500
 
 # The usual high limit setting.
 DESIGN_WATER_TEMP_F = 180.0
@@ -69,18 +55,8 @@ _LEAST_HEAT_RANGE = 0.10
 # Water of house boilers is liquid, under a pressure that keeps it so up to about 250 F.
 _WATER_TEMP_RANGE_F = (32.0, 250.0)
 
-
-# Fitted by validate_ducts.fit_condensing_boiler to one condensing gas boiler.
-_CONDENSING_OXYGEN = 0.05
-_CONDENSING_APPROACH_F = -1.9
-_CONDENSING_JACKET_LOSS = 0.011
-# Idle loss of the same boiler, whose water reached 180 F (https://doi.org/10.2172/924431, test 11-9).
-_CONDENSING_IDLE_LOSS = 0.0060
-
-# Baseboards sized for 180 F water, on an average winter day.
-_TYPICAL_RETURN_WATER_TEMP_F = 150.0
 # The usual design of baseboard loops (https://docs.nlr.gov/docs/fy13osti/57826.pdf).
-_TYPICAL_WATER_TEMP_DROP_F = 20.0
+TYPICAL_WATER_TEMP_DROP_F = 20.0
 
 # Conditions of the ratings of baseboards: the average of the water that enters and leaves, and the air that enters.
 # Ratings also include 15% for the "heating effect" of warm air near the floor, which is no heat from the water. From a
@@ -142,7 +118,7 @@ class OilBoiler:
     baseboard_rating_btu_per_h: float | None = None
     hot_water_load_btu_per_h: float = 0.0
     water_temp_f: float = DESIGN_WATER_TEMP_F
-    water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
+    water_temp_drop_f: float = TYPICAL_WATER_TEMP_DROP_F
 
     def __post_init__(self):
         check_positive(
@@ -154,7 +130,7 @@ class OilBoiler:
             circulator_power_kw=self.circulator_power_kw,
             water_temp_drop_f=self.water_temp_drop_f,
         )
-        _check_water_temp(water_temp_f=self.water_temp_f)
+        check_water_temp(water_temp_f=self.water_temp_f)
         if not 0 < self.steady_efficiency <= 1:
             raise ValueError("steady_efficiency must be above 0 and at most 1.")
         if not 0 <= self.idle_loss_fraction < 1:
@@ -348,122 +324,16 @@ def _compute_idle_temp_factor(water_temp_f, room_temp_f) -> np.ndarray:
     ) ** _IDLE_LOSS_TEMP_EXPONENT
 
 
-def _check_water_temp(**temps_f) -> None:
+def check_water_temp(**temps_f) -> None:
+    """Raises an error if the water of a boiler would freeze or boil.
+
+    Args:
+        **temps_f (float): Temperatures of the water, by the names of the arguments that hold them.
+
+    Raises:
+        ValueError: A temperature is outside the range of house boilers.
+    """
     lowest_f, highest_f = _WATER_TEMP_RANGE_F
     for name, temp_f in temps_f.items():
         if not lowest_f <= temp_f <= highest_f:
             raise ValueError(f"{name} must be between {lowest_f:.0f} and {highest_f:.0f} F, not {temp_f!r}.")
-
-
-@dataclasses.dataclass(frozen=True)
-class CondensingBoiler:
-    """A condensing boiler that supplies baseboards, radiators or heated floors.
-
-    Attributes:
-        nominal_heat_btu_per_h: Heat output with the burner on continuously.
-        return_water_temp_f: Temperature of the water as it comes back from the house.
-        fuel: Propane or natural gas.
-        oxygen_fraction: Oxygen in the dry flue gas, by volume.
-        approach_f: Flue gas temperature less return water temperature.
-        jacket_loss: Heat lost through the cabinet while the burner is on, as a fraction of the fuel.
-        idle_loss_fraction: Fuel needed to keep the boiler warm with no load, as a fraction of the fuel used with the
-            burner on continuously. This is its value with water leaving at 180 F in a room at 70 F. It shrinks with
-            cooler water.
-        water_temp_drop_f: How much the water cools on its way through the house.
-        baseboard_rating_btu_per_h: Rated heat output of all baseboards together with water at 180 F on average. It
-            limits the heat that reaches the rooms, more so with cooler water. None assumes that the baseboards emit all
-            that the boiler gives.
-
-    Example:
-        >>> boiler = CondensingBoiler(nominal_heat_btu_per_h=85_000)
-        >>> boiler.compute_steady_efficiency([110, 150]).round(2).tolist()
-        [0.93, 0.89]
-    """
-
-    nominal_heat_btu_per_h: float
-    return_water_temp_f: float = _TYPICAL_RETURN_WATER_TEMP_F
-    fuel: Fuel = PROPANE
-    oxygen_fraction: float = _CONDENSING_OXYGEN
-    approach_f: float = _CONDENSING_APPROACH_F
-    jacket_loss: float = _CONDENSING_JACKET_LOSS
-    idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
-    water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
-    baseboard_rating_btu_per_h: float | None = None
-
-    def __post_init__(self):
-        check_positive(
-            nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
-            baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
-        )
-        check_not_negative(water_temp_drop_f=self.water_temp_drop_f)
-        _check_water_temp(return_water_temp_f=self.return_water_temp_f, supply_water_temp_f=self.supply_water_temp_f)
-        check_finite(approach_f=self.approach_f)
-        check_share(jacket_loss=self.jacket_loss)
-        if not 0 <= self.idle_loss_fraction < 1:
-            raise ValueError("idle_loss_fraction must be at least 0 and below 1.")
-        if not 0 < self.compute_steady_efficiency(self.return_water_temp_f) <= 1:
-            raise ValueError(
-                "The losses leave no heat, or more than the fuel holds. Check the flue gas and jacket_loss."
-            )
-
-    @property
-    def supply_water_temp_f(self) -> float:
-        """Temperature of the water as it leaves for the house, which is the hottest in the boiler."""
-        return self.return_water_temp_f + self.water_temp_drop_f
-
-    def compute_steady_efficiency(self, return_water_temp_f) -> np.ndarray:
-        """Computes the efficiency with the burner on, for water returning at a given temperature.
-
-        Args:
-            return_water_temp_f (float | np.ndarray): Temperature of the water that enters the boiler.
-
-        Returns:
-            np.ndarray: Efficiency on the higher heating value, after the losses of the flue and the jacket.
-        """
-        flue_temp_f = np.asarray(return_water_temp_f, dtype=float) + self.approach_f
-        return 1 - self.jacket_loss - compute_flue_loss(self.fuel, flue_temp_f, self.oxygen_fraction)
-
-    @property
-    def energy_source(self) -> EnergySource:
-        """Main source of energy."""
-        return self.fuel.source
-
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat for the rooms, which the baseboards may limit.
-
-        Args:
-            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-            room_temp_f (float | np.ndarray): Temperature of the rooms.
-
-        Returns:
-            np.ndarray: The most heat in Btu/h.
-        """
-        return self._create_reference().compute_max_heat(outdoor_temp_f, room_temp_f)
-
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
-        """Computes average performance while meeting a load.
-
-        Args:
-            load_btu_per_h (float | np.ndarray): Heat needed by the house.
-            outdoor_temp_f (float | np.ndarray): Outdoor temperature, which does not affect a boiler.
-            room_temp_f (float | np.ndarray): Temperature of the rooms and around the boiler, which affects the
-                baseboards and the idle loss.
-
-        Returns:
-            OperatingPoint: Performance averaged over the burner's on and off periods.
-        """
-        result = self._create_reference().run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f)
-        steady_efficiency = self.compute_steady_efficiency(self.return_water_temp_f)
-        return result._replace(fuel_btu_per_h=result.fuel_btu_per_h / steady_efficiency)
-
-    def _create_reference(self) -> OilBoiler:
-        """Creates a boiler without flue losses, whose treatment of idle losses and electricity applies unchanged."""
-        return OilBoiler(
-            self.nominal_heat_btu_per_h,
-            steady_efficiency=1.0,
-            idle_loss_fraction=self.idle_loss_fraction,
-            # The idle loss was measured against the hottest water in the boiler, so it is scaled by it too.
-            water_temp_f=self.supply_water_temp_f,
-            water_temp_drop_f=self.water_temp_drop_f,
-            baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
-        )

@@ -9,27 +9,25 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from birches.building import (
+from birches.electric_heater import ElectricHeater
+from birches.heat_pump import HeatPump
+from birches.house import (
     AtticConstruction,
     Building,
     FoundationConstruction,
     FoundationType,
+    HouseSimulation,
     Opening,
     OpeningType,
+    Site,
     UnlistedWindows,
     WallConstruction,
-)
-from birches.electric_heater import ElectricHeater
-from birches.heat_pump import HeatPump
-from birches.house import (
-    PARTS,
-    HouseSimulation,
-    Site,
     ZoneSimulation,
     compute_buildings_ua,
     compute_zone_loss,
     compute_zone_response,
 )
+from birches.house.heat_loss import PARTS
 from heating.data import features, load
 from heating.envelope import TYPICAL
 from heating.house import House
@@ -111,7 +109,7 @@ def test_results_that_others_share_cannot_be_changed():
 def test_losses_from_other_processes_are_remembered(monkeypatch):
     houses = [Building((dataclasses.replace(ZONE, width_ft=20 + i / 8),), air_changes_at_50_pa=9.0) for i in range(24)]
     first = compute_buildings_ua(houses)
-    monkeypatch.setattr("birches.house._simulate_loss", None)  # Another simulation would fail now.
+    monkeypatch.setattr("birches.house.heat_loss._simulate_loss", None)  # Another simulation would fail now.
     np.testing.assert_array_equal(compute_buildings_ua(houses), first)
 
 

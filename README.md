@@ -40,7 +40,7 @@ print(hour.power_kw)
 
 | Folder | What it holds |
 |---|---|
-| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions |
+| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions. [Guide](birches/README.md) |
 | `comparison/` | Yearly cost and greenhouse gases of each heating system for one house |
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
 | `example/` | An invented house, with real weather and a simulated meter |

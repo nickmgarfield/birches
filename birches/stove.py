@@ -25,7 +25,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy import optimize
 
-from birches.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.

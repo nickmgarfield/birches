@@ -3,14 +3,12 @@
 import numpy as np
 import pytest
 
-from birches import installed_heat_pump
-from birches.heat_pump import HeatPump
-from birches.installed_heat_pump import HeatPumpSystemType, InstalledHeatPump
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.heat_pump import HeatPump, HeatPumpSystemType, InstalledHeatPump, installed
 from studies import validate_installed
 
 HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000)
-REFERENCE_TEMP_F = installed_heat_pump.FACTOR_TEMPS_F[2]
+REFERENCE_TEMP_F = installed.FACTOR_TEMPS_F[2]
 
 
 @pytest.fixture(scope="module")
@@ -61,9 +59,7 @@ def test_nonpositive_factor_is_rejected():
 def test_factors_match_the_field_data(comparison, system_type):
     _, summary = comparison
     factors = summary.loc[summary["system_type"] == system_type.value, "field_factor"]
-    np.testing.assert_allclose(
-        installed_heat_pump.FIELD_FACTORS[system_type], factors.quantile([0.25, 0.5, 0.75]), atol=0.01
-    )
+    np.testing.assert_allclose(installed.FIELD_FACTORS[system_type], factors.quantile([0.25, 0.5, 0.75]), atol=0.01)
 
 
 def test_single_zone_factors_match_the_field_data(comparison):
@@ -72,16 +68,14 @@ def test_single_zone_factors_match_the_field_data(comparison):
     median = summary.loc[is_single_zone, "field_factor"].median()
     maine_cops = validate_installed.load_maine_unit_cops()
     expected = median * np.quantile(maine_cops, [0.25, 0.5, 0.75]) / np.median(maine_cops)
-    np.testing.assert_allclose(
-        installed_heat_pump.FIELD_FACTORS[HeatPumpSystemType.DUCTLESS_SINGLE_ZONE], expected, atol=0.01
-    )
+    np.testing.assert_allclose(installed.FIELD_FACTORS[HeatPumpSystemType.DUCTLESS_SINGLE_ZONE], expected, atol=0.01)
 
 
 def test_temperature_factors_match_the_field_data(comparison):
     hours, _ = comparison
     effect = validate_installed.compute_temperature_effect(hours)
-    np.testing.assert_allclose(installed_heat_pump.TEMPERATURE_FACTORS, effect["median"], atol=0.01)
-    np.testing.assert_allclose(installed_heat_pump.FACTOR_TEMPS_F, effect["outdoor_temp_f"], atol=0.1)
+    np.testing.assert_allclose(installed.TEMPERATURE_FACTORS, effect["median"], atol=0.01)
+    np.testing.assert_allclose(installed.FACTOR_TEMPS_F, effect["outdoor_temp_f"], atol=0.1)
 
 
 def test_factors_remove_bias_in_held_out_homes(comparison):

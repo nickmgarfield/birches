@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from birches.parallel import run_in_parallel
+from birches.common.parallel import run_in_parallel
 from heating.data import TZ, features, load_weather
 from heating.house import House
 from heating.planner import Fire

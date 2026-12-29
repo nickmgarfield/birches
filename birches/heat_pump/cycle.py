@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from birches import refrigerant
+from birches.heat_pump import refrigerant
 
 # Compressor losses are quoted at this ratio of condensing to evaporating
 # pressure, and grow with its cube. The cube is empirical.

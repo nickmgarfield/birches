@@ -20,7 +20,7 @@ def _create_pool() -> concurrent.futures.ProcessPoolExecutor:
     method = "forkserver" if "forkserver" in multiprocessing.get_all_start_methods() else "spawn"
     context = multiprocessing.get_context(method)
     if method == "forkserver":
-        context.set_forkserver_preload(["birches.house"])
+        context.set_forkserver_preload(["birches.house.simulation"])
     # One process on each core is enough. NumPy would otherwise start threads for every core in each of them.
     pool = concurrent.futures.ProcessPoolExecutor(os.cpu_count(), mp_context=context, initializer=_limit_threads)
     atexit.register(pool.shutdown)

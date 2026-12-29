@@ -11,21 +11,24 @@ assemblies like its thin walls and floor.
 import numpy as np
 import pandas as pd
 
-from birches.building import (
-    WINDOW_U_VALUES,
+from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
+from birches.house import (
     AtticConstruction,
     Building,
     FoundationConstruction,
     FoundationType,
     Opening,
     OpeningType,
+    Site,
     UnlistedWindows,
     WallConstruction,
     WindowType,
     Zone,
+    ZoneSimulation,
+    compute_buildings_ua,
 )
-from birches.house import HELD_ROOM_TEMP_F, Site, ZoneSimulation, compute_buildings_ua
-from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
+from birches.house.building import WINDOW_U_VALUES
+from birches.house.simulation import HELD_ROOM_TEMP_F
 from studies import load_table
 
 _NBS_VOLUME_FT3 = 18_100.0

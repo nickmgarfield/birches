@@ -27,9 +27,9 @@ import numpy as np
 import openpyxl
 import pandas as pd
 
-from birches.cycle import HeatPumpConstants
-from birches.heat_pump import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD, HeatPump
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.heat_pump import HeatPump, HeatPumpConstants
+from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
 from studies import calibrate_heat_pump
 from studies.validate_heat_pump import extrapolate_line, format_error_table
 

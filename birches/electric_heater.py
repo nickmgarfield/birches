@@ -4,9 +4,9 @@ import dataclasses
 
 import numpy as np
 
-from birches.checks import check_positive
+from birches.common.checks import check_positive
+from birches.common.units import BTU_PER_KWH
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
-from birches.units import BTU_PER_KWH
 
 
 @dataclasses.dataclass(frozen=True)

@@ -21,6 +21,11 @@ an object is, is called `kind`.
 | `from_` | Class method that creates an object from what the user knows | `WoodStove.from_type`, `Site.from_weather` |
 | `create_`, `load_`, `list_`, `replace_` | Does what it says | `load_field_units` |
 
+**Modules live in the package of what they describe**, so that their paths explain them: `birches.heat_pump.cycle`, not
+`birches.cycle`. Each package offers its classes by name, so other code imports `from birches.heat_pump import HeatPump`.
+Constants stay in the module that defines them. What several models share goes in `birches.common`.
+[birches/README.md](birches/README.md) lists them all.
+
 **Create objects with class methods**, so that they are found on the class: `WoodStove.from_type`, `DuctSystem.from_house`,
 `OilBoiler.from_inspection`, `Building.from_toml`. A free function that returns an object hides from its users.
 
@@ -33,7 +38,7 @@ one is marked `ASSUMED:`. Publications are also listed in full in [data/referenc
 files that came from them.
 
 **Bad input never gives a believable answer.** Every public class checks its attributes in `__post_init__` with the
-functions of `birches/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
+functions of `birches/common/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
 an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
 gives a missing result. Add the bad values to `tests/test_checks.py`.
 

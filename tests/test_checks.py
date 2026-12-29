@@ -17,11 +17,11 @@ from birches import (
     OilBoiler,
     PropaneFurnace,
     WoodStove,
-    checks,
     compute_emissions,
-    records,
 )
-from birches.building import (
+from birches.common import checks, records
+from birches.fuel import Fuel
+from birches.house import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -33,7 +33,6 @@ from birches.building import (
     Zone,
     ZoneHeating,
 )
-from birches.combustion import Fuel
 
 HEAT_PUMP = HeatPump(20_000)
 NAN = float("nan")

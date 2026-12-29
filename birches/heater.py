@@ -20,8 +20,8 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
-from birches.checks import check_positive
-from birches.units import BTU_PER_KWH
+from birches.common.checks import check_positive
+from birches.common.units import BTU_PER_KWH
 
 # The usual indoor temperature of laboratory ratings.
 RATING_ROOM_TEMP_F = 70.0

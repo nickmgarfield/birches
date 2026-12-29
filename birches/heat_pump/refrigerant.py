@@ -1,7 +1,7 @@
 """R-410A properties as polynomials, so the model does not need CoolProp.
 
-The coefficients in r410a.json, next to this file, were fitted to CoolProp (https://doi.org/10.1021/ie4033999). Running
-`python -m birches.refrigerant` in a clone of the repository regenerates them, and is the only step that needs CoolProp.
+The coefficients in r410a.json, next to this file, were fitted to CoolProp (https://doi.org/10.1021/ie4033999). To
+regenerate them, run `python -m birches.heat_pump.refrigerant` in a clone of the repository, with CoolProp installed.
 """
 
 import importlib.resources

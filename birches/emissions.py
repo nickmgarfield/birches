@@ -15,9 +15,9 @@ from typing import NamedTuple
 
 import numpy as np
 
-from birches.checks import check_not_negative
+from birches.common.checks import check_not_negative
+from birches.common.units import LB_PER_KG
 from birches.heater import EnergySource
-from birches.units import LB_PER_KG
 
 _BTU_PER_MMBTU = 1e6
 _G_PER_KG = 1000

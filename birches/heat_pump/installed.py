@@ -19,8 +19,8 @@ import enum
 
 import numpy as np
 
-from birches.checks import check_positive
-from birches.heat_pump import HeatPump
+from birches.common.checks import check_positive
+from birches.heat_pump.laboratory import HeatPump
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 

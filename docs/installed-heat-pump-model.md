@@ -147,7 +147,7 @@ The most useful next measurement is of multi-zone systems, whose efficiency vari
 
 ## Code and data
 
-The model is in `birches/installed_heat_pump.py`, and `python -m studies.validate_installed` reproduces the results. `studies/extract_field_data.py` condenses the published measurements into the tables in `data/`. The Cadmus and NREL measurements are distributed by the US Department of Energy at https://heatpumpdata.energy.gov.
+The model is in `birches/heat_pump/installed.py`, and `python -m studies.validate_installed` reproduces the results. `studies/extract_field_data.py` condenses the published measurements into the tables in `data/`. The Cadmus and NREL measurements are distributed by the US Department of Energy at https://heatpumpdata.energy.gov.
 
 ## References
 

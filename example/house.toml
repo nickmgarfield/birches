@@ -2,7 +2,7 @@
 # folder, and the programs prefer it to this one.
 #
 # Everything the programs in heating/ know about the house, its equipment and its prices. Each table is a class in
-# heating/settings.py, and [building] is the Building of birches/building.py.
+# heating/settings.py, and [building] is the Building of birches/house/building.py.
 # Temperatures in F, lengths in feet, heat in Btu. Prices in $ per kWh, gallon or cord, as billed.
 # Prices are those of Maine in December 2026.
 

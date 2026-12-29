@@ -13,8 +13,8 @@ from birches import (
     InstalledHeatPump,
     OilBoiler,
     PropaneFurnace,
-    refrigerant,
 )
+from birches.heat_pump import refrigerant
 
 HEATERS = {
     "heat pump": HeatPump(20_000),

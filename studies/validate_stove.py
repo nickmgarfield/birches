@@ -11,8 +11,8 @@ import pandas as pd
 from scipy import optimize
 
 from birches import stove
+from birches.common.units import LB_PER_KG
 from birches.stove import StoveType, WoodStove
-from birches.units import LB_PER_KG
 from studies import load_table
 
 _LB_PER_H_PER_G_PER_S = 3.6 * LB_PER_KG

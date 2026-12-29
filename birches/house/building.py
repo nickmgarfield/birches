@@ -27,8 +27,8 @@ from collections.abc import Callable
 
 import tomli_w
 
-from birches import records
-from birches.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common import records
+from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
 
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0

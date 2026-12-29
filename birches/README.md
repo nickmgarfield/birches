@@ -1,0 +1,51 @@
+# Birches, the library
+
+The main classes are available as `birches.HeatPump`, `birches.OilBoiler` and so on. Each also belongs to a package named
+after what it describes, where the details are.
+
+| Package | Main classes and functions | Paper |
+|---|---|---|
+| `birches.heat_pump` | `HeatPump` as tested in a laboratory, `InstalledHeatPump` as it works in a home | [laboratory](../docs/heat-pump-model.md), [homes](../docs/installed-heat-pump-model.md) |
+| `birches.boiler` | `OilBoiler`, `CondensingBoiler` | [oil](../docs/oil-boiler-model.md), [condensing](../docs/duct-propane-model.md) |
+| `birches.furnace` | `PropaneFurnace`, `DuctSystem` | [ducts and propane](../docs/duct-propane-model.md) |
+| `birches.stove` | `WoodStove` | [wood stoves](../docs/wood-stove-model.md) |
+| `birches.electric_heater` | `ElectricHeater` | |
+| `birches.house` | `Building` and its parts, `HouseSimulation`, `compute_zone_loss` | [the house](../docs/house-model.md) |
+| `birches.emissions` | `compute_emissions`, `WoodCarbon` | [greenhouse gases](../docs/emissions-model.md) |
+| `birches.heater` | `Heater`, the methods that all equipment shares, and `HeaterGroup` | |
+| `birches.fuel` | `PROPANE`, `NATURAL_GAS`, `compute_flue_loss` | [ducts and propane](../docs/duct-propane-model.md) |
+| `birches.common` | Units, checks of input, TOML files and parallel runs | |
+
+## Inside the packages
+
+| Module | What it holds |
+|---|---|
+| `heat_pump.laboratory` | Output and electricity use at any temperature and load, and calibration to a data sheet |
+| `heat_pump.installed` | Corrections measured in homes |
+| `heat_pump.cycle` | The refrigeration cycle: evaporator, compressor and condenser |
+| `heat_pump.refrigerant` | Properties of R-410A |
+| `boiler.oil`, `boiler.condensing` | One kind of boiler each |
+| `furnace.propane`, `furnace.ducts` | The furnace, and the heat that its ducts lose |
+| `house.building` | Walls, windows, attic and foundation of a house, known or not |
+| `house.weather` | The weather around the house |
+| `house.simulation` | The house hour by hour |
+| `house.heat_loss` | The steady heat loss by part, and how the house responds to heat |
+| `house.ochre_model`, `house.ochre_loader` | The connection to OCHRE, which does the simulation |
+
+`Building` works everywhere. The rest of `birches.house` needs the extra `house`.
+
+## All heaters work alike
+
+`compute_max_heat` says how much heat a heater can give, and `run_at_load` says what it uses to meet a load. A comparison
+is therefore a loop:
+
+```python
+import birches
+
+heaters = [birches.HeatPump(24_000), birches.OilBoiler(100_000), birches.PropaneFurnace(60_000, rated_efficiency=0.95)]
+for heater in heaters:
+    result = heater.run_at_load(12_000, outdoor_temp_f=17)
+    print(heater.energy_source.value, float(result.energy_btu_per_h))
+```
+
+A wood stove follows its fire instead of a load, so it has `run_at_burn_rate`.

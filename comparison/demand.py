@@ -1,6 +1,6 @@
 """How much heat a house needs in each hour of a year.
 
-The house is held at one temperature all year in the simulator of birches/house.py. Which equipment delivers the heat
+The house is held at one temperature all year in the simulator of birches/house/. Which equipment delivers the heat
 does not matter for that, so one simulation serves all of them.
 """
 
