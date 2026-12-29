@@ -1,0 +1,56 @@
+name: Release
+
+# Publishing a release on GitHub uploads the library to PyPI. CONTRIBUTING.md has the steps.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv==0.11.32
+      - name: Compare the tag with the version in pyproject.toml
+        run: |
+          version="v$(uv version --short)"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but pyproject.toml says $version."
+            exit 1
+          fi
+      - run: uv build
+      - name: Use both packages, away from the repository
+        run: |
+          for package in "$PWD"/dist/*.whl "$PWD"/dist/*.tar.gz; do
+            (cd / && uv run --isolated --no-project --with "$package" python -c \
+              "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17))")
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/birches/
+    permissions:
+      id-token: write    # proves to PyPI which workflow this is, instead of a password
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      # A fixed commit, because this step may upload to PyPI.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086    # v1.14.3

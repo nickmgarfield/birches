@@ -1,6 +1,7 @@
 """Tests that the models work as an installed library, where only the model folder and its dependencies exist."""
 
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -54,3 +55,12 @@ def test_every_public_name_can_be_used(package):
 def test_unknown_names_are_rejected():
     with pytest.raises(AttributeError, match="Boilr"):
         birches.Boilr  # noqa: B018
+
+
+def test_readme_works_on_pypi():
+    # PyPI shows the README, where a relative link leads nowhere.
+    root = "https://github.com/nickmgarfield/birches/blob/main/"
+    links = re.findall(r"\]\(([^)]+)\)", (_REPO_DIR / "README.md").read_text())
+    assert all(link.startswith("https://") for link in links)
+    paths = [link.removeprefix(root) for link in links if link.startswith(root)]
+    assert paths and all((_REPO_DIR / path).exists() for path in paths)

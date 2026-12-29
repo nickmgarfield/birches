@@ -67,6 +67,18 @@ OCHRE supports. It also installs the library alone on the newest version. The st
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
 
+## Releases
+
+1. Run `uv version --bump minor`, or `patch` if nothing changes for those who use the library. This edits
+   `pyproject.toml` and `uv.lock`. Merge both into `main`.
+2. On GitHub, publish a release whose new tag is `v` and that version, such as `v0.2.0`.
+
+`.github/workflows/release.yml` then runs all checks, builds the library and uploads it to
+[PyPI](https://pypi.org/project/birches/). It stops if the tag and the version differ. PyPI never accepts the same version
+twice, so a mistake needs a new one.
+
+PyPI shows `README.md` too, where relative links lead nowhere. Its links are therefore whole addresses.
+
 ## Papers
 
 Papers in `docs/` follow [docs/style-guide.md](docs/style-guide.md). After changing one, run
