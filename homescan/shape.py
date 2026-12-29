@@ -281,7 +281,7 @@ def divide_outline(
 ) -> list[Section]:
     """Divides an outline into rectangles and fits a roof to each.
 
-    There is often more than one way to divide an outline. We repeatedly take the rectangle that has the largest area
+    There is often more than one way to divide an outline. Each step takes the rectangle that has the largest area
     explained by a single roof.
 
     Args:

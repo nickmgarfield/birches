@@ -2,7 +2,7 @@
 
 ## Bottom line up front (BLUF)
 
-In New England, heating a house with a heat pump emits less greenhouse gas than heating it with any fossil fuel or with electric baseboards. Oil emits the most. For an average house in Maine, we estimate 3,200 to 4,300 lb of carbon dioxide (CO₂) per year for heat pumps, 8,800 lb for a natural gas boiler and 14,900 lb for an oil boiler.
+In New England, heating a house with a heat pump emits less greenhouse gas than heating it with any fossil fuel or with electric baseboards. Oil emits the most. For an average house in Maine, the estimates are 3,200 to 4,300 lb of carbon dioxide (CO₂) per year for heat pumps, 8,800 lb for a natural gas boiler and 14,900 lb for an oil boiler.
 
 The answer for wood depends on a choice that measurements cannot settle. The same stove in the same house emits 2,000, 8,100 or 22,300 lb per year, depending on how the carbon in the wood is counted. Three published methods give those three answers, and the model offers all of them. By default it uses the middle one, which counts the warming that occurs while the forest grows back.
 
@@ -12,13 +12,13 @@ Heating a house releases greenhouse gases in the house, at a power plant or both
 
 A wood stove releases more CO₂ for each unit of energy than an oil boiler does, but the carbon came out of the air while the tree grew, and it will be taken up again if another tree replaces it. National inventories therefore leave this CO₂ out of the energy sector [1]. Searchinger and colleagues argue that applying the same rule to a single user is an error, because burning wood reduces emissions only if the wood is additional growth [2]. Cherubini and colleagues take a third path and calculate how much warming the CO₂ causes before regrowth has removed it [3].
 
-To see how heating systems compare, and whether the choice among these methods changes the ranking, we applied all three to one house.
+This paper applies all three methods to one house, to show how heating systems compare and whether the choice of method changes the ranking.
 
 ## Methods
 
 ### Fuels and electricity
 
-Emissions are the sum of CO₂, methane and nitrous oxide from burning the fuel (Table 1). The last two are weighted by their warming over 100 years, 28 and 265 times that of CO₂ [4]. We took CO₂ from the Emission Factors Hub of the Environmental Protection Agency (EPA) [4] and the other gases from the residential values in its national inventory [5]. The distinction matters for wood: the Hub's methane factor for wood describes boilers, and a household fire emits about 40 times as much.
+Emissions are the sum of CO₂, methane and nitrous oxide from burning the fuel (Table 1). The last two are weighted by their warming over 100 years, 28 and 265 times that of CO₂ [4]. The CO₂ factors are from the Emission Factors Hub of the Environmental Protection Agency (EPA) [4], and those of the other gases are the residential values in its national inventory [5]. The distinction matters for wood: the Hub's methane factor for wood describes boilers, and a household fire emits about 40 times as much.
 
 *Table 1. Emissions per million Btu of fuel.*
 
@@ -35,7 +35,7 @@ Electricity in New England carries 0.565 lb per kWh at the outlet, including a 4
 
 The *neutral* method counts none of the CO₂ from wood, and only its methane and nitrous oxide. It follows the guidelines for national inventories, which record the carbon as a loss of forest when the tree is cut [1]. The method is sound for a nation that keeps both accounts. For a household, nothing records the loss.
 
-The *regrowth* method counts a share of the CO₂ that depends on how long the forest takes to grow back. The longer it takes, the longer the CO₂ warms the climate. Over 100 years, the share is 4% for a crop that regrows in 10 years, 21% for 50 years and 43% for 100 years [3]. We assume 70 years, or 30%, because harvests in Massachusetts are commonly delayed until a stand reaches that age [6].
+The *regrowth* method counts a share of the CO₂ that depends on how long the forest takes to grow back. The longer it takes, the longer the CO₂ warms the climate. Over 100 years, the share is 4% for a crop that regrows in 10 years, 21% for 50 years and 43% for 100 years [3]. The default is 70 years, or 30%, because harvests in Massachusetts are commonly delayed until a stand reaches that age [6].
 
 The *stack* method counts all of the CO₂, as for a fossil fuel. It follows the proposal to count what leaves the chimney and to give credit only where the wood is proven to be additional [2].
 

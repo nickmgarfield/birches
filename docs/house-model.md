@@ -2,11 +2,11 @@
 
 ## Bottom line up front (BLUF)
 
-We use OCHRE, a residential simulator from the National Renewable Energy Laboratory, to represent a house, and heat it with our own models of heat pumps, boilers, furnaces and a wood stove. OCHRE predicted the measured heat loss of four real houses with a mean error of 12%, and the air leakage of ten homes with a mean error of 22%.
+The house model combines OCHRE, a residential simulator from the National Renewable Energy Laboratory, with separate models of heat pumps, boilers, furnaces and a wood stove. OCHRE predicted the measured heat loss of four real houses with a mean error of 12%, and the air leakage of ten homes with a mean error of 22%.
 
-A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. We therefore plan with a linear summary of the simulated house and check the result in the full simulation. On 29 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%. On every day they agreed on whether the best thermostat settings save money, and on 27 days they agreed about an evening fire.
+A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. The planner therefore works with a linear summary of the simulated house, and the full simulation checks the result. On 29 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%. On every day they agreed on whether the best thermostat settings save money, and on 27 days they agreed about an evening fire.
 
-The simulated house cools fast, by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and we have no indoor temperature measurements to confirm it.
+The simulated house cools fast, by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and no indoor temperature measurements were available to confirm it.
 
 ## Introduction
 
@@ -20,15 +20,15 @@ This paper tests how well OCHRE predicts measured houses, and whether a fast pla
 
 ### The simulated house
 
-OCHRE represents each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately. We build one such model for each zone of a house, from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
+OCHRE represents each wall, floor and ceiling as a chain of layers that conduct and store heat. It traces the sun through each window, exchanges radiation among the inner surfaces, and models the attic and the space below the floor separately. Each zone of a house is one such model, built from its size, insulation, windows, foundation and air leakage. Zones exchange no heat with one another.
 
-OCHRE offers insulation in fixed steps, such as R-7, R-15 and R-19 in a wall, and has no assembly for a wall better than R-19. We therefore compute the layers of each wall. Studs and the insulation between them conduct heat side by side, and foam over the studs adds its full resistance. We set the share of the wall that is framing (22%) and the resistance of an empty cavity (R-1.2) so that the result matches OCHRE's five walls, which it does within 3%. For ceilings, floors and foundations, we interpolate between OCHRE's assemblies and extend the trend beyond the best of them. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so we estimate it from cloud cover.
+OCHRE offers insulation in fixed steps, such as R-7, R-15 and R-19 in a wall, and has no assembly for a wall better than R-19. The layers of each wall are therefore computed. Studs and the insulation between them conduct heat side by side, and foam over the studs adds its full resistance. The share of the wall that is framing (22%) and the resistance of an empty cavity (R-1.2) were set so that the result matches OCHRE's five walls, which it does within 3%. Ceilings, floors and foundations are interpolated between OCHRE's assemblies, and the trend is extended beyond the best of them. Windows can have any U-value. Without a blower door test, air leakage comes from the age and size of the house, by a regression over 134,000 homes [2]. Weather stations rarely report sunlight, so it is estimated from cloud cover.
 
-If the meter gives the heat loss of a zone, we scale the simulated zone to match. A zone that loses 10% more heat also stores 10% more.
+If the meter gives the heat loss of a zone, the simulated zone is scaled to match. A zone that loses 10% more heat also stores 10% more.
 
 ### Equipment
 
-Each hour, OCHRE computes the heat that would hold every thermostat at its setting. Our equipment models then deliver as much of it as they can, and report the electricity or fuel used. If a heater is too small, the room cools. Capacity and efficiency follow the temperature of the rooms, which matters for a heat pump. A boiler that serves several zones shares its output among them, and a second heater in a zone supplies what the first cannot. The stove ignores the thermostats and heats only its own zone. We assume that it radiates half of its heat to walls and furniture and gives the other half to the air.
+Each hour, OCHRE computes the heat that would hold every thermostat at its setting. The equipment models then deliver as much of it as they can, and report the electricity or fuel used. If a heater is too small, the room cools. Capacity and efficiency follow the temperature of the rooms, which matters for a heat pump. A boiler that serves several zones shares its output among them, and a second heater in a zone supplies what the first cannot. The stove ignores the thermostats and heats only its own zone. It is assumed to radiate half of its heat to walls and furniture and to give the other half to the air.
 
 ### Planning
 
@@ -42,9 +42,9 @@ A schedule could appear to save money by leaving the walls cold for the next day
 
 ### Tests
 
-We compared OCHRE with six measurements of heat loss: a wood-frame house near Washington, DC, in three stages of improvement [3], and three manufactured houses in Alabama [4]. Air leakage had been measured in both studies, so the comparison covers only conduction. A mobile home from a third study was left out, because OCHRE has no assemblies like its thin walls. For air leakage, we used ten homes with both a blower door test and a tracer gas measurement [5].
+OCHRE was compared with six measurements of heat loss: a wood-frame house near Washington, DC, in three stages of improvement [3], and three manufactured houses in Alabama [4]. Air leakage had been measured in both studies, so the comparison covers only conduction. A mobile home from a third study was left out, because OCHRE has no assemblies like its thin walls. The comparison of air leakage covers ten homes with both a blower door test and a tracer gas measurement [5].
 
-To test the planner, we invented a house: two stories of 28 by 32 ft with a wood stove and two heat pumps, and a one-story addition with a third heat pump. We took every fifth day of the winter of 2024–25 in Augusta, Maine. Days on which the heat pumps could not hold 68 °F were left out, because the schedules would then differ in comfort. For each of the other 29, we ran the planned thermostat settings through the full simulation, followed by a day at 68 °F that repays or uses the heat left in the walls. The saving is the difference from two days at 68 °F.
+The planner was tested on an invented house: two stories of 28 by 32 ft with a wood stove and two heat pumps, and a one-story addition with a third heat pump. The test covers every fifth day of the winter of 2024–25 in Augusta, Maine. Days on which the heat pumps could not hold 68 °F were left out, because the schedules would then differ in comfort. For each of the other 29, the planned thermostat settings ran through the full simulation, followed by a day at 68 °F that repays or uses the heat left in the walls. The saving is the difference from two days at 68 °F.
 
 ## Results
 

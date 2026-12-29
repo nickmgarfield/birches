@@ -2,7 +2,7 @@
 
 ## Bottom line up front (BLUF)
 
-The efficiency on a furnace label leaves out the heat that the ducts lose. We modeled that loss for forced-air ducts, and the efficiency of propane furnaces and condensing boilers, and compared both models with measurements in homes and laboratories.
+The efficiency on a furnace label leaves out the heat that the ducts lose. This paper models that loss for forced-air ducts, and the efficiency of propane furnaces and condensing boilers, and compares both models with measurements in homes and laboratories.
 
 In a house of 1,600 ft² at 25 °F, a 95% propane furnace with bare, unsealed ducts in an unheated basement delivers about 74% of its fuel energy as useful heat. A room heater with the same rating and no ducts delivers about 94%. Sealing the ducts and adding R-8 insulation recovers about half of the difference.
 
@@ -18,7 +18,7 @@ Not all of the lost heat is wasted. Heat that escapes in a basement warms the ba
 
 Propane needs separate treatment. Most tests of gas equipment use natural gas, whose flue gas holds more water vapor for the same energy, so their results need a correction before they apply to propane.
 
-We present a model for each part. The duct model starts from the size, leakage, insulation and location of the ducts. The propane model starts from the chemistry of the flue gas.
+Each part has its own model. The duct model starts from the size, leakage, insulation and location of the ducts. The propane model starts from the chemistry of the flue gas.
 
 All efficiencies use the higher heating value, which counts the heat in the water vapor of the flue gas, as US ratings do.
 
@@ -30,29 +30,29 @@ The model follows air from the rooms, through the return ducts to the furnace, a
 
 $$\frac{T_{out} - T_{space}}{T_{in} - T_{space}} = \exp\left(-\frac{UA}{\dot m c_p}\right)$$
 
-where $T_{space}$ is the temperature around the duct, $UA$ is the thermal conductance of the duct wall, and $\dot m c_p$ is the heat capacity flow of the air. Proposed ASHRAE Standard 152 uses the same balance [1]. We call the heat that leaves the registers, divided by the heat put into the ducts, the *delivery efficiency*.
+where $T_{space}$ is the temperature around the duct, $UA$ is the thermal conductance of the duct wall, and $\dot m c_p$ is the heat capacity flow of the air. Proposed ASHRAE Standard 152 uses the same balance [1]. The *delivery efficiency* is the heat that leaves the registers divided by the heat put into the ducts.
 
 A share $f$ of the lost heat still benefits the house. It follows from two thermal resistances, one between the house and the duct space and one between the duct space and the outdoors [2]. The same resistances set the temperature of the duct space, so one number describes each location. The *distribution efficiency* adds the recovered heat:
 
 $$\eta_{dist} = \eta_{del} + f\,(1 - \eta_{del})$$
 
-We used 0.6 for unheated basements, because two simulation studies imply values from 0.58 to 0.72 [2, 3]. For crawlspaces we used 0.39, the average measured in eight manufactured homes whose ducts ran in the insulated floor [4]. For vented attics we used 0.1, from a draft of the standard [5].
+The model uses 0.6 for unheated basements, because two simulation studies imply values from 0.58 to 0.72 [2, 3]. The value for crawlspaces is 0.39, the average measured in eight manufactured homes whose ducts ran in the insulated floor [4]. The value for vented attics is 0.1, from a draft of the standard [5].
 
 Two quantities were fitted: the resistance of a bare duct, and the fraction of the printed insulation value that a whole duct system achieves. The fit used six simulated basement cases [2, 3] and the average conduction loss in the 17 homes described below. Duct areas are averages from 14 New York homes [6], and typical leakage is 18% of the airflow before sealing and 8% after [7].
 
 ### Propane equipment
 
-The heat lost up the flue depends on the temperature of the flue gas, its oxygen content and the fuel. We computed it from the composition of the gas. Below the dew point, the gas is assumed to be saturated and the rest of its water to have condensed.
+The heat lost up the flue depends on the temperature of the flue gas, its oxygen content and the fuel, and is computed from the composition of the gas. Below the dew point, the gas is assumed to be saturated and the rest of its water to have condensed.
 
-A furnace is described by its label efficiency, which is a seasonal average measured in a laboratory. We subtract 3.8 points for installation, the midpoint of two estimates reported below. The fan uses 510 W per 1,000 cfm, a typical value from field studies [8], and its electricity also becomes heat.
+A furnace is described by its label efficiency, which is a seasonal average measured in a laboratory. The model subtracts 3.8 points for installation, the midpoint of two estimates reported below. The fan uses 510 W per 1,000 cfm, a typical value from field studies [8], and its electricity also becomes heat.
 
-In a condensing boiler, the returning water cools the flue gas. The model assumes that the gas leaves at a fixed difference from the water temperature. That difference and the heat lost through the cabinet were fitted to six tests of one natural gas boiler [9]. The boiler also burns fuel to stay warm between calls for heat. In a test of the same unit, with water at 180 °F, this idle loss took 0.60% of the fuel used at full output. We scale it to the temperature of the water leaving the boiler, taken as 20 °F warmer than the water returning, the usual design of baseboard loops [15].
+In a condensing boiler, the returning water cools the flue gas. The model assumes that the gas leaves at a fixed difference from the water temperature. That difference and the heat lost through the cabinet were fitted to six tests of one natural gas boiler [9]. The boiler also burns fuel to stay warm between calls for heat. In a test of the same unit, with water at 180 °F, this idle loss took 0.60% of the fuel used at full output. The model scales it to the temperature of the water leaving the boiler, taken as 20 °F warmer than the water returning, the usual design of baseboard loops [15].
 
 ### Test data
 
-The duct model was tested on 17 California homes, each measured before and after its ducts were sealed and insulated [7]. The study measured airflow, leakage and delivered heat or cooling separately. It did not report the insulation or temperatures of each home, so we assumed typical values, and we treated cooling as the mirror image of heating.
+The duct model was tested on 17 California homes, each measured before and after its ducts were sealed and insulated [7]. The study measured airflow, leakage and delivered heat or cooling separately. It did not report the insulation or temperatures of each home, so typical values are assumed, and cooling is treated as the mirror image of heating.
 
-The model was also compared with the average of 22 all-electric homes in the Northwest, tested in winter with most of their ducts in crawlspaces [13]. The outdoor temperature averaged 39 °F. The efficiency of the ducts came from a comparison with portable electric heaters, which have no ducts. No result from these homes was used to set the model. The study measured the leakage at a test pressure but did not divide it between supply and return ducts, so we assumed equal shares, and an average pressure at the leaks of half that at the furnace.
+The model was also compared with the average of 22 all-electric homes in the Northwest, tested in winter with most of their ducts in crawlspaces [13]. The outdoor temperature averaged 39 °F. The efficiency of the ducts came from a comparison with portable electric heaters, which have no ducts. No result from these homes was used to set the model. The study measured the leakage at a test pressure but did not divide it between supply and return ducts, so the comparison assumes equal shares, and an average pressure at the leaks of half that at the furnace.
 
 The flue gas calculation was compared with field readings from nine natural gas furnaces, which were then removed and tested in a laboratory [10]. The boiler model was compared with one combustion reading from a home in Ithaca, New York [11].
 
@@ -80,7 +80,7 @@ Two more homes in the study had all their ducts inside the heated space. Only 67
 
 ### Recovery of lost heat
 
-In the eight manufactured homes, 71% of the furnace's heat came out of the registers, yet 82.5% benefited the house. On average, 39% of the missing heat was recovered. When we predicted each home from the recovery in the other seven, the mean error was 3.7 points. The 22 winter homes recovered 34%.
+In the eight manufactured homes, 71% of the furnace's heat came out of the registers, yet 82.5% benefited the house. On average, 39% of the missing heat was recovered. Predicting each home from the recovery in the other seven gave a mean error of 3.7 points. The 22 winter homes recovered 34%.
 
 Basements return more. A simulation of a Minneapolis house with bare basement ducts found that 54% of the heat came out of the registers and 83% benefited the house [3]. Table 1 gives the model's results by location.
 
@@ -97,7 +97,7 @@ The basement values may be optimistic. Estimates for eight New York homes by two
 
 ### Low airflow
 
-Modern heat pumps save energy by running slowly. In ducts, slower air has more time to cool. When the model's heat and airflow both fall to 40% of full, the distribution efficiency of bare basement ducts falls from 76 to 63% (Figure 2). With sealed and insulated ducts, it falls from 87 to 78%. We found no field measurements of this effect to test the prediction. Another analysis expects a similar penalty of 15 to 25% for modulating furnaces with ducts outside the heated space [12].
+Modern heat pumps save energy by running slowly. In ducts, slower air has more time to cool. When the model's heat and airflow both fall to 40% of full, the distribution efficiency of bare basement ducts falls from 76 to 63% (Figure 2). With sealed and insulated ducts, it falls from 87 to 78%. No field measurements of this effect were found to test the prediction. Another analysis expects a similar penalty of 15 to 25% for modulating furnaces with ducts outside the heated space [12].
 
 ![Ducts waste more heat at low airflow](figures/duct_airflow.png)
 
@@ -105,7 +105,7 @@ Modern heat pumps save energy by running slowly. In ducts, slower air has more t
 
 ### Furnaces as installed
 
-For eight of the nine furnaces, our flue gas calculation matched the efficiency reported by the source within 0.3 points. Both start from the same flue readings, so the agreement confirms the calculation and not the readings. The ninth has a reported flue temperature of 555 °F, which is impossible for a condensing furnace, and the source marks it as doubtful.
+For eight of the nine furnaces, the flue gas calculation matched the efficiency reported by the source within 0.3 points. Both start from the same flue readings, so the agreement confirms the calculation and not the readings. The ninth has a reported flue temperature of 555 °F, which is impossible for a condensing furnace, and the source marks it as doubtful.
 
 After 15 to 24 years of use, the furnaces still reached their label efficiency in the laboratory. In the homes, however, their steady efficiency read 6.4 points lower on average. Most were moving too little air, because of undersized ducts or low fan settings. When the laboratory reproduced the pressures of the homes, the penalty was only 1.2 points. The true cost of a typical installation probably lies between the two.
 
@@ -142,7 +142,7 @@ The furnace efficiencies count the fan's heat but not its electricity, which add
 
 ### Limits of the model
 
-No test covers a complete system of propane furnace and ducts in a cold climate. The measured duct losses come from California attics and from crawlspaces and insulated floors in the Northwest. The basement results rest on simulations, which we could not check against homes. The model does not count the outdoor air that enters a house when supply and return leaks are unequal, which would raise the losses, or the drafts and uneven temperatures that ducts can cause.
+No test covers a complete system of propane furnace and ducts in a cold climate. The measured duct losses come from California attics and from crawlspaces and insulated floors in the Northwest. The basement results rest on simulations that have not been checked against homes. The model does not count the outdoor air that enters a house when supply and return leaks are unequal, which would raise the losses, or the drafts and uneven temperatures that ducts can cause.
 
 The condensing boiler model rests on one unit and one field reading. It assumes 5% oxygen in the flue gas. The laboratory reported the highest water temperature in each test and not the temperature of the returning water. If its water returned cooler than that, the model is too optimistic at a given return temperature. A boiler that runs at very low loads or also heats water in a tank will lose more. In two Ithaca homes, complete systems with hot water delivered only 65 and 67% of their energy input [11].
 

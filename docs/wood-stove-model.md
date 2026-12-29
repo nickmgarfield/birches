@@ -2,9 +2,9 @@
 
 ## Bottom line up front (BLUF)
 
-A wood stove's label states an efficiency measured in a laboratory. We built an open-source model that estimates the heat a stove delivers from the wood it burns, and compared it with 73 laboratory tests, the certification report of a modern stove, and stoves monitored in nine homes.
+A wood stove's label states an efficiency measured in a laboratory. The open-source model described here estimates the heat a stove delivers from the wood it burns. It was compared with 73 laboratory tests, the certification report of a modern stove, and stoves monitored in nine homes.
 
-Efficiency varies less than we expected. A slow fire wastes smoke and a fast fire wastes hot gas, and the two losses nearly cancel. For typical noncatalytic stoves of the 1980s, the model predicts 64 to 70% at any burn rate from 1.5 to 9 lb/h. A modern stove measured 73 to 79% over a similar range. A single average for each type of stove predicts efficiency about as well as the full model. The type of stove and the way it is used matter more. In homes, certified stoves reached about 91% of the efficiency that the model expects, and older stoves about 84%.
+Efficiency varies little with the burn rate. A slow fire wastes smoke and a fast fire wastes hot gas, and the two losses nearly cancel. For typical noncatalytic stoves of the 1980s, the model predicts 64 to 70% at any burn rate from 1.5 to 9 lb/h. A modern stove measured 73 to 79% over a similar range. A single average for each type of stove predicts efficiency about as well as the full model. The type of stove and the way it is used matter more. In homes, certified stoves reached about 91% of the efficiency that the model expects, and older stoves about 84%.
 
 For a particular stove, the certification report that its manufacturer publishes is the best source. From the airflow and combustion efficiency in one such report, the model predicted the measured efficiencies with a mean error of 2.8 percentage points, compared with 10.2 points when it knew only the type of stove.
 
@@ -16,7 +16,7 @@ A wood stove burns split logs, called cordwood, and heats the room around it by 
 
 The same could be true of a stove. Heat escapes up the flue in three ways: as unburned smoke, as water vapor and as hot gas. The share lost to each depends on the size of the fire. A stove damped down for the night smolders, while one with its air inlet open sends hot gas up the chimney. A homeowner also controls the fuel, which may be dry or wet, and usually does not know its weight.
 
-We therefore asked how efficiency depends on burn rate, moisture and type of stove, how far homes fall short of the laboratory, and whether a homeowner can estimate heat output without a laboratory. Published tests answer most of these questions. We fitted a physical model to one study and compared it with others that it had not seen.
+This paper examines how efficiency depends on burn rate, moisture and type of stove, how far homes fall short of the laboratory, and whether a homeowner can estimate heat output without a laboratory. Published tests answer most of these questions. A physical model was fitted to one study and compared with others that it had not seen.
 
 ## Methods
 
@@ -48,15 +48,15 @@ with $UA$ in Btu/h per °F and the flow of dry flue gas, $\dot{m}$, in lb/h.
 
 The inputs are thus the type of stove, the burn rate and the moisture. For a stove with a certification report, the airflow and chemical loss come from the report instead, and only the heat transfer curve is carried over from the other stoves. Burn rates are in pounds of dry wood per hour. A rate of 3 lb/h corresponds to 3.75 lb/h of wood with 20% moisture.
 
-To compare surface temperature with heat output, we calculated the heat that a surface gives a room by radiation, with an emissivity of 0.9, and by natural convection.
+For the comparison of surface temperature with heat output, the heat that a surface gives a room was calculated from radiation, with an emissivity of 0.9, and natural convection.
 
 ### Test data
 
-We fitted the model to a 1986 study by Shelton Research for the California Air Resources Board [1]. It reports the gas flow, flue temperature and losses for 50 loads of wood in five stoves: an older airtight stove, two noncatalytic stoves, a catalytic stove and a fireplace stove burned with its doors open. Four loads were excluded from the chemical loss fit and from the error statistics. For one, the published losses do not add up to the published efficiency. For the other three, hydrocarbons were not measured.
+The model was fitted to a 1986 study by Shelton Research for the California Air Resources Board [1]. It reports the gas flow, flue temperature and losses for 50 loads of wood in five stoves: an older airtight stove, two noncatalytic stoves, a catalytic stove and a fireplace stove burned with its doors open. Four loads were excluded from the chemical loss fit and from the error statistics. For one, the published losses do not add up to the published efficiency. For the other three, hydrocarbons were not measured.
 
 Four other sources tested the fitted model. The first is a study by the same laboratory for the US Department of Energy, with 27 usable tests of a catalytic and a noncatalytic stove [2]. Its noncatalytic stove appears, from the description, to be the same model as one in the first study, so this is a new set of tests but not entirely new equipment. The second is a 2014 study by Brookhaven National Laboratory of a certified noncatalytic stove burning red oak [3]. It did not report efficiency, but it recorded flue and surface temperatures in 12 tests. The third is the 2019 certification report of a cast iron noncatalytic stove with a 1.82 ft³ firebox, tested with beech and maple cordwood [5]. It gives efficiency, airflow and combustion efficiency for three runs, and surface temperatures every minute. The fourth monitored nine stoves in occupied homes in 1992 [4].
 
-The two Shelton studies did not measure heat output directly. They calculated efficiency from the measured losses, with a stated uncertainty of 3 percentage points in the first study. Our reference is therefore itself uncertain by an amount similar to the model's error.
+The two Shelton studies did not measure heat output directly. They calculated efficiency from the measured losses, with a stated uncertainty of 3 percentage points in the first study. The reference is therefore itself uncertain by an amount similar to the model's error.
 
 ## Results
 
@@ -118,7 +118,7 @@ The constants for the type underestimate a modern stove by 8 to 13 points, and t
 
 ### Surface temperature as a guide to heat output
 
-Heat leaves a stove through its surface, so surface temperature might reveal the output. The 2014 tests support the idea. For each one, we divided the heat predicted by the model by the radiation and convection expected from the average temperature of the top and sides. The result is the effective surface area, which should not change with the size of the fire. It averaged 20 ft² with a scatter of 11%, while the heat output varied by a factor of 2.5 (Figure 2).
+Heat leaves a stove through its surface, so surface temperature might reveal the output. The 2014 tests support the idea. Dividing the heat predicted by the model for each test by the radiation and convection expected from the average temperature of the top and sides gives the effective surface area, which should not change with the size of the fire. It averaged 20 ft² with a scatter of 11%, while the heat output varied by a factor of 2.5 (Figure 2).
 
 ![Heat output follows surface temperature in one stove](figures/stove_thermometer.png)
 
@@ -136,7 +136,7 @@ Counting the pieces of wood does not settle the matter either, because pieces di
 
 ### From the laboratory to the home
 
-In the monitored homes, four older stoves averaged 54.7% and five certified stoves 66.8% [4]. At the same burn rates, the model expects 65.3 and 73.0%. Homes thus reached 84 and 91% of the modeled efficiency. The certified group contained two catalytic stoves and three noncatalytic ones, and we weighted the model accordingly. The study reports averages for a week that includes long periods of dying coals, which laboratory tests of single loads largely miss.
+In the monitored homes, four older stoves averaged 54.7% and five certified stoves 66.8% [4]. At the same burn rates, the model expects 65.3 and 73.0%. Homes thus reached 84 and 91% of the modeled efficiency. The certified group contained two catalytic stoves and three noncatalytic ones, and the model is weighted accordingly. The study reports averages for a week that includes long periods of dying coals, which laboratory tests of single loads largely miss.
 
 For the 2019 stove, the certified efficiencies multiplied by the factor of 0.91 give 67 to 72% at home, with the lower value for a fast fire. The factor rests on only five stoves, so the range is indicative.
 

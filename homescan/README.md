@@ -60,7 +60,7 @@ cannot photograph, choose "No windows", "Same windows as the opposite wall", or 
 "Save as a page" writes a copy with the photos that opens without the server.
 
 **Insulation: odds.** Nothing in the air can see it. The odds come from homes of the same state and age. ResStock says
-that nearly all wood walls from before 1960 are empty; we assumed that half have been filled since. A heat loss from
+that nearly all wood walls from before 1960 are empty; half are assumed to have been filled since. A heat loss from
 the meter, such as the one from `python -m heating.stove_history`, narrows the odds.
 
 ## Privacy

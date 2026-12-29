@@ -2,7 +2,7 @@
 
 ## Bottom line up front (BLUF)
 
-Heat pumps are rated in laboratories, and many use far more electricity in homes than those tests imply. We compared a laboratory-based model with 58 heat pumps metered in 44 homes and found that the size of the gap depends on the type of system.
+Heat pumps are rated in laboratories, and many use far more electricity in homes than those tests imply. A comparison of a laboratory-based model with 58 heat pumps metered in 44 homes shows that the size of the gap depends on the type of system.
 
 Ductless units that serve a single room or zone came close to laboratory efficiency. The typical unit matched it, and a separate study of 160 mostly single-zone heat pumps in Maine agrees. Ducted systems and ductless systems with several indoor units reached only 73 and 72%. In an average Maine home, those shortfalls would raise the electricity used for heating by more than a third.
 
@@ -14,7 +14,7 @@ A heat pump moves heat from outdoor air into a house. Its efficiency is the coef
 
 COP is measured in a laboratory, with the compressor held at a fixed speed, the air supply controlled and the coils free of frost. A home provides none of these conditions. The unit chooses its own speed, starts and stops, melts frost off its outdoor coil and draws power while it waits. It may also push air through leaky or undersized ducts. Published field studies report average seasonal COPs from about 2.4 [1] to 3.2 [2], but such averages do not show how much of the shortfall is due to cold weather and how much to installation. A COP of 2.4 may be good performance in a cold week and poor performance in a mild one.
 
-To find how far installed heat pumps fall below the laboratory under the same weather and load, and why, we ran a laboratory-based model through the hours that each unit actually experienced. The difference depends mainly on whether the system has one indoor unit, several indoor units or ducts.
+This paper measures how far installed heat pumps fall below the laboratory under the same weather and load, and looks for the reasons, by running a laboratory-based model through the hours that each unit actually experienced. The difference depends mainly on whether the system has one indoor unit, several indoor units or ducts.
 
 ## Methods
 
@@ -24,7 +24,7 @@ The reference is a [model of variable-speed heat pumps](heat-pump-model.md) cali
 
 ### Field data
 
-Two studies published hourly or more frequent measurements of both heat and electricity (Table 1). In each, heat was calculated from the airflow and the temperature rise across the indoor unit. The third study, from Maine, published only averages, so we reserved its performance curve for an independent test.
+Two studies published hourly or more frequent measurements of both heat and electricity (Table 1). In each, heat was calculated from the airflow and the temperature rise across the indoor unit. The third study, from Maine, published only averages, so its performance curve was reserved for an independent test.
 
 *Table 1. Field studies.*
 
@@ -34,19 +34,19 @@ Two studies published hourly or more frequent measurements of both heat and elec
 | NREL [3] | Washington and Montana, 2021–2022 | Ducted | 11 heat pumps, 11 homes |
 | Efficiency Maine [2] | Maine, 2024–2025 | Nearly all ductless, single-zone | Averages of 160 heat pumps, 78 homes |
 
-From the Cadmus data we used December through March. The heat record of some units is blank for weeks while they draw full power, which indicates a failed sensor. We dropped any month in which a unit recorded no heat during more than 5% of the hours when it drew over 0.3 kW. The medians reported below changed by no more than 0.02 when that limit was varied from 2 to 50%. We also dropped hours with resistance heating, whose heat cannot be separated from that of the heat pump.
+The Cadmus data used here cover December through March. The heat record of some units is blank for weeks while they draw full power, which indicates a failed sensor. Any month in which a unit recorded no heat during more than 5% of the hours when it drew over 0.3 kW was dropped. The medians reported below changed by no more than 0.02 when that limit was varied from 2 to 50%. Hours with resistance heating were also dropped, because that heat cannot be separated from that of the heat pump.
 
-NREL published temperatures and power each minute, but not heat. We reconstructed heat from the airflow calibration in the report. The resulting COPs match those published to within about 10% at 11 of 12 homes, and we left out the twelfth.
+NREL published temperatures and power each minute, but not heat. Heat was reconstructed from the airflow calibration in the report. The resulting COPs match those published to within about 10% at 11 of 12 homes, and the twelfth was left out.
 
 ### Comparison
 
-For each hour we asked the model how much electricity the unit should have needed to deliver the heat that it did deliver. The sum over the winter, divided by the electricity measured, is the *field factor*. A factor of 0.8 means that the COP was 20% below the laboratory. Measured electricity includes fans, defrosting and time spent off, but not resistance heat.
+For each hour, the model gives the electricity that the unit should have needed to deliver the heat that it did deliver. The sum over the winter, divided by the electricity measured, is the *field factor*. A factor of 0.8 means that the COP was 20% below the laboratory. Measured electricity includes fans, defrosting and time spent off, but not resistance heat.
 
-The NREL units were modeled from their own ratings. Cadmus did not report which products were installed, so we used the generic laboratory model, with a maximum output of 1.5 times the peak heat used. Changing that ratio to 1 or 2.5 moved the median factors by at most 0.05.
+The NREL units were modeled from their own ratings. Cadmus did not report which products were installed, so the generic laboratory model stands in for them, with a maximum output of 1.5 times the peak heat used. Changing that ratio to 1 or 2.5 moved the median factors by at most 0.05.
 
 ### Installed model
 
-The installed model divides the electricity predicted by the laboratory model by two numbers. The first depends on the type of system and has a low, typical and high value, taken from the quartiles of the field data. The second depends on outdoor temperature and is the same for all systems. We tested the model by predicting each unit's electricity from the other homes only, and by predicting the Maine curve.
+The installed model divides the electricity predicted by the laboratory model by two numbers. The first depends on the type of system and has a low, typical and high value, taken from the quartiles of the field data. The second depends on outdoor temperature and is the same for all systems. The model was tested by predicting each unit's electricity from the other homes only, and by predicting the Maine curve.
 
 ## Results
 
@@ -66,7 +66,7 @@ The typical single-zone ductless unit matched the laboratory, whereas the typica
 | Ductless, multi-zone | 28 | 56% | 72% | 101% | 2.4 |
 | Ducted | 22 | 59% | 73% | 85% | 2.3 |
 
-Eight single-zone units are too few to settle the matter alone, and by themselves they do not differ from the multi-zone units with statistical confidence (*p* = 0.11). The Maine study supplies the missing evidence. Its units averaged a COP of 3.15 over the season. When we give the laboratory model their average ratings and output, it predicts their COP to within a median of 7% across outdoor temperatures from −9 to 59 °F.
+Eight single-zone units are too few to settle the matter alone, and by themselves they do not differ from the multi-zone units with statistical confidence (*p* = 0.11). The Maine study supplies the missing evidence. Its units averaged a COP of 3.15 over the season. Given their average ratings and output, the laboratory model predicts their COP to within a median of 7% across outdoor temperatures from −9 to 59 °F.
 
 Among multi-zone systems, the number of indoor units may matter as well. The four systems with four or five indoor units reached 38 to 63% of laboratory efficiency, compared with a median of 76% for those with two or three. A larger outdoor unit cannot always slow down enough to serve one room, which would explain the pattern, but four systems cannot establish it.
 
@@ -111,7 +111,7 @@ The installed model corrects the average but cannot predict an individual home w
 
 What remains is variation between homes, which the type of system does not explain. The range from the lower to the upper quartile is a fair description of it. By construction it should contain half of new homes, and it contained 48% of those withheld.
 
-For single-zone units, we took the range from the Maine study instead, because eight units understate it. The middle half of the 111 Maine units that can be read from the published figure lay between 19% below and 15% above the median COP. Ratings explained at most 14% of that variation [2], and its authors suspect that the way people run the units matters more.
+For single-zone units, the range comes from the Maine study instead, because eight units understate it. The middle half of the 111 Maine units that can be read from the published figure lay between 19% below and 15% above the median COP. Ratings explained at most 14% of that variation [2], and its authors suspect that the way people run the units matters more.
 
 ### What this means for a homeowner
 
@@ -143,7 +143,7 @@ Laboratory efficiency is a good guide to a ductless heat pump that serves one zo
 
 A homeowner should be shown a range and told what moves a system within it. The clearest choice is the type of system: where the layout allows, single-zone units are the safer option compared with one outdoor unit that serves many rooms. In ducted homes, the controls should run resistance heat only when the heat pump cannot keep up. A check of the ducts is also sensible, although here the evidence is a single home.
 
-The most useful next measurement is of multi-zone systems, whose efficiency varied the most and for which we found no explanation in the data. Recording the product, its size and how many rooms call for heat at once would show whether the poor results come from oversized outdoor units.
+The most useful next measurement is of multi-zone systems, whose efficiency varied the most, for reasons that the data do not explain. Recording the product, its size and how many rooms call for heat at once would show whether the poor results come from oversized outdoor units.
 
 ## Code and data
 
