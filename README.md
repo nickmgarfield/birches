@@ -46,7 +46,7 @@ print(hour.power_kw)
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
 | `homescan/` | A 3D model and heat-loss estimate from an address |
 | `example/` | An invented house, with real weather and a simulated meter |
-| `data/` | Published measurements that the models are tested against, with their sources |
+| `data/` | Published measurements that the models are tested against. [Every source](data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |
 

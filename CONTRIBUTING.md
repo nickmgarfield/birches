@@ -29,7 +29,8 @@ an object is, is called `kind`.
 everywhere: `room_temp_f` is the temperature of the rooms, and `setting_f` is that of the thermostat.
 
 **Every constant names its source**, as a link to the publication or the program in `studies/` that fitted it. A value without
-one is marked `ASSUMED:`.
+one is marked `ASSUMED:`. Publications are also listed in full in [data/references.md](data/references.md), with the data
+files that came from them.
 
 **Bad input never gives a believable answer.** Every public class checks its attributes in `__post_init__` with the
 functions of `birches/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
