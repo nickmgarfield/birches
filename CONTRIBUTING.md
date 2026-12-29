@@ -31,6 +31,11 @@ everywhere: `room_temp_f` is the temperature of the rooms, and `setting_f` is th
 **Every constant names its source**, as a link to the publication or the program in `studies/` that fitted it. A value without
 one is marked `ASSUMED:`.
 
+**Bad input never gives a believable answer.** Every public class checks its attributes in `__post_init__` with the
+functions of `birches/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
+an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
+gives a missing result. Add the bad values to `tests/test_checks.py`.
+
 ## Commits and issues
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.

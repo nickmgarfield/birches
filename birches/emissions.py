@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.checks import check_not_negative
 from birches.heater import EnergySource
 from birches.units import LB_PER_KG
 
@@ -118,9 +119,12 @@ def compute_emissions(
         regrowth_years: Years until the forest has grown back, for WoodCarbon.REGROWTH.
 
     Raises:
-        ValueError: If an electric heater burns fuel.
+        ValueError: An amount is negative, or an electric heater burns fuel.
     """
     fuel_btu, electricity_kwh = np.asarray(fuel_btu, dtype=float), np.asarray(electricity_kwh, dtype=float)
+    if np.any(fuel_btu < 0) or np.any(electricity_kwh < 0):
+        raise ValueError("Amounts of energy must not be negative.")
+    check_not_negative(grid_lb_per_kwh=grid_lb_per_kwh)
     from_electricity = electricity_kwh * grid_lb_per_kwh
     if energy_source is EnergySource.ELECTRICITY:
         if np.any(fuel_btu > 0):

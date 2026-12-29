@@ -83,6 +83,9 @@ def solve_cycle(
 
     Returns:
         The electricity and compressor displacement at steady state.
+
+    Raises:
+        RuntimeError: No steady state was found, which no known heat pump or weather causes.
     """
     conductance = constants.indoor_coil_conductance * np.sqrt(airflow_fraction)
     effectiveness = 1 - np.exp(-conductance / air_capacity_rate)
@@ -175,4 +178,6 @@ def _solve_compressor_work(run_compressor, shape):
         upper_work = np.where(is_below_root, upper_work, work)
         was_below_root = is_below_root
         was_above_root = ~is_below_root
+    else:
+        raise RuntimeError("The heat pump cycle has no steady state under these conditions. Check the arguments.")
     return work, displacement

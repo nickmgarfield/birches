@@ -12,6 +12,7 @@ import dataclasses
 
 import numpy as np
 
+from birches.checks import check_positive
 from birches.heater import EnergySource
 
 # Average heat capacities between room and flue temperature, and latent heat of water at 77 F, in Btu per lb-mol.
@@ -48,6 +49,11 @@ class Fuel:
     hydrogen: float
     heating_value_btu_per_lb_mol: float
 
+    def __post_init__(self):
+        check_positive(
+            carbon=self.carbon, hydrogen=self.hydrogen, heating_value_btu_per_lb_mol=self.heating_value_btu_per_lb_mol
+        )
+
 
 # Heat of combustion from the NIST Chemistry WebBook.
 PROPANE = Fuel(EnergySource.PROPANE, carbon=3.0, hydrogen=8.0, heating_value_btu_per_lb_mol=954_100)
@@ -68,6 +74,8 @@ def _compute_saturation_pressure(temp_f) -> np.ndarray:
 def _compute_flue_moles(fuel: Fuel, oxygen_fraction, room_temp_f, room_humidity) -> tuple:
     """Computes oxygen, nitrogen, water from combustion and water from the air, in mol per mol of fuel."""
     oxygen_fraction = np.asarray(oxygen_fraction, dtype=float)
+    if np.any(oxygen_fraction < 0) or np.any(oxygen_fraction >= 0.2):
+        raise ValueError("oxygen_fraction must be at least 0 and below 0.2.")
     oxygen_needed = fuel.carbon + fuel.hydrogen / 4
     oxygen_left = (
         oxygen_fraction
@@ -88,6 +96,9 @@ def compute_dew_point(fuel: Fuel, oxygen_fraction, room_temp_f=70.0, room_humidi
         oxygen_fraction: Oxygen in the dry flue gas, by volume.
         room_temp_f: Temperature of the air supplied to the burner.
         room_humidity: Relative humidity of that air, as a fraction.
+
+    Raises:
+        ValueError: The oxygen fraction is negative or not below that of air.
     """
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)
     water = fuel_water + air_water
@@ -111,8 +122,6 @@ def compute_flue_loss(fuel: Fuel, flue_temp_f, oxygen_fraction, room_temp_f=70.0
     Raises:
         ValueError: The oxygen fraction is negative or not below that of air.
     """
-    if np.any(np.asarray(oxygen_fraction) < 0) or np.any(np.asarray(oxygen_fraction) >= 0.2):
-        raise ValueError("oxygen_fraction must be at least 0 and below 0.2.")
     flue_temp_f = np.asarray(flue_temp_f, dtype=float)
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)
     dry_gas = fuel.carbon + oxygen + nitrogen

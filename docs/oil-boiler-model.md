@@ -54,21 +54,21 @@ To judge annual fuel use, we used the example house of the Brookhaven study. It 
 
 ### Fuel use at part load
 
-The calibrated model had a median error of 2.6% and a mean error of 6.4% (Table 1). Two tests were almost as good as many: calibrating to only the idle and steady tests raised the median error to 3.4%. The label was much worse, at 18%.
+The calibrated model had a median error of 2.5% and a mean error of 6.5% (Table 1). Two tests were almost as good as many: calibrating to only the idle and steady tests raised the median error to 3.6%. The label was much worse, at 18%.
 
 *Table 1. Errors in predicted fuel use at part load.*
 
 | Method | Tests | Median error | Mean error | Within 5% |
 |---|---|---|---|---|
-| Model, calibrated to the unit's other tests | 73 | 2.6% | 6.4% | 68% |
-| Model, calibrated to idle and steady tests | 73 | 3.4% | 7.3% | 63% |
+| Model, calibrated to the unit's other tests | 73 | 2.5% | 6.5% | 68% |
+| Model, calibrated to idle and steady tests | 73 | 3.6% | 7.5% | 60% |
 | Label efficiency | 50 | 18.4% | 22.8% | 14% |
 
 The mean exceeds the median because of a few tests at very low load. Six tests account for 71% of the squared error, and five of them are below 4% of maximum output. Above 10% of maximum output, the median error was 1.5%.
 
-Hot water is harder to predict than heating. The median errors were 4.5 and 1.8%, and the model underestimated fuel use for hot water by 5% on average. A plausible reason is that a call for hot water heats the boiler to its upper temperature limit, and the added heat is then lost. The model has no term for that effect.
+Hot water is harder to predict than heating. The median errors were 4.5 and 1.9%, and the model underestimated fuel use for hot water by 5% on average. A plausible reason is that a call for hot water heats the boiler to its upper temperature limit, and the added heat is then lost. The model has no term for that effect.
 
-Leaving out the unusual tests did not produce these results. Adding the six part load tests that we had set aside changed the median error from 2.6 to 3.1%.
+Leaving out the unusual tests did not produce these results. Adding the six part load tests that we had set aside changed the median error from 2.5 to 3.0%.
 
 ### Label efficiency against annual efficiency
 
@@ -96,7 +96,7 @@ Few homeowners can have a boiler tested, so we asked what else could stand in fo
 
 With these two facts, the median error in annual fuel use was 4%, compared with 15% for the label. Each boiler's own data were left out of the typical values used to predict it. The label combined with the type of control did about as well as combustion efficiency. Both methods still failed for unit 12 with the tankless coil, whose fuel use they underestimated by about 20%. There are only eight cases, so these figures are indicative.
 
-Size matters most for boilers that are kept warm (Figure 3). For a typical one, going from twice to four times the needed size lowers annual efficiency from 71 to 64%. For a cold start boiler, the drop is from 77 to 75%. In the example house, a kept-warm boiler three times too large, with a combustion efficiency of 84%, would burn about 1,050 gallons a year. Dividing by an 84% label gives 840.
+Size matters most for boilers that are kept warm (Figure 3). For a typical one, going from twice to four times the needed size lowers annual efficiency from 72 to 64%. For a cold start boiler, the drop is from 77 to 75%. In the example house, a kept-warm boiler three times too large, with a combustion efficiency of 84%, would burn about 1,040 gallons a year. Dividing by an 84% label gives 840.
 
 ![Oversizing costs most when the boiler is kept warm](figures/boiler_size.png)
 
@@ -106,7 +106,7 @@ Size matters most for boilers that are kept warm (Figure 3). For a typical one, 
 
 Older boilers follow the same straight line. A 1978 study reported seasonal efficiencies for four boilers of that period, calculated from laboratory tests at one to four times the needed size [2]. We fitted each boiler at one and two times and predicted the other two sizes. The largest error in fuel use was 2.8%.
 
-Field data are scarce, but the available result agrees in size. In an earlier New York study, fuel deliveries before and after ten homes received high-efficiency boilers showed average savings of 26% [3]. Our estimates for replacing the 22-year-old boiler, unit 10, with either of the two best rated oil boilers in this study are 22 and 24%. Their labels would predict savings of 3 and 4%. This is a check of plausibility rather than a validation, because the models of the boilers in those homes were not reported.
+Field data are scarce, but the available result agrees in size. In an earlier New York study, fuel deliveries before and after ten homes received high-efficiency boilers showed average savings of 26% [3]. Our estimates for replacing the 22-year-old boiler, unit 10, with either of the two best rated oil boilers in this study are both 24%. Their labels would predict savings of 3 and 4%. This is a check of plausibility rather than a validation, because the models of the boilers in those homes were not reported.
 
 ### Limits of the model
 

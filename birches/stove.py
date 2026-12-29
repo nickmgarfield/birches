@@ -23,7 +23,9 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np
+from scipy import optimize
 
+from birches.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
@@ -88,6 +90,14 @@ class WoodStove:
     clean_chemical_loss: float
     smolder_chemical_loss: float
 
+    def __post_init__(self):
+        check_not_negative(flue_leak_lb_per_h=self.flue_leak_lb_per_h, flue_gas_lb_per_lb=self.flue_gas_lb_per_lb)
+        if self.flue_leak_lb_per_h + self.flue_gas_lb_per_lb == 0:
+            raise ValueError("A stove needs some flue gas.")
+        check_share(clean_chemical_loss=self.clean_chemical_loss, smolder_chemical_loss=self.smolder_chemical_loss)
+        if self.clean_chemical_loss + self.smolder_chemical_loss >= 1:
+            raise ValueError("The chemical losses together must be below 1.")
+
     @classmethod
     def from_type(cls, stove_type: StoveType) -> "WoodStove":
         """Creates a typical stove of the given type."""
@@ -105,16 +115,30 @@ class WoodStove:
         Args:
             dry_burn_rates_lb_per_h: Burn rate of each test run. At least two must differ.
             air_fuel_ratios: Mass of air per mass of dry wood in each run.
-            combustion_efficiencies: Combustion efficiency of each run, on the higher heating value.
+            combustion_efficiencies: Combustion efficiency of each run as a fraction, on the higher heating value.
 
         Returns:
-            A stove whose airflow is a straight line through the runs and whose chemical loss is their average.
+            A stove whose airflow is a straight line through the runs and whose chemical loss is their average. Neither
+            the leak nor the slope of the line is negative, because less air than none cannot flow.
+
+        Raises:
+            ValueError: The runs do not match, have impossible values or all have the same burn rate.
         """
-        burn_rates = np.asarray(dry_burn_rates_lb_per_h, dtype=float)
-        flue_gas_lb_per_lb = np.asarray(air_fuel_ratios, dtype=float) + 1  # The wood itself becomes gas.
-        slope, leak = np.polyfit(burn_rates, flue_gas_lb_per_lb * burn_rates, 1)
-        chemical_loss = 1 - float(np.mean(combustion_efficiencies))
-        return cls(float(leak), float(slope), chemical_loss, 0.0)
+        burn_rates, air_fuel_ratios, combustion_efficiencies = (
+            np.asarray(values, dtype=float)
+            for values in (dry_burn_rates_lb_per_h, air_fuel_ratios, combustion_efficiencies)
+        )
+        if not burn_rates.shape == air_fuel_ratios.shape == combustion_efficiencies.shape or burn_rates.ndim != 1:
+            raise ValueError("Each run needs a burn rate, an air-fuel ratio and a combustion efficiency.")
+        check_positive(dry_burn_rates_lb_per_h=burn_rates, air_fuel_ratios=air_fuel_ratios)
+        if not np.all((combustion_efficiencies > 0) & (combustion_efficiencies <= 1)):
+            raise ValueError("combustion_efficiencies must be fractions above 0 and at most 1, such as 0.95.")
+        if len(set(burn_rates)) < 2:
+            raise ValueError("At least two runs with different burn rates are needed.")
+        flue_flows_lb_per_h = (air_fuel_ratios + 1) * burn_rates  # The wood itself becomes gas.
+        line = np.column_stack([np.ones_like(burn_rates), burn_rates])
+        leak, slope = optimize.nnls(line, flue_flows_lb_per_h)[0]
+        return cls(float(leak), float(slope), 1 - float(np.mean(combustion_efficiencies)), 0.0)
 
     def run_at_burn_rate(
         self, dry_burn_rate_lb_per_h, wood_moisture: float = 0.18, room_temp_f: float = RATING_ROOM_TEMP_F
@@ -128,7 +152,11 @@ class WoodStove:
 
         Returns:
             Performance averaged over a load of wood.
+
+        Raises:
+            ValueError: A burn rate is not positive, or the wood is too wet to burn.
         """
+        check_finite(room_temp_f=room_temp_f)
         burn_rate = np.asarray(dry_burn_rate_lb_per_h, dtype=float)
         if np.any(burn_rate <= 0):
             raise ValueError("dry_burn_rate_lb_per_h must be positive.")
@@ -138,6 +166,8 @@ class WoodStove:
             -burn_rate / SMOLDER_BURN_RATE_LB_PER_H
         )
         latent_loss = compute_latent_loss(wood_moisture)
+        if np.any(chemical_loss + latent_loss >= 1):
+            raise ValueError(f"Wood with a moisture of {wood_moisture:.0%} has no heat to spare.")
         flue_flow_lb_per_h = self.flue_leak_lb_per_h + self.flue_gas_lb_per_lb * burn_rate
         flue_capacity_btu_per_h_per_f = compute_flue_capacity(burn_rate, flue_flow_lb_per_h, wood_moisture)
 

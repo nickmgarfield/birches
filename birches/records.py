@@ -86,6 +86,8 @@ def from_dict(cls, values, path: str):
         return cls(**parsed)
     except TypeError as error:
         raise ValueError(f"{path} lacks an attribute: {error}") from error
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
 
 
 def _parse(hint, value, path: str):
