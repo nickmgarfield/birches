@@ -124,7 +124,15 @@ def _compute_roof_height(sections: list[shape.Section], points: pd.DataFrame) ->
 
 
 def find_platforms(sections: list[shape.Section], points: pd.DataFrame) -> list[Platform]:
-    """Finds the decks and porch roofs along the walls of a house."""
+    """Finds the decks and porch roofs along the walls of a house.
+
+    Args:
+        sections (list[shape.Section]): Shape of the house.
+        points (pd.DataFrame): Laser points, with their height above the ground.
+
+    Returns:
+        list[Platform]: The decks and porch roofs.
+    """
     house = shapely.union_all([section.wall_box for section in sections])
     shapely.prepare(house)
     is_outside = ~shapely.contains_xy(house, points["x"], points["y"]) & (points["kind"] != _GROUND).to_numpy()
@@ -173,6 +181,13 @@ def find_chimneys(sections: list[shape.Section], points: pd.DataFrame) -> list[d
     """Finds small, isolated groups of laser points above a roof.
 
     A chimney under a tree cannot be told from its branches and is missed.
+
+    Args:
+        sections (list[shape.Section]): Shape of the house.
+        points (pd.DataFrame): Laser points, with their height above the ground.
+
+    Returns:
+        list[dict]: Place, height and number of points of each chimney.
     """
     found = []
     for section in sections:
@@ -232,9 +247,12 @@ def compute_unseen_share(sections: list[shape.Section], zones: list[Zone], index
     """Computes the share of the exposed walls of a zone whose windows are not listed.
 
     Args:
-        sections: Shape of the house.
-        zones: The same parts of the house, with their stories, floor height and seen sides.
-        index: Number of the zone.
+        sections (list[shape.Section]): Shape of the house.
+        zones (list[Zone]): The same parts of the house, with their stories, floor height and seen sides.
+        index (int): Number of the zone.
+
+    Returns:
+        float: Share from 0 to 1.
     """
     section, zone, others = sections[index], zones[index], sections[:index] + sections[index + 1 :]
     lengths = {side: 0.0 for side in _SIDES}
@@ -251,12 +269,12 @@ def describe_walls(sections: list[shape.Section], rotation: float) -> list[dict]
     """Describes each wall that can be photographed.
 
     Args:
-        sections: Shape of the house.
-        rotation: Angle in radians by which the house was turned to lie along the axes.
+        sections (list[shape.Section]): Shape of the house.
+        rotation (float): Angle in radians by which the house was turned to lie along the axes.
 
     Returns:
-        For each wall its label, its ends on the axis that runs along it, and the height of the roof along it. The
-        profile runs from left to right as seen from outside.
+        list[dict]: For each wall its label, its ends on the axis that runs along it, and the height of the roof along
+        it. The profile runs from left to right as seen from outside.
     """
     walls = []
     for index, section in enumerate(sections):
@@ -309,6 +327,14 @@ def place_windows(sections: list[shape.Section], zones: list[Zone], counts: list
 
     Those whose place is known stand where they are. The rest of the count is spread evenly over the sides that nobody
     has seen, which is an illustration only.
+
+    Args:
+        sections (list[shape.Section]): Shape of the house.
+        zones (list[Zone]): The same parts of the house, with the openings that are known.
+        counts (list[int]): Number of windows in each part.
+
+    Returns:
+        list[dict]: Place, size and kind of each window and door.
     """
     windows = []
     for index, (section, zone, count) in enumerate(zip(sections, zones, counts, strict=True)):

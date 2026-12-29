@@ -41,7 +41,14 @@ def _read_scaled(table: pd.DataFrame, column: str, part: int, missing: float) ->
 
 
 def convert_weather(folder: pathlib.Path) -> pd.DataFrame:
-    """Converts the routine hourly reports to the columns of a weather file, in metric units and UTC."""
+    """Converts the routine hourly reports to the columns of a weather file, in metric units and UTC.
+
+    Args:
+        folder (pathlib.Path): Folder with one file of NOAA for each year.
+
+    Returns:
+        pd.DataFrame: Hourly weather with the columns of a weather file.
+    """
     columns = ["DATE", "REPORT_TYPE", "TMP", "DEW", "WND", "GA1", "GF1"]
     table = pd.concat([pd.read_csv(folder / f"{year}.csv", usecols=columns, low_memory=False) for year in _YEARS])
     table = table[table["REPORT_TYPE"].str.strip() == "FM-15"]
@@ -69,7 +76,14 @@ def _simulate_heating(settings: Settings, hours: pd.DataFrame, start: pd.Timesta
 
 
 def simulate_meter(settings: Settings) -> pd.Series:
-    """Simulates what the meter of the example house would have read, in kWh for each UTC hour."""
+    """Simulates what the meter of the example house would have read.
+
+    Args:
+        settings (Settings): Settings of the example house.
+
+    Returns:
+        pd.Series: Electricity use in kWh, by UTC hour.
+    """
     index = pd.date_range(_FIRST, _LAST, freq="h", tz=TZ).tz_convert("UTC")
     weather = load_weather()
     hours = features(weather.asfreq("h").interpolate(limit=24).assign(kwh=np.nan))

@@ -1,7 +1,7 @@
 """Fuel use of propane furnaces and room heaters.
 
 A furnace heats air, which ducts carry to the rooms. A room heater is a furnace without ducts. The method, its accuracy
-and its limits are described in docs/ducts-and-propane.md.
+and its limits are described in docs/duct-propane-model.md.
 
 Typical usage example:
 
@@ -43,6 +43,13 @@ class PropaneFurnace:
         temp_rise_f: How much the furnace warms the air. Sets the airflow.
         fan_power_kw_per_cfm: Electricity used by the fan per unit of airflow.
         ducts: Ducts outside the heated space. None for a room heater, or for ducts inside the heated space.
+
+    Example:
+        >>> ducts = DuctSystem.from_house(floor_area_ft2=1600)
+        >>> furnace = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
+        >>> result = furnace.run_at_load(17_000, outdoor_temp_f=25)
+        >>> round(float(result.heat_btu_per_h / result.fuel_btu_per_h), 2)
+        0.74
     """
 
     nominal_heat_btu_per_h: float
@@ -73,6 +80,13 @@ class PropaneFurnace:
         """Computes the most heat that reaches the rooms, after the losses of the ducts.
 
         Zero where the ducts lose more than the furnace gives, as long bare ducts in a cold attic can.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: The most heat in Btu/h.
         """
         if self.ducts is None:
             return np.full(
@@ -85,13 +99,13 @@ class PropaneFurnace:
         """Computes average performance while meeting a load.
 
         Args:
-            load_btu_per_h: Heat needed by the house.
-            outdoor_temp_f: Outdoor temperature, which affects only the ducts.
-            room_temp_f: Room temperature, which affects only the ducts.
+            load_btu_per_h (float | np.ndarray): Heat needed by the house.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature, which affects only the ducts.
+            room_temp_f (float | np.ndarray): Room temperature, which affects only the ducts.
 
         Returns:
-            Performance averaged over the burner's on and off periods. The heat is what benefits the house. If the ducts
-            lose all of it, the furnace runs without a break and the whole load is unmet.
+            OperatingPoint: Performance averaged over the burner's on and off periods. The heat is what benefits the
+            house. If the ducts lose all of it, the furnace runs without a break and the whole load is unmet.
 
         Raises:
             ValueError: A load is negative.

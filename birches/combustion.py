@@ -1,7 +1,7 @@
 """Heat lost up the flue when a gaseous fuel burns, from the temperature and oxygen content of the flue gas.
 
 The heat of the water vapor in the flue gas is included, because efficiencies here use the higher heating value of the
-fuel, as US ratings do. The method and its accuracy are described in docs/ducts-and-propane.md.
+fuel, as US ratings do. See docs/duct-propane-model.md.
 
 Typical usage example:
 
@@ -92,10 +92,13 @@ def compute_dew_point(fuel: Fuel, oxygen_fraction, room_temp_f=70.0, room_humidi
     """Computes the temperature in F below which water condenses from the flue gas.
 
     Args:
-        fuel: The fuel burned.
-        oxygen_fraction: Oxygen in the dry flue gas, by volume.
-        room_temp_f: Temperature of the air supplied to the burner.
-        room_humidity: Relative humidity of that air, as a fraction.
+        fuel (Fuel): The fuel burned.
+        oxygen_fraction (float | np.ndarray): Oxygen in the dry flue gas, by volume.
+        room_temp_f (float | np.ndarray): Temperature of the air supplied to the burner.
+        room_humidity (float | np.ndarray): Relative humidity of that air, as a fraction.
+
+    Returns:
+        np.ndarray: Dew point in F.
 
     Raises:
         ValueError: The oxygen fraction is negative or not below that of air.
@@ -113,14 +116,21 @@ def compute_flue_loss(fuel: Fuel, flue_temp_f, oxygen_fraction, room_temp_f=70.0
     Gas below its dew point is assumed to be saturated, with the rest of its water condensed.
 
     Args:
-        fuel: The fuel burned.
-        flue_temp_f: Temperature of the gas as it leaves the heat exchanger.
-        oxygen_fraction: Oxygen in the dry flue gas, by volume. Service technicians measure this.
-        room_temp_f: Temperature of the air supplied to the burner.
-        room_humidity: Relative humidity of that air, as a fraction.
+        fuel (Fuel): The fuel burned.
+        flue_temp_f (float | np.ndarray): Temperature of the gas as it leaves the heat exchanger.
+        oxygen_fraction (float | np.ndarray): Oxygen in the dry flue gas, by volume. Service technicians measure this.
+        room_temp_f (float | np.ndarray): Temperature of the air supplied to the burner.
+        room_humidity (float | np.ndarray): Relative humidity of that air, as a fraction.
+
+    Returns:
+        np.ndarray: The loss as a fraction of the higher heating value.
 
     Raises:
         ValueError: The oxygen fraction is negative or not below that of air.
+
+    Example:
+        >>> round(float(compute_flue_loss(PROPANE, flue_temp_f=350, oxygen_fraction=0.08)), 2)
+        0.17
     """
     flue_temp_f = np.asarray(flue_temp_f, dtype=float)
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)

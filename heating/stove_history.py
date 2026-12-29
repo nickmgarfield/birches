@@ -98,6 +98,13 @@ def simulate_loads(hours: pd.DataFrame, settings: Settings) -> pd.DataFrame:
     The new columns stove_load_f and other_load_f describe the zones with and without a stove. They hold the heat
     divided by the heat loss per F, so they depend on the construction of a zone but not on its total heat loss. They
     exclude the heat from people and appliances.
+
+    Args:
+        hours (pd.DataFrame): Rows of data.features.
+        settings (Settings): Settings of the house.
+
+    Returns:
+        pd.DataFrame: A copy of the hours with the new columns.
     """
     house = House(dataclasses.replace(settings, internal_gain_btu_per_h=0.0))
     known = hours[["kwh", "temp"]].notna().all(axis=1)
@@ -114,7 +121,14 @@ def simulate_loads(hours: pd.DataFrame, settings: Settings) -> pd.DataFrame:
 
 
 def select_winter_hours(hours: pd.DataFrame) -> pd.DataFrame:
-    """Keeps the hours of cold winter days for which the meter, the weather and the simulated load are known."""
+    """Keeps the hours of cold winter days for which the meter, the weather and the simulated load are known.
+
+    Args:
+        hours (pd.DataFrame): Rows from simulate_loads.
+
+    Returns:
+        pd.DataFrame: The hours that the model can use.
+    """
     is_winter = hours["month"].isin(WINTER_MONTHS) & (hours["t24"] < WARMEST_DAY_F)
     return hours[is_winter & hours[["kwh", "temp", "stove_load_f", "other_load_f"]].notna().all(axis=1)]
 
@@ -139,7 +153,14 @@ class MeterModel:
         self._power_kw = RegularGridInterpolator((temps_f, heats), power_kw)
 
     def predict_kw(self, fit: HouseFit) -> tuple[np.ndarray, np.ndarray]:
-        """Predicts the meter with all pumps running and with the stove zone off."""
+        """Predicts the meter with all pumps running and with the stove zone off.
+
+        Args:
+            fit (HouseFit): What is assumed about the house.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: Power in kW in each hour, with all pumps running and with the stove zone off.
+        """
         hours = self.hours
 
         def compute_zone_kw(share, units, load_f):
@@ -184,7 +205,14 @@ class MeterModel:
         return log_likelihood, np.array(chances)
 
     def fit(self, stove_share: float | None = None) -> HouseFit:
-        """Finds the house that makes the readings most likely, with the share of the stove zone if it is given."""
+        """Finds the house that makes the readings most likely.
+
+        Args:
+            stove_share (float | None): Share of the heat loss in the zone with the stove. None finds that too.
+
+        Returns:
+            HouseFit: The most likely house.
+        """
         start = _START if stove_share is None else _START._replace(stove_share=stove_share)
         values = _pack(start)
         bounds = [(None, None)] * len(values)
@@ -200,11 +228,25 @@ class MeterModel:
         return _unpack(result.x)
 
     def compute_log_likelihood(self, fit: HouseFit) -> float:
-        """Computes how likely the readings are if the house is as given, up to a constant."""
+        """Computes how likely the readings are if the house is as given, up to a constant.
+
+        Args:
+            fit (HouseFit): What is assumed about the house.
+
+        Returns:
+            float: The logarithm of the likelihood.
+        """
         return self._filter(fit)[0]
 
     def compute_off_chance(self, fit: HouseFit) -> pd.Series:
-        """Computes the chance that the stove zone was off in each hour, given all hours before and after it."""
+        """Computes the chance that the stove zone was off in each hour, given all hours before and after it.
+
+        Args:
+            fit (HouseFit): What is assumed about the house.
+
+        Returns:
+            pd.Series: Chance from 0 to 1, by hour.
+        """
         _, filtered = self._filter(fit)
         smoothed = filtered.copy()
         for i in range(len(filtered) - 2, -1, -1):
@@ -219,7 +261,17 @@ class MeterModel:
 
 
 def find_off_periods(hours: pd.DataFrame, off_chance: pd.Series, fit: HouseFit, settings: Settings) -> pd.DataFrame:
-    """Lists the periods with the stove zone off, and how far the zone would have cooled in each without a fire."""
+    """Lists the periods with the stove zone off, and how far the zone would have cooled in each without a fire.
+
+    Args:
+        hours (pd.DataFrame): Rows from simulate_loads.
+        off_chance (pd.Series): Chance that the stove zone was off, by hour.
+        fit (HouseFit): What the meter says about the house.
+        settings (Settings): Settings of the house.
+
+    Returns:
+        pd.DataFrame: One row for each period, with its times, the cooling in F and whether a fire is likely.
+    """
     house = House(settings)
     has_stove = [zone.heating.has_stove for zone in settings.building.zones]
     uas = house.ua_btu_per_h_per_f[has_stove]
@@ -274,7 +326,11 @@ def _find_typical_hour(hours_of_day: pd.Series, day_starts: int) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Prints what the meter says about the house and its fires."""
+    """Prints what the meter says about the house and its fires.
+
+    Args:
+        argv (list[str] | None): Command line arguments. None takes those of the program.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--since", default="2000-01-01", help="fit the house to winters after this date")
     parser.add_argument(

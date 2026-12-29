@@ -155,12 +155,15 @@ class Site(NamedTuple):
         diffuse light is that of Erbs. The sky temperature is that of EnergyPlus.
 
         Args:
-            hours: Hourly weather with the columns outdoor_temp_f, wind_mph, relative_humidity_percent and cloud_share,
-                the share of the sky that is covered. The soil temperature follows from the seasons in it, so a year or
-                more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and sun_diffuse_w_per_m2
-                replace the estimate.
-            latitude: Latitude in degrees.
-            longitude: Longitude in degrees.
+            hours (pd.DataFrame): Hourly weather with the columns outdoor_temp_f, wind_mph, relative_humidity_percent
+                and cloud_share, the share of the sky that is covered. The soil temperature follows from the seasons in
+                it, so a year or more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and
+                sun_diffuse_w_per_m2 replace the estimate.
+            latitude (float): Latitude in degrees.
+            longitude (float): Longitude in degrees.
+
+        Returns:
+            Site: Weather in the form that OCHRE reads.
         """
         table = hours[list(WEATHER_COLUMNS)].interpolate(limit_direction="both")
         temp_c = (table["outdoor_temp_f"] - 32) / 1.8
@@ -199,7 +202,16 @@ class Site(NamedTuple):
 
     @classmethod
     def from_constant_weather(cls, outdoor_temp_f: float, wind_mph: float = WIND_MPH, hour_count: int = 500) -> "Site":
-        """Creates unchanging weather without sun, with the soil and the sky as warm as the air."""
+        """Creates unchanging weather without sun, with the soil and the sky as warm as the air.
+
+        Args:
+            outdoor_temp_f (float): Outdoor temperature.
+            wind_mph (float): Wind speed.
+            hour_count (int): Hours of weather to create.
+
+        Returns:
+            Site: Weather in the form that OCHRE reads.
+        """
         temp_c = (outdoor_temp_f - 32) / 1.8
         values = {
             "Ambient Dry Bulb (C)": temp_c,
@@ -609,10 +621,13 @@ class ZoneSimulation:
         """Starts an hour, and computes the heat that a perfect thermostat asks for during it.
 
         Args:
-            setting_f: Setting of the thermostat.
-            gain_btu_per_h: Heat from people and appliances, given to the air.
-            stove_btu_per_h: Heat from a stove.
-            radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+            setting_f (float): Setting of the thermostat.
+            gain_btu_per_h (float): Heat from people and appliances, given to the air.
+            stove_btu_per_h (float): Heat from a stove.
+            radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
+
+        Returns:
+            float: Heat in Btu/h that brings the rooms to the setting by the end of the hour. Zero if they need none.
 
         Raises:
             ValueError: The weather has no more hours.
@@ -642,7 +657,14 @@ class ZoneSimulation:
         return max(0.0, float(needed_w) / _W_PER_BTU_PER_H)
 
     def end_hour(self, heat_btu_per_h: float) -> float:
-        """Ends the hour with the given heat, and returns the temperature of the rooms in F."""
+        """Ends the hour with the given heat.
+
+        Args:
+            heat_btu_per_h (float): Average heat from the equipment during the hour.
+
+        Returns:
+            float: Temperature of the rooms at the end of the hour, in F.
+        """
         heat_w = heat_btu_per_h * _W_PER_BTU_PER_H
         if self._basement:
             self._basement.hvac_sens_gain = _BASEMENT_HEAT_SHARE * heat_w
@@ -662,14 +684,17 @@ class ZoneSimulation:
         stove_btu_per_h: float = 0.0,
         radiant_share: float = 0.5,
     ) -> float:
-        """Advances one hour, and returns the heat supplied.
+        """Advances one hour.
 
         Args:
-            heat_btu_per_h: Heat to supply. None supplies all that the thermostat asks for.
-            setting_f: Setting of the thermostat.
-            gain_btu_per_h: Heat from people and appliances, given to the air.
-            stove_btu_per_h: Heat from a stove.
-            radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+            heat_btu_per_h (float | None): Heat to supply. None supplies all that the thermostat asks for.
+            setting_f (float): Setting of the thermostat.
+            gain_btu_per_h (float): Heat from people and appliances, given to the air.
+            stove_btu_per_h (float): Heat from a stove.
+            radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
+
+        Returns:
+            float: Heat supplied, in Btu/h.
         """
         needed = self.begin_hour(setting_f, gain_btu_per_h, stove_btu_per_h, radiant_share)
         heat = needed if heat_btu_per_h is None else heat_btu_per_h
@@ -677,10 +702,13 @@ class ZoneSimulation:
         return heat
 
     def run_until_steady(self) -> float:
-        """Brings the zone at 68 F in balance with the current weather, and returns the heat that holds it there.
+        """Brings the zone at 68 F in balance with the current weather.
 
         Within an hour OCHRE's equations are linear, so its steady state can be solved for. Radiation and air leakage
         depend on that state, so the hour is repeated until nothing changes.
+
+        Returns:
+            float: Heat in Btu/h that holds the zone there.
         """
         envelope, rooms = self._envelope, self._rooms
         heat_share = np.zeros(envelope.nu)
@@ -706,11 +734,19 @@ class ZoneSimulation:
         return heat
 
     def compute_air_leakage(self) -> float:
-        """Computes the heat lost with leaking air in the last hour, in Btu/h."""
+        """Computes the heat lost with leaking air in the last hour.
+
+        Returns:
+            float: Heat loss in Btu/h.
+        """
         return -float(self._rooms.inf_heat) / _W_PER_BTU_PER_H
 
     def compute_conduction(self) -> dict[str, float]:
-        """Computes the heat that flows from the rooms into the inner layers of each surface, in Btu/h."""
+        """Computes the heat that flows from the rooms into the inner layers of each surface.
+
+        Returns:
+            dict[str, float]: Heat flow in Btu/h, by OCHRE's name of the surface.
+        """
         states = self._envelope.get_states()
         flows = {}
         for surface in self._envelope.boundaries:
@@ -798,13 +834,13 @@ def compute_zone_loss(
     """Computes the steady heat loss of a zone at 68 F by part. The soil is as cold as the air.
 
     Args:
-        zone: The zone.
-        air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
-        outdoor_temp_f: Outdoor temperature.
-        wind_mph: Wind speed.
+        zone (Zone): The zone.
+        air_changes_at_50_pa (float): Its air leakage, such as from Building.compute_air_changes().
+        outdoor_temp_f (float): Outdoor temperature.
+        wind_mph (float): Wind speed.
 
     Returns:
-        The heat loss of each part. It is remembered, so asking for the same one again takes no time.
+        ZoneLoss: The heat loss of each part. It is remembered, so asking for the same one again takes no time.
 
     Raises:
         ValueError: Something about the zone is unknown.
@@ -844,12 +880,13 @@ def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share
     """Computes the heat loss of a zone and its responses to heat.
 
     Args:
-        zone: The zone.
-        air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
-        radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+        zone (Zone): The zone.
+        air_changes_at_50_pa (float): Its air leakage, such as from Building.compute_air_changes().
+        radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
 
     Returns:
-        The heat loss and the responses, whose arrays cannot be changed because later callers get the same ones.
+        ZoneResponse: The heat loss and the responses, whose arrays cannot be changed because later callers get the same
+        ones.
 
     Raises:
         ValueError: Something about the zone is unknown.
@@ -878,8 +915,11 @@ def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share
 def compute_buildings_ua(buildings: list[Building]) -> np.ndarray:
     """Computes the steady heat loss of many buildings with equally many zones, in Btu/h per F.
 
+    Args:
+        buildings (list[Building]): The buildings.
+
     Returns:
-        An array with one row for each building, then one for each zone, and one column for each of PARTS.
+        np.ndarray: An array with one row for each building, then one for each zone, and one column for each of PARTS.
     """
     cases = [
         [(zone, house.compute_air_changes(zone), OUTDOOR_TEMP_F, WIND_MPH) for zone in house.zones]
@@ -973,6 +1013,10 @@ class HouseSimulation:
     def warm_up(self, hour_count: int, setting_f: float = HELD_ROOM_TEMP_F) -> None:
         """Holds all zones at one temperature with as much heat as it takes, without running the heaters.
 
+        Args:
+            hour_count (int): Hours to simulate.
+            setting_f (float): Temperature of all zones.
+
         Raises:
             ValueError: The weather has fewer hours left.
         """
@@ -991,9 +1035,12 @@ class HouseSimulation:
         Each heater works at the average temperature of its zones during the hour.
 
         Args:
-            setting_f: Setting of each thermostat in each hour, one row for each zone.
-            stove_btu_per_h: Heat from the stove in each zone and hour.
-            radiant_share: Share of the stove heat that is radiated.
+            setting_f (np.ndarray): Setting of each thermostat in each hour, one row for each zone.
+            stove_btu_per_h (np.ndarray | None): Heat from the stove in each zone and hour.
+            radiant_share (float): Share of the stove heat that is radiated.
+
+        Returns:
+            HouseResult: Heat, temperatures and equipment performance in each hour.
 
         Raises:
             ValueError: There is not one row for each zone, a value is missing, or the weather has fewer hours left.

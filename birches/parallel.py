@@ -28,10 +28,18 @@ def _create_pool() -> concurrent.futures.ProcessPoolExecutor:
 
 
 def run_in_parallel(function: Callable, cases: list[tuple], chunk_size: int = 1) -> list:
-    """Calls a function with each set of arguments, and returns the results in the same order.
+    """Calls a function with each set of arguments, sharing the work among processes.
 
-    The work is shared among processes, unless there is only one case or this is such a process already. The function
+    A single case runs in the current process, and so does a call from within one of the extra processes. The function
     must be importable, so it cannot be a lambda. A script that gets here needs the usual `if __name__ == "__main__":`.
+
+    Args:
+        function (Callable): The function to call.
+        cases (list[tuple]): The arguments of each call.
+        chunk_size (int): Number of calls that a process takes on at a time.
+
+    Returns:
+        list: The results, in the order of the cases.
     """
     if len(cases) < 2 or os.cpu_count() == 1 or multiprocessing.parent_process() is not None:
         return [function(*case) for case in cases]

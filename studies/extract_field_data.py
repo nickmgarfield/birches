@@ -96,10 +96,10 @@ def extract_cadmus(folder: pathlib.Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Extracts winter performance from the Cadmus spreadsheets.
 
     Args:
-        folder: Folder with one spreadsheet per home.
+        folder (pathlib.Path): Folder with one spreadsheet per home.
 
     Returns:
-        The binned hours, and one row per outdoor unit.
+        tuple[pd.DataFrame, pd.DataFrame]: The binned hours, and one row per outdoor unit.
     """
     with concurrent.futures.ProcessPoolExecutor(4) as executor:
         hours = pd.concat(executor.map(_read_cadmus_file, sorted(folder.glob("*.xlsx"))))
@@ -207,10 +207,11 @@ def extract_nrel(folder: pathlib.Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Extracts winter performance from the NREL minute files.
 
     Args:
-        folder: Folder with one file per home.
+        folder (pathlib.Path): Folder with one file per home.
 
     Returns:
-        The binned hours, and one row per home with its electricity split by operating mode.
+        tuple[pd.DataFrame, pd.DataFrame]: The binned hours, and one row per home with its electricity split by
+        operating mode.
     """
     with concurrent.futures.ProcessPoolExecutor(3) as executor:
         results = [result for result in executor.map(_read_nrel_file, sorted(folder.glob("*_MINUTE*.csv"))) if result]

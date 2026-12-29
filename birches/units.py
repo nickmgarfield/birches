@@ -15,5 +15,12 @@ AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM = 1.08
 
 
 def celsius_to_fahrenheit(temp_c):
-    """Converts a temperature from Celsius to Fahrenheit."""
+    """Converts a temperature from Celsius to Fahrenheit.
+
+    Args:
+        temp_c (float | np.ndarray): Temperature in C.
+
+    Returns:
+        float | np.ndarray: Temperature in F.
+    """
     return temp_c * 1.8 + 32

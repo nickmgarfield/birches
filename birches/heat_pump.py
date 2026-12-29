@@ -1,8 +1,7 @@
 """Heating performance of a variable-speed air-source heat pump.
 
 Predicts heat output, electricity use and COP (heat divided by electricity in the same unit) from outdoor temperature
-and either heating load or compressor speed. The method, its accuracy and its limits are described in
-docs/heat-pump-model.md.
+and either heating load or compressor speed. See docs/heat-pump-model.md.
 
 Typical usage example:
 
@@ -116,6 +115,12 @@ class HeatPump:
         shutoff_temp_f: Outdoor temperature below which the unit turns off.
         has_frost_losses: Whether to include losses from frost and defrosting.
         idle_power_kw: Electricity used while the compressor rests. It hardly depends on the size of the unit.
+
+    Example:
+        >>> heat_pump = HeatPump(nominal_heat_btu_per_h=24_000)
+        >>> result = heat_pump.run_at_load(12_000, outdoor_temp_f=[17, 47])
+        >>> result.cop.round(1).tolist()
+        [2.7, 4.6]
     """
 
     nominal_heat_btu_per_h: float
@@ -164,14 +169,15 @@ class HeatPump:
         """Computes performance while meeting a heating load.
 
         Args:
-            load_btu_per_h: Heat wanted. Infinity runs the unit at maximum output.
-            outdoor_temp_f: Outdoor air temperature.
-            room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
+            load_btu_per_h (float | np.ndarray): Heat wanted. Infinity runs the unit at maximum output.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
 
         Returns:
-            Performance including frost, cycling losses and idle draw. Heat output is limited to the maximum, and the
-            rest is reported as unmet load.
+            OperatingPoint: Performance including frost, cycling losses and idle draw. Heat output is limited to the
+            maximum, and the rest is reported as unmet load.
 
         Raises:
             ValueError: A load is negative.
@@ -215,13 +221,14 @@ class HeatPump:
         """Computes performance at a fixed compressor speed.
 
         Args:
-            speed: Compressor speed, in the same unit as nominal_speed.
-            outdoor_temp_f: Outdoor air temperature.
-            room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
+            speed (float | np.ndarray): Compressor speed, in the same unit as nominal_speed.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
 
         Returns:
-            Steady performance with a clean coil. There is no unmet load.
+            OperatingPoint: Steady performance with a clean coil. There is no unmet load.
 
         Raises:
             ValueError: A speed is not positive, or would take more than three times the nominal heat.
@@ -263,12 +270,12 @@ class HeatPump:
         """Computes the most heat the unit can deliver.
 
         Args:
-            outdoor_temp_f: Outdoor air temperature.
-            room_temp_f: Temperature of the air entering the indoor unit.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
 
         Returns:
-            Maximum heat output in Btu/h, including frost losses. Zero below the shutoff temperature, and never more
-            than three times the nominal heat.
+            np.ndarray: Maximum heat output in Btu/h, including frost losses. Zero below the shutoff temperature, and
+            never more than three times the nominal heat.
         """
         outdoor_temp_f = np.asarray(outdoor_temp_f, dtype=float)
         top_speed = self.nominal_speed * np.interp(outdoor_temp_f, self.top_speed_temps_f, self.top_speed_fractions)
@@ -283,10 +290,15 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes COP at a load, or at maximum output if none is given.
 
-        See run_at_load() for the arguments.
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            load_btu_per_h (float | np.ndarray | None): Heat needed by the building. None asks for the maximum output.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
 
         Returns:
-            COP including frost, cycling losses and idle draw. Zero when off.
+            np.ndarray: COP including frost, cycling losses and idle draw. Zero when off.
         """
         return self.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction).cop
 
@@ -299,13 +311,14 @@ class HeatPump:
         the heat output.
 
         Args:
-            heat_btu_per_h: Heat output.
-            outdoor_temp_f: Outdoor air temperature.
-            room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
+            heat_btu_per_h (float | np.ndarray): Heat output.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
 
         Returns:
-            Steady COP.
+            np.ndarray: Steady COP.
         """
         heat_fraction = np.asarray(heat_btu_per_h, dtype=float) / self.nominal_heat_btu_per_h
         return (
@@ -318,10 +331,15 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes the compressor speed needed for a steady heat output.
 
-        See compute_steady_cop() for the arguments.
+        Args:
+            heat_btu_per_h (float | np.ndarray): Steady heat output.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
 
         Returns:
-            Compressor speed, in the same unit as nominal_speed.
+            np.ndarray: Compressor speed, in the same unit as nominal_speed.
         """
         heat_fraction = np.asarray(heat_btu_per_h, dtype=float) / self.nominal_heat_btu_per_h
         displacement = self._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction).displacement
@@ -335,14 +353,14 @@ class HeatPump:
         everything to calibrate_to_tests() at once.
 
         Args:
-            outdoor_temp_f: Outdoor air temperatures, in any order.
-            max_heat_btu_per_h: Maximum heat output at each temperature, in steady operation without frost, as data
-                sheets state it. In damp cold air compute_max_heat() then returns up to 4% less, because it includes
-                frost and defrosting.
-            room_temp_f: Temperature of the air entering the indoor unit.
+            outdoor_temp_f (np.ndarray): Outdoor air temperatures, in any order.
+            max_heat_btu_per_h (np.ndarray): Maximum heat output at each temperature, in steady operation without frost,
+                as data sheets state it. In damp cold air compute_max_heat() then returns up to 4% less, because it
+                includes frost and defrosting.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
 
         Returns:
-            A copy of this heat pump with the new speed limits.
+            HeatPump: A copy of this heat pump with the new speed limits.
 
         Raises:
             ValueError: A heat output is not positive or above three times the nominal heat, or two temperatures are the
@@ -371,7 +389,18 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured COP, less 1.
 
-        See calibrate_to_tests() for the arguments. A few percent is normal after a calibration.
+        A few percent is normal after a calibration.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature in each test.
+            heat_btu_per_h (float | np.ndarray): Heat output in each test.
+            cop (float | np.ndarray): Measured COP in each test.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
+                fan follow the heat output.
+
+        Returns:
+            np.ndarray: Error of each test, as a fraction. Positive where the model is too optimistic.
         """
         predicted_cop = self.compute_steady_cop(heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
         return predicted_cop / np.asarray(cop, dtype=float) - 1
@@ -395,22 +424,24 @@ class HeatPump:
         Tests should be steady and free of frost, and should cover a range of loads and temperatures.
 
         Args:
-            outdoor_temp_f: Outdoor air temperature in each test.
-            heat_btu_per_h: Heat output in each test.
-            cop: Measured COP in each test.
-            room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None assumes the fan follows the heat
-                output.
-            speed: Compressor speed in each test, in any unit, with NaN where it is unknown. None if it was never
-                measured. Speeds improve the fit and also set nominal_speed.
-            prior_constants: Expected constants before seeing the tests.
-            prior_log_spread: Standard deviation of the logarithm of each constant around its expected value.
-            max_heat_outdoor_temp_f: Outdoor air temperatures of the maximum heat outputs. None keeps the top speeds of
-                the compressor.
-            max_heat_btu_per_h: Maximum heat output at each of them, in a room at 70 F. See calibrate_max_heat().
+            outdoor_temp_f (np.ndarray): Outdoor air temperature in each test.
+            heat_btu_per_h (np.ndarray): Heat output in each test.
+            cop (np.ndarray): Measured COP in each test.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None assumes the
+                fan follows the heat output.
+            speed (np.ndarray | None): Compressor speed in each test, in any unit, with NaN where it is unknown. None if
+                it was never measured. Speeds improve the fit and also set nominal_speed.
+            prior_constants (HeatPumpConstants): Expected constants before seeing the tests.
+            prior_log_spread (np.ndarray): Standard deviation of the logarithm of each constant around its expected
+                value.
+            max_heat_outdoor_temp_f (np.ndarray | None): Outdoor air temperatures of the maximum heat outputs. None
+                keeps the top speeds of the compressor.
+            max_heat_btu_per_h (np.ndarray | None): Maximum heat output at each of them, in a room at 70 F. See
+                calibrate_max_heat().
 
         Returns:
-            A copy of this heat pump with the fitted constants and maximum heat.
+            HeatPump: A copy of this heat pump with the fitted constants and maximum heat.
 
         Raises:
             ValueError: A test is impossible: a heat output or COP is not positive, a heat output is above three times

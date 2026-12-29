@@ -2,7 +2,7 @@
 
 Emissions are those of burning the fuel and of generating the electricity. Leaks and energy use before the fuel reaches
 the house are not included. Scientists disagree about how to count the CO2 from wood, so WoodCarbon offers three
-published answers. The sources are compared in docs/emissions.md.
+published answers. The sources are compared in docs/emissions-model.md.
 
 Typical usage example:
 
@@ -85,8 +85,15 @@ def compute_wood_carbon_share(wood_carbon: WoodCarbon, regrowth_years: float = T
     """Computes the share of the CO2 from wood that counts.
 
     Args:
-        wood_carbon: How to count it.
-        regrowth_years: Years until the forest has grown back, from 1 to 100. Matters for WoodCarbon.REGROWTH only.
+        wood_carbon (WoodCarbon): How to count it.
+        regrowth_years (float): Years until the forest has grown back, from 1 to 100. Matters for WoodCarbon.REGROWTH
+            only.
+
+    Returns:
+        float: Share of the CO2 to count, from 0 to 1.
+
+    Raises:
+        ValueError: The regrowth time lies outside the 1 to 100 years that the study covers.
     """
     if not _REGROWTH_YEARS[0] <= regrowth_years <= _REGROWTH_YEARS[-1]:
         raise ValueError("regrowth_years must be between 1 and 100.")
@@ -111,15 +118,22 @@ def compute_emissions(
     Rates work like amounts: Btu/h and kW give lb per hour.
 
     Args:
-        energy_source: Main source of energy of the heater.
-        fuel_btu: Energy in the fuel burned, on the higher heating value. Zero for electric heat.
-        electricity_kwh: Electricity used by the heater, including pumps and fans.
-        grid_lb_per_kwh: Emissions from the electricity, per kWh at the outlet.
-        wood_carbon: How to count the CO2 from wood.
-        regrowth_years: Years until the forest has grown back, for WoodCarbon.REGROWTH.
+        energy_source (EnergySource): Main source of energy of the heater.
+        fuel_btu (float | np.ndarray): Energy in the fuel burned, on the higher heating value. Zero for electric heat.
+        electricity_kwh (float | np.ndarray): Electricity used by the heater, including pumps and fans.
+        grid_lb_per_kwh (float): Emissions from the electricity, per kWh at the outlet.
+        wood_carbon (WoodCarbon): How to count the CO2 from wood.
+        regrowth_years (float): Years until the forest has grown back, for WoodCarbon.REGROWTH.
+
+    Returns:
+        np.ndarray: Emissions in lb of equivalent CO2 over 100 years.
 
     Raises:
         ValueError: An amount is negative, or an electric heater burns fuel.
+
+    Example:
+        >>> round(float(compute_emissions(EnergySource.OIL, fuel_btu=1_000_000)))
+        164
     """
     fuel_btu, electricity_kwh = np.asarray(fuel_btu, dtype=float), np.asarray(electricity_kwh, dtype=float)
     if np.any(fuel_btu < 0) or np.any(electricity_kwh < 0):

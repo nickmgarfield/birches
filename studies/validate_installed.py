@@ -44,29 +44,49 @@ _EXAMPLE_SEASON = ("2024-07-01", "2025-06-30 23:59")
 
 
 def load_field_units() -> pd.DataFrame:
-    """Loads the description of each heat pump measured in the field."""
+    """Loads the description of each heat pump measured in the field.
+
+    Returns:
+        pd.DataFrame: One row for each unit.
+    """
     return load_table("field_units.csv", index_col="unit")
 
 
 def load_field_hours() -> pd.DataFrame:
-    """Loads the field measurements, averaged over similar hours."""
+    """Loads the field measurements, averaged over similar hours.
+
+    Returns:
+        pd.DataFrame: One row for each group of similar hours of a unit.
+    """
     return load_table("field_hours.csv")
 
 
 def load_electricity_split() -> pd.DataFrame:
-    """Loads the electricity of the ducted NREL homes by operating mode."""
+    """Loads the electricity of the ducted NREL homes by operating mode.
+
+    Returns:
+        pd.DataFrame: One row for each home.
+    """
     return load_table("field_electricity_split.csv", index_col="unit")
 
 
 def load_maine_curve() -> pd.DataFrame:
-    """Loads the average performance of the Maine heat pumps against outdoor temperature."""
+    """Loads the average performance of the Maine heat pumps against outdoor temperature.
+
+    Returns:
+        pd.DataFrame: Power, COP and heat at each outdoor temperature.
+    """
     curve = load_table("maine_metered_curve.csv")
     curve["heat_btu_per_h"] = curve["power_kw"] * curve["cop"] * BTU_PER_KWH
     return curve
 
 
 def load_maine_unit_cops() -> np.ndarray:
-    """Loads the seasonal COPs of individual Maine heat pumps."""
+    """Loads the seasonal COPs of individual Maine heat pumps.
+
+    Returns:
+        np.ndarray: One COP for each unit.
+    """
     return load_table("maine_unit_cop.csv")["seasonal_cop"].to_numpy()
 
 
@@ -81,8 +101,11 @@ def build_laboratory_models(units: pd.DataFrame, size_ratio: float = _ASSUMED_SI
     report what they were.
 
     Args:
-        units: Descriptions of the units.
-        size_ratio: Maximum heat output over peak heat used, where the size is unknown.
+        units (pd.DataFrame): Descriptions of the units.
+        size_ratio (float): Maximum heat output over peak heat used, where the size is unknown.
+
+    Returns:
+        dict[str, HeatPump]: The models by the name of the unit.
     """
     models = {}
     for name, rating in _load_ratings().iterrows():
@@ -113,7 +136,11 @@ def build_laboratory_models(units: pd.DataFrame, size_ratio: float = _ASSUMED_SI
 
 
 def build_maine_model() -> HeatPump:
-    """Builds a heat pump with the average ratings of the Maine units."""
+    """Builds a heat pump with the average ratings of the Maine units.
+
+    Returns:
+        HeatPump: The heat pump.
+    """
     return HeatPump(
         _MAINE_MAX_HEAT_BTU_PER_H[0],
         min_heat_fraction=_MAINE_MIN_HEAT_BTU_PER_H[0] / _MAINE_MAX_HEAT_BTU_PER_H[0],
@@ -128,7 +155,15 @@ def build_maine_model() -> HeatPump:
 
 
 def add_laboratory_power(hours: pd.DataFrame, models: dict[str, HeatPump]) -> pd.DataFrame:
-    """Adds the energy measured, and the electricity that the laboratory model predicts for the same heat."""
+    """Adds the energy measured, and the electricity that the laboratory model predicts for the same heat.
+
+    Args:
+        hours (pd.DataFrame): Field measurements.
+        models (dict[str, HeatPump]): Laboratory model of each unit.
+
+    Returns:
+        pd.DataFrame: A copy with the heat in Btu, and the measured and predicted electricity in kWh.
+    """
     hours = hours.copy()
     power_kw = pd.Series(0.0, index=hours.index)
     for name, group in hours.groupby("unit"):
@@ -147,11 +182,11 @@ def compute_temperature_effect(hours: pd.DataFrame) -> pd.DataFrame:
     """Computes how the field factor varies with outdoor temperature within a unit.
 
     Args:
-        hours: Output of add_laboratory_power().
+        hours (pd.DataFrame): Output of add_laboratory_power().
 
     Returns:
-        One row per temperature bin: average temperature, and the quartiles across units of the factor relative to the
-        same unit's factor in the reference bin.
+        pd.DataFrame: One row per temperature bin: average temperature, and the quartiles across units of the factor
+        relative to the same unit's factor in the reference bin.
     """
     bins = pd.cut(hours["outdoor_temp_f"], _TEMP_BIN_EDGES_F, labels=False).rename("bin")
     totals = hours.groupby(["unit", bins])[["laboratory_kwh", "electricity_kwh"]].sum()
@@ -170,12 +205,12 @@ def summarize_units(hours: pd.DataFrame, units: pd.DataFrame) -> pd.DataFrame:
     """Computes seasonal COPs and field factors of each unit.
 
     Args:
-        hours: Output of add_laboratory_power().
-        units: Descriptions of the units.
+        hours (pd.DataFrame): Output of add_laboratory_power().
+        units (pd.DataFrame): Descriptions of the units.
 
     Returns:
-        The units, with their seasonal COP in the field and laboratory, their field factor over the season, and their
-        factor corrected to the reference temperature as installed_heat_pump.py uses it.
+        pd.DataFrame: The units, with their seasonal COP in the field and laboratory, their field factor over the
+        season, and their factor corrected to the reference temperature as installed_heat_pump.py uses it.
     """
     hours = hours.assign(
         corrected_kwh=hours["laboratory_kwh"] / installed_heat_pump.compute_temperature_factor(hours["outdoor_temp_f"])
@@ -194,11 +229,11 @@ def evaluate_held_out(summary: pd.DataFrame) -> pd.DataFrame:
     """Predicts the winter electricity of each unit from other homes with the same type of system.
 
     Args:
-        summary: Output of summarize_units().
+        summary (pd.DataFrame): Output of summarize_units().
 
     Returns:
-        Log errors of predicted over measured electricity, for the laboratory model and with the field factor, and
-        whether the measurement fell within the range predicted from the quartiles.
+        pd.DataFrame: Log errors of predicted over measured electricity, for the laboratory model and with the field
+        factor, and whether the measurement fell within the range predicted from the quartiles.
     """
     rows = []
     for name, unit in summary.iterrows():
@@ -220,7 +255,7 @@ def evaluate_maine() -> pd.DataFrame:
     """Predicts the average performance of the Maine heat pumps, which no factor was fitted to.
 
     Returns:
-        The metered curve, with the COPs predicted by the laboratory model and as installed.
+        pd.DataFrame: The metered curve, with the COPs predicted by the laboratory model and as installed.
     """
     curve = load_maine_curve()
     laboratory = build_maine_model()
@@ -235,7 +270,7 @@ def estimate_example_season() -> pd.DataFrame:
     """Estimates a year of heating for an average Maine home.
 
     Returns:
-        One row per estimate, with the seasonal COP and the electricity used in kWh.
+        pd.DataFrame: One row per estimate, with the seasonal COP and the electricity used in kWh.
     """
     weather = pd.read_csv(_WEATHER_PATH, comment="#", parse_dates=["time"]).set_index("time")["temp"]
     outdoor_temp_f = celsius_to_fahrenheit(weather.sort_index().loc[slice(*_EXAMPLE_SEASON)].dropna())
@@ -265,8 +300,11 @@ def estimate_example_season() -> pd.DataFrame:
 def split_shortfall(summary: pd.DataFrame) -> pd.DataFrame:
     """Splits the difference between laboratory and field COP of the NREL homes into steps.
 
+    Args:
+        summary (pd.DataFrame): Result of summarize_units.
+
     Returns:
-        One row per home. Each column adds one loss to those before it.
+        pd.DataFrame: One row per home. Each column adds one loss to those before it.
     """
     split = load_electricity_split()
     heat_btu = split["heat_btu"]
@@ -288,8 +326,11 @@ def split_shortfall(summary: pd.DataFrame) -> pd.DataFrame:
 def run_field_comparison(size_ratio: float = _ASSUMED_SIZE_RATIO) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Compares every unit with the laboratory model.
 
+    Args:
+        size_ratio (float): Maximum output over peak heat used, for units of unknown make.
+
     Returns:
-        The hours with laboratory electricity, and the summary of each unit.
+        tuple[pd.DataFrame, pd.DataFrame]: The hours with laboratory electricity, and the summary of each unit.
     """
     units = load_field_units()
     hours = add_laboratory_power(load_field_hours(), build_laboratory_models(units, size_ratio))

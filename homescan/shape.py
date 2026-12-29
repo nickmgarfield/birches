@@ -77,12 +77,24 @@ class Section:
         )
 
     def compute_height(self, x, y):
-        """Computes the height of the roof above the ground."""
+        """Computes the height of the roof above the ground.
+
+        Args:
+            x (float | np.ndarray): Distance east, in feet.
+            y (float | np.ndarray): Distance north, in feet.
+
+        Returns:
+            np.ndarray: Height in feet.
+        """
         drop = _compute_drop(self, self.roof, self.axis, self.slope, self.ridge_offset, np.asarray(x), np.asarray(y))
         return self.reference_height - drop
 
     def compute_corner_heights(self) -> list[float]:
-        """Computes the height of the roof above each corner of the walls."""
+        """Computes the height of the roof above each corner of the walls.
+
+        Returns:
+            list[float]: Heights in feet.
+        """
         return [float(self.compute_height(x, y)) for x, y in self.wall_box.exterior.coords[:4]]
 
     @property
@@ -124,7 +136,15 @@ def _find_common_height(heights: np.ndarray) -> tuple[float, float]:
 
 
 def fit_roof(section: Section, points: pd.DataFrame) -> Section:
-    """Fits the simplest roof that explains the laser points above a rectangle. Heights are above the ground."""
+    """Fits the simplest roof that explains the laser points above a rectangle.
+
+    Args:
+        section (Section): The rectangle.
+        points (pd.DataFrame): Laser points, with their height above the ground.
+
+    Returns:
+        Section: The rectangle with its roof, and how well that fits.
+    """
     # Points at the very edge may lie on the walls or the roof of a neighbor.
     inside = points[
         points["x"].between(section.west + 1, section.east - 1)
@@ -173,7 +193,14 @@ def fit_roof(section: Section, points: pd.DataFrame) -> Section:
 
 
 def compute_rotation(outline) -> float:
-    """Computes the angle in radians that turns the walls of an outline parallel to the axes."""
+    """Computes the angle that turns the walls of an outline parallel to the axes.
+
+    Args:
+        outline (shapely.Polygon): Outline of the building.
+
+    Returns:
+        float: Angle in radians.
+    """
     corners = np.array(outline.exterior.coords)
     edges = np.diff(corners, axis=0)
     lengths = np.hypot(*edges.T)
@@ -183,13 +210,30 @@ def compute_rotation(outline) -> float:
 
 
 def rotate(x, y, angle: float):
-    """Turns points about the origin."""
+    """Turns points about the origin.
+
+    Args:
+        x (float | np.ndarray): Distances east.
+        y (float | np.ndarray): Distances north.
+        angle (float): Angle in radians, counterclockwise.
+
+    Returns:
+        tuple: The new distances east and north.
+    """
     cos, sin = np.cos(angle), np.sin(angle)
     return cos * x - sin * y, sin * x + cos * y
 
 
 def rotate_outline(outline, angle: float):
-    """Turns an outline about the origin."""
+    """Turns an outline about the origin.
+
+    Args:
+        outline (shapely.Polygon): The outline.
+        angle (float): Angle in radians, counterclockwise.
+
+    Returns:
+        shapely.Polygon: The turned outline.
+    """
     return shapely.transform(outline, lambda c: np.column_stack(rotate(c[:, 0], c[:, 1], angle)))
 
 
@@ -198,8 +242,13 @@ def align_outline(outline, points: pd.DataFrame, max_shift_ft: int = 8):
 
     Outlines are traced from photos taken at an angle, so they are often a few feet off.
 
+    Args:
+        outline (shapely.Polygon): The outline.
+        points (pd.DataFrame): Laser points, with their height above the ground.
+        max_shift_ft (int): Largest shift along each axis.
+
     Returns:
-        The shifted outline and the shift along each axis.
+        tuple: The shifted outline and the shift along each axis.
     """
     roofs = points[points["height"] > _MIN_ROOF_HEIGHT_FT]
     # Low points inside the outline count against a position, so that it does not drift over a tree.
@@ -234,6 +283,15 @@ def divide_outline(
 
     There is often more than one way to divide an outline. We repeatedly take the rectangle that has the largest area
     explained by a single roof.
+
+    Args:
+        outline (shapely.Polygon): Outline of the house, with its walls along the axes.
+        points (pd.DataFrame): Laser points, with their height above the ground.
+        max_sections (int): Most rectangles to use.
+        overhang (float): Distance in feet from the walls to the edge of the roof.
+
+    Returns:
+        list[Section]: The rectangles with their roofs.
     """
     corners = np.array(shapely.simplify(outline, 1.5).exterior.coords)
     x_lines, y_lines = _group(corners[:, 0], 3.0), _group(corners[:, 1], 3.0)
@@ -341,7 +399,18 @@ def _fit_edges(sections: list[Section], points: pd.DataFrame, max_change_ft: flo
 
 
 def compute_ground_height(outline, points: pd.DataFrame) -> tuple[float, float]:
-    """Computes the average height of the ground around a building, and its range."""
+    """Computes the typical height of the ground around a building, and its range.
+
+    Args:
+        outline (shapely.Polygon): Outline of the building.
+        points (pd.DataFrame): Laser points.
+
+    Returns:
+        tuple[float, float]: The typical height and the range, in feet.
+
+    Raises:
+        ValueError: Too few points reached the ground.
+    """
     ground = points[points["kind"] == _GROUND]
     ring = outline.buffer(15).difference(outline.buffer(3))
     shapely.prepare(ring)
@@ -352,7 +421,14 @@ def compute_ground_height(outline, points: pd.DataFrame) -> tuple[float, float]:
 
 
 def compute_walls(sections: list[Section]) -> list[dict]:
-    """Computes the perimeter of each section, and the length of wall that touches each neighbor."""
+    """Computes the perimeter of each section, and the length of wall that touches each neighbor.
+
+    Args:
+        sections (list[Section]): Shape of the house.
+
+    Returns:
+        list[dict]: For each section its perimeter, and the length and number of each neighbor.
+    """
     results = []
     for index, section in enumerate(sections):
         west, south, east, north = section.wall_box.bounds

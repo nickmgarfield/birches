@@ -15,6 +15,11 @@ class ElectricHeater:
 
     Attributes:
         max_heat_btu_per_h: Heat output of all of them together.
+
+    Example:
+        >>> heater = ElectricHeater(max_heat_btu_per_h=20_000)
+        >>> round(float(heater.run_at_load(6_824, outdoor_temp_f=17).power_kw), 1)
+        2.0
     """
 
     max_heat_btu_per_h: float
@@ -28,13 +33,33 @@ class ElectricHeater:
         return EnergySource.ELECTRICITY
 
     def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat the heaters can deliver. The temperatures do not matter."""
+        """Computes the most heat the heaters can deliver. The temperatures do not matter.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: The most heat in Btu/h, in the shape of the temperatures.
+        """
         return np.full(
             np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.max_heat_btu_per_h)
         )
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
-        """Computes performance while meeting a load. Raises ValueError if a load is negative."""
+        """Computes performance while meeting a load.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            OperatingPoint: Heat delivered, electricity used and load left unmet.
+
+        Raises:
+            ValueError: A load is negative.
+        """
         load, *_ = np.broadcast_arrays(np.asarray(load_btu_per_h, dtype=float), outdoor_temp_f, room_temp_f)
         if np.any(load < 0):
             raise ValueError("Loads must not be negative.")

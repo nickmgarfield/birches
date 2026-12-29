@@ -17,27 +17,62 @@ class CalibrationWarning(UserWarning):
 
 
 def check_positive(**values) -> None:
-    """Raises ValueError unless every value is a finite number above zero. None passes, because it means unknown."""
+    """Checks that every value is a finite number above zero. None passes, because it means unknown.
+
+    Args:
+        **values (float | np.ndarray | None): Values to check, by the name that the message should use.
+
+    Raises:
+        ValueError: A value is zero, negative or not finite.
+    """
     _check(values, lambda value: (value > 0) & (value < np.inf), "must be positive")
 
 
 def check_not_negative(**values) -> None:
-    """Raises ValueError unless every value is a finite number of at least zero. None passes."""
+    """Checks that every value is a finite number of zero or more. None passes.
+
+    Args:
+        **values (float | np.ndarray | None): Values to check, by the name that the message should use.
+
+    Raises:
+        ValueError: A value is negative or not finite.
+    """
     _check(values, lambda value: (value >= 0) & (value < np.inf), "must not be negative or missing")
 
 
 def check_share(**values) -> None:
-    """Raises ValueError unless every value lies between 0 and 1. None passes."""
+    """Checks that every value lies between 0 and 1. None passes.
+
+    Args:
+        **values (float | np.ndarray | None): Values to check, by the name that the message should use.
+
+    Raises:
+        ValueError: A value lies outside that range or is missing.
+    """
     _check(values, lambda value: (value >= 0) & (value <= 1), "must be between 0 and 1")
 
 
 def check_finite(**values) -> None:
-    """Raises ValueError unless every value is a finite number. None passes."""
+    """Checks that every value is a finite number. None passes.
+
+    Args:
+        **values (float | np.ndarray | None): Values to check, by the name that the message should use.
+
+    Raises:
+        ValueError: A value is infinite or missing.
+    """
     _check(values, np.isfinite, "must be a number")
 
 
 def check_convergence(solution) -> None:
-    """Raises RuntimeError if an optimization of SciPy gave up before it found the best fit."""
+    """Checks that an optimization of SciPy found the best fit.
+
+    Args:
+        solution (scipy.optimize.OptimizeResult): What the optimization returned.
+
+    Raises:
+        RuntimeError: It gave up before it found the best fit.
+    """
     if not solution.success:
         raise RuntimeError(f"The calibration found no best fit: {solution.message} Check the measurements.")
 
@@ -46,7 +81,7 @@ def warn_of_poor_fit(errors) -> None:
     """Warns if a calibrated model is further from its tests than real equipment usually is.
 
     Args:
-        errors: Predicted over measured value in each test, less 1.
+        errors (np.ndarray): Predicted over measured value in each test, less 1.
     """
     log_errors = np.log1p(np.atleast_1d(errors))
     typical = np.sqrt(np.mean(log_errors**2))

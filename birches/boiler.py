@@ -1,11 +1,10 @@
 """Fuel use of boilers that supply hot water to baseboards or radiators.
 
 Predicts fuel and electricity use from the heating and hot water load. A boiler loses heat for as long as it is kept
-hot, whether or not the house needs heat, so its efficiency depends on load. The method, its accuracy and its limits are
-described in docs/oil-boiler-model.md.
+hot, whether or not the house needs heat, so its efficiency depends on load. See docs/oil-boiler-model.md.
 
 A condensing boiler burns propane or natural gas, and its efficiency depends on how cool the water returns. It is
-described in docs/ducts-and-propane.md.
+described in docs/duct-propane-model.md.
 
 Typical usage example:
 
@@ -127,6 +126,12 @@ class OilBoiler:
             the rooms, and counts toward the fuel but not toward the heat delivered to them.
         water_temp_f: Boiler water temperature. An outdoor reset control lowers this in mild weather.
         water_temp_drop_f: How much the water cools on its way through the baseboards.
+
+    Example:
+        >>> boiler = OilBoiler.from_inspection(100_000, combustion_efficiency=0.84, control=BoilerControl.KEPT_WARM)
+        >>> result = boiler.run_at_load(20_000)
+        >>> round(float(result.heat_btu_per_h / result.fuel_btu_per_h), 2)
+        0.74
     """
 
     nominal_heat_btu_per_h: float
@@ -164,12 +169,12 @@ class OilBoiler:
         """Creates a boiler from what a service visit can establish.
 
         Args:
-            nominal_heat_btu_per_h: Heat output with the burner on continuously, from the label.
-            combustion_efficiency: Efficiency measured in the flue, usually written on the service tag.
-            control: How the boiler behaves between calls for heat.
+            nominal_heat_btu_per_h (float): Heat output with the burner on continuously, from the label.
+            combustion_efficiency (float): Efficiency measured in the flue, usually written on the service tag.
+            control (BoilerControl): How the boiler behaves between calls for heat.
 
         Returns:
-            A boiler with the typical jacket and idle losses of its kind.
+            OilBoiler: A boiler with the typical jacket and idle losses of its kind.
         """
         return cls(
             nominal_heat_btu_per_h=nominal_heat_btu_per_h,
@@ -191,11 +196,11 @@ class OilBoiler:
         """Computes the most heat for the rooms, which hot water or the baseboards may limit.
 
         Args:
-            outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
-            room_temp_f: Temperature of the rooms, which affects the baseboards.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature, which does not affect a boiler.
+            room_temp_f (float | np.ndarray): Temperature of the rooms, which affects the baseboards.
 
         Returns:
-            The most heat in Btu/h.
+            np.ndarray: The most heat in Btu/h.
         """
         room_temp_f, _ = np.broadcast_arrays(np.asarray(room_temp_f, dtype=float), outdoor_temp_f)
         return np.minimum(
@@ -206,12 +211,14 @@ class OilBoiler:
         """Computes average performance while meeting a load.
 
         Args:
-            load_btu_per_h: Heat needed by the rooms.
-            outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
-            room_temp_f: Temperature of the rooms and around the boiler, which affects the baseboards and the idle loss.
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature, which does not affect a boiler.
+            room_temp_f (float | np.ndarray): Temperature of the rooms and around the boiler, which affects the
+                baseboards and the idle loss.
 
         Returns:
-            Performance averaged over the burner's on and off periods. With no load, the fuel is the idle loss.
+            OperatingPoint: Performance averaged over the burner's on and off periods. With no load, the fuel is the
+            idle loss.
 
         Raises:
             ValueError: A load is negative.
@@ -252,7 +259,14 @@ class OilBoiler:
     def compute_test_errors(self, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured fuel use, less 1.
 
-        See calibrate_to_tests() for the arguments. A few percent is normal after a calibration.
+        A few percent is normal after a calibration.
+
+        Args:
+            heat_btu_per_h (float | np.ndarray): Average heat output in each test, for heating and hot water together.
+            fuel_btu_per_h (float | np.ndarray): Average fuel use in each test.
+
+        Returns:
+            np.ndarray: Error of each test, as a fraction. Positive where the model uses more fuel than the test.
         """
         heat_fraction = np.asarray(heat_btu_per_h, dtype=float) / self.nominal_heat_btu_per_h
         temp_factor = _compute_idle_temp_factor(self.water_temp_f, RATING_ROOM_TEMP_F)
@@ -264,12 +278,13 @@ class OilBoiler:
         """Fits the steady efficiency and idle loss to measured performance.
 
         Args:
-            heat_btu_per_h: Average heat output of the boiler in each test, for heating and hot water together. Zero for
-                an idle test. At least two must differ clearly, such as an idle and a steady test.
-            fuel_btu_per_h: Average fuel energy used in each test.
+            heat_btu_per_h (float | np.ndarray): Average heat output of the boiler in each test, for heating and hot
+                water together. Zero for an idle test. At least two must differ clearly, such as an idle and a steady
+                test.
+            fuel_btu_per_h (float | np.ndarray): Average fuel energy used in each test.
 
         Returns:
-            A copy of this boiler with the fitted values.
+            OilBoiler: A copy of this boiler with the fitted values.
 
         Raises:
             ValueError: The tests are impossible, too few or too much alike, or give more than the nominal heat.
@@ -358,6 +373,11 @@ class CondensingBoiler:
         baseboard_rating_btu_per_h: Rated heat output of all baseboards together with water at 180 F on average. It
             limits the heat that reaches the rooms, more so with cooler water. None assumes that the baseboards emit all
             that the boiler gives.
+
+    Example:
+        >>> boiler = CondensingBoiler(nominal_heat_btu_per_h=85_000)
+        >>> boiler.compute_steady_efficiency([110, 150]).round(2).tolist()
+        [0.93, 0.89]
     """
 
     nominal_heat_btu_per_h: float
@@ -392,7 +412,14 @@ class CondensingBoiler:
         return self.return_water_temp_f + self.water_temp_drop_f
 
     def compute_steady_efficiency(self, return_water_temp_f) -> np.ndarray:
-        """Computes the efficiency with the burner on, for water returning at a given temperature."""
+        """Computes the efficiency with the burner on, for water returning at a given temperature.
+
+        Args:
+            return_water_temp_f (float | np.ndarray): Temperature of the water that enters the boiler.
+
+        Returns:
+            np.ndarray: Efficiency on the higher heating value, after the losses of the flue and the jacket.
+        """
         flue_temp_f = np.asarray(return_water_temp_f, dtype=float) + self.approach_f
         return 1 - self.jacket_loss - compute_flue_loss(self.fuel, flue_temp_f, self.oxygen_fraction)
 
@@ -402,19 +429,28 @@ class CondensingBoiler:
         return self.fuel.source
 
     def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat for the rooms. See OilBoiler."""
+        """Computes the most heat for the rooms, which the baseboards may limit.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: The most heat in Btu/h.
+        """
         return self._create_reference().compute_max_heat(outdoor_temp_f, room_temp_f)
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
-            load_btu_per_h: Heat needed by the house.
-            outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
-            room_temp_f: Temperature of the rooms and around the boiler, which affects the baseboards and the idle loss.
+            load_btu_per_h (float | np.ndarray): Heat needed by the house.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature, which does not affect a boiler.
+            room_temp_f (float | np.ndarray): Temperature of the rooms and around the boiler, which affects the
+                baseboards and the idle loss.
 
         Returns:
-            Performance averaged over the burner's on and off periods.
+            OperatingPoint: Performance averaged over the burner's on and off periods.
         """
         result = self._create_reference().run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f)
         steady_efficiency = self.compute_steady_efficiency(self.return_water_temp_f)

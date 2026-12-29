@@ -118,7 +118,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 def create_server(port: int) -> http.server.ThreadingHTTPServer:
-    """Creates a server that only this computer can reach."""
+    """Creates a server that only this computer can reach.
+
+    Args:
+        port (int): Port to listen on.
+
+    Returns:
+        http.server.ThreadingHTTPServer: The server, which has not started yet.
+    """
     return http.server.ThreadingHTTPServer(("127.0.0.1", port), _Handler)
 
 

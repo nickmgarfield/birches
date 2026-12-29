@@ -83,19 +83,41 @@ class LocalMap:
         self._from_web = pyproj.Transformer.from_crs(3857, self._crs, always_xy=True)
 
     def from_degrees(self, geometry):
-        """Converts a geometry in degrees to feet."""
+        """Converts a geometry in degrees to feet.
+
+        Args:
+            geometry (shapely.Geometry): A geometry in degrees.
+
+        Returns:
+            shapely.Geometry: The geometry in feet from the center.
+        """
         return shapely.transform(
             geometry, lambda c: np.column_stack(self._from_degrees.transform(c[:, 0], c[:, 1])) * FT_PER_M
         )
 
     def compute_web_bounds(self, half_width_ft: float) -> tuple[float, float, float, float]:
-        """Computes the web Mercator bounds of a square around the center."""
+        """Computes the web Mercator bounds of a square around the center.
+
+        Args:
+            half_width_ft (float): Half the width of the square.
+
+        Returns:
+            tuple[float, float, float, float]: West, south, east and north, in web Mercator meters.
+        """
         half_m = half_width_ft / FT_PER_M
         x, y = self._web.transform([-half_m, half_m], [-half_m, half_m])
         return x[0], y[0], x[1], y[1]
 
     def from_web(self, x, y):
-        """Converts web Mercator coordinates to feet."""
+        """Converts web Mercator coordinates to feet.
+
+        Args:
+            x (float | np.ndarray): Web Mercator meters east.
+            y (float | np.ndarray): Web Mercator meters north.
+
+        Returns:
+            tuple: Feet east and north of the center.
+        """
         x, y = self._from_web.transform(x, y)
         return x * FT_PER_M, y * FT_PER_M
 
@@ -126,7 +148,17 @@ def _cached(name: str, url: str) -> pathlib.Path:
 
 
 def find_place(address: str) -> Place:
-    """Finds the approximate coordinates of an address with the Census Bureau's geocoder."""
+    """Finds the approximate coordinates of an address with the Census Bureau's geocoder.
+
+    Args:
+        address (str): Street address in the United States.
+
+    Returns:
+        Place: The place, which can be some houses off.
+
+    Raises:
+        ScanError: The Census Bureau does not know the address.
+    """
     # The weather files use the counties of 2020.
     reply = _get(
         _GEOCODER_URL, address=address, benchmark="Public_AR_Current", vintage="Census2020_Current", layers="Counties",
@@ -187,7 +219,17 @@ def _load_overture_index(theme: str, kind: str) -> pd.DataFrame:
 
 
 def load_overture(theme: str, kind: str, place: Place, half_width_deg: float = 0.004) -> list[dict]:
-    """Loads the Overture features near a place."""
+    """Loads the Overture features near a place.
+
+    Args:
+        theme (str): Theme of the map, such as "buildings".
+        kind (str): Type of feature, such as "building".
+        place (Place): Center of the area.
+        half_width_deg (float): Half the width of the area, in degrees.
+
+    Returns:
+        list[dict]: The features, with their geometry as bytes.
+    """
     west, east = place.longitude - half_width_deg, place.longitude + half_width_deg
     south, north = place.latitude - half_width_deg, place.latitude + half_width_deg
     index = _load_overture_index(theme, kind)
@@ -216,13 +258,28 @@ _STREET_WORDS = {
 
 
 def simplify_street(name: str) -> str:
-    """Shortens a street name so that different spellings of it match."""
+    """Shortens a street name so that different spellings of it match.
+
+    Args:
+        name (str): Name of the street.
+
+    Returns:
+        str: The short name in lower case.
+    """
     words = re.sub(r"[^a-z0-9 ]", "", name.lower()).split()
     return " ".join(_STREET_WORDS.get(word, word) for word in words)
 
 
 def refine_place(place: Place, addresses: list[dict]) -> tuple[Place, bool]:
-    """Moves a place to its surveyed address point, if there is one. The flag says whether there was."""
+    """Moves a place to its surveyed address point, if there is one.
+
+    Args:
+        place (Place): Approximate place from the geocoder.
+        addresses (list[dict]): Address points of Overture near it.
+
+    Returns:
+        tuple[Place, bool]: The place, and whether it was surveyed.
+    """
     street = simplify_street(place.street)
     for row in addresses:
         if row["number"] == place.number and simplify_street(row["street"] or "") == street:
@@ -232,7 +289,14 @@ def refine_place(place: Place, addresses: list[dict]) -> tuple[Place, bool]:
 
 
 def find_lidar_surveys(place: Place) -> list[dict]:
-    """Lists the laser surveys that cover a place, newest first."""
+    """Lists the laser surveys that cover a place, newest first.
+
+    Args:
+        place (Place): The place.
+
+    Returns:
+        list[dict]: Name, web address and year of each survey.
+    """
     path = _cached("lidar-surveys.geojson", _LIDAR_INDEX_URL)
     point = shapely.Point(place.longitude, place.latitude)
     surveys = []
@@ -248,7 +312,16 @@ def find_lidar_surveys(place: Place) -> list[dict]:
 
 
 def load_lidar(survey: dict, place: Place, half_width_ft: float = 150.0) -> pd.DataFrame:
-    """Loads the laser points in a square around a place, from the cache if possible. See download_lidar."""
+    """Loads the laser points in a square around a place, from the cache if possible.
+
+    Args:
+        survey (dict): One of find_lidar_surveys.
+        place (Place): Center of the square.
+        half_width_ft (float): Half the width of the square.
+
+    Returns:
+        pd.DataFrame: The points, as from download_lidar.
+    """
     name = f"{survey['name']}-{place.longitude:.6f}-{place.latitude:.6f}-{half_width_ft:.0f}.parquet"
     path = CACHE_DIR / "scans" / name
     if path.exists():
@@ -263,12 +336,15 @@ def download_lidar(survey: dict, local_map: LocalMap, half_width_ft: float = 150
     """Downloads the laser points in a square around the center of the map.
 
     Args:
-        survey: One of the surveys from find_lidar_surveys.
-        local_map: Map centered on the house.
-        half_width_ft: Half the width of the square.
+        survey (dict): One of the surveys from find_lidar_surveys.
+        local_map (LocalMap): Map centered on the house.
+        half_width_ft (float): Half the width of the square.
 
     Returns:
-        A table with the position of each point in feet and its class, where 2 is ground.
+        pd.DataFrame: A table with the position of each point in feet and its class, where 2 is ground.
+
+    Raises:
+        ScanError: The survey uses a map projection that cannot be read.
     """
     base_url = survey["url"].removesuffix("ept.json")
     session = _create_session()
@@ -327,7 +403,18 @@ def download_lidar(survey: dict, local_map: LocalMap, half_width_ft: float = 150
 
 
 def load_photo(local_map: LocalMap, half_width_ft: float = 110.0) -> bytes:
-    """Loads an aerial photo of a square around the center of the map, as a JPEG image with north up."""
+    """Loads an aerial photo of a square around the center of the map, as a JPEG image with north up.
+
+    Args:
+        local_map (LocalMap): Map around the house.
+        half_width_ft (float): Half the width of the square.
+
+    Returns:
+        bytes: The JPEG file.
+
+    Raises:
+        ScanError: The photo is not available.
+    """
     bounds = ",".join(f"{value:.2f}" for value in local_map.compute_web_bounds(half_width_ft))
     response = _get(
         _PHOTO_URL, bbox=bounds, bboxSR=3857, imageSR=3857, size="900,900", format="jpg", f="image",
@@ -339,7 +426,17 @@ def load_photo(local_map: LocalMap, half_width_ft: float = 110.0) -> bytes:
 
 
 def load_state_homes(state: str) -> pd.DataFrame:
-    """Loads the statistical sample of the homes in a state."""
+    """Loads the statistical sample of the homes in a state.
+
+    Args:
+        state (str): Two letters.
+
+    Returns:
+        pd.DataFrame: One row for each home.
+
+    Raises:
+        ScanError: The state is unknown.
+    """
     if not re.fullmatch(r"[A-Z]{2}", state):
         raise ScanError("The state of this address is unknown.")
     path = _cached(f"resstock-{state}.parquet", _RESSTOCK_URL.format(state=urllib.parse.quote(state)))
@@ -348,7 +445,14 @@ def load_state_homes(state: str) -> pd.DataFrame:
 
 
 def load_typical_year(place: Place) -> pd.DataFrame | None:
-    """Loads the hourly weather of a typical year in the county, or None if there is no file for it."""
+    """Loads the hourly weather of a typical year in the county.
+
+    Args:
+        place (Place): The place.
+
+    Returns:
+        pd.DataFrame | None: The weather, or None if there is no file for the county.
+    """
     if not re.fullmatch(r"[0-9]{5}", place.county) or not re.fullmatch(r"[A-Z]{2}", place.state):
         return None
     url = _COUNTY_WEATHER_URL.format(state=place.state, state_code=place.county[:2], county_code=place.county[2:])
@@ -359,7 +463,15 @@ def load_typical_year(place: Place) -> pd.DataFrame | None:
 
 
 def compute_distance_ft(first: Place, second: Place) -> float:
-    """Computes the distance between two nearby places."""
+    """Computes the distance between two nearby places.
+
+    Args:
+        first (Place): One place.
+        second (Place): The other place.
+
+    Returns:
+        float: Distance in feet.
+    """
     x = math.radians(second.longitude - first.longitude) * math.cos(math.radians(first.latitude))
     y = math.radians(second.latitude - first.latitude)
     return math.hypot(x, y) * 6_371_000 * FT_PER_M

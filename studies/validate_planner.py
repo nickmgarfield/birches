@@ -24,7 +24,15 @@ _EVENING_FIRE = (10, 6)  # Lit at 4 pm, ten hours after the start of the day, fo
 def check_day(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp) -> dict | None:
     """Plans one day with and without an evening fire, and runs both plans through the simulator.
 
-    Returns None if the heat pumps cannot hold the usual temperature, because the plans would then differ in comfort.
+    The plans would differ in comfort if the heat pumps could not hold the usual temperature, so such days are left out.
+
+    Args:
+        settings (Settings): Settings of the house.
+        hours (pd.DataFrame): Rows of data.features.
+        start (pd.Timestamp): First hour of the day, in UTC.
+
+    Returns:
+        dict | None: Planned and simulated costs and savings in dollars, or None if the day is left out.
     """
     house = House(settings)
     (day,) = house.create_days(hours, [start])
@@ -69,7 +77,14 @@ def _compute_first_day(check, settings: Settings) -> np.ndarray:
 
 
 def check_plans(settings: Settings) -> pd.DataFrame:
-    """Checks every fifth day of the latest winter on which the heat pumps keep up."""
+    """Checks every fifth day of the latest winter on which the heat pumps keep up.
+
+    Args:
+        settings (Settings): Settings of the house.
+
+    Returns:
+        pd.DataFrame: One row for each day.
+    """
     hours = features(load())
     starts = find_winter_starts(hours)
     recent = hours.loc[starts[0] - pd.Timedelta(days=365) :]

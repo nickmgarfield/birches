@@ -66,15 +66,16 @@ def solve_cycle(
     """Finds the electricity and displacement needed to deliver heat.
 
     Args:
-        constants: Constants of the heat pump.
-        heat_fraction: Heat to deliver, as a fraction of nominal heat.
-        outdoor_temp_f: Outdoor air temperature.
-        room_temp_f: Temperature of the air entering the indoor unit.
-        airflow_fraction: Indoor airflow, as a fraction of full airflow.
-        air_capacity_rate: Mass flow times specific heat of the indoor air, per unit of nominal heat, per F.
+        constants (HeatPumpConstants): Constants of the heat pump.
+        heat_fraction (float | np.ndarray): Heat to deliver, as a fraction of nominal heat.
+        outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+        room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+        airflow_fraction (float | np.ndarray | None): Indoor airflow, as a fraction of full airflow.
+        air_capacity_rate (float | np.ndarray): Mass flow times specific heat of the indoor air, per unit of nominal
+            heat, per F.
 
     Returns:
-        The electricity and compressor displacement at steady state.
+        CycleResult: The electricity and compressor displacement at steady state.
 
     Raises:
         RuntimeError: No steady state was found, which no known heat pump or weather causes.

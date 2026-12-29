@@ -54,6 +54,14 @@ def convert_typical_year(table: pd.DataFrame, latitude: float, longitude: float)
 
     The files give the local standard time at the end of each hour, but not the time zone. The right zone is the one in
     which the sun shines when it is up.
+
+    Args:
+        table (pd.DataFrame): Weather file of ResStock for a county.
+        latitude (float): Latitude in degrees.
+        longitude (float): Longitude in degrees.
+
+    Returns:
+        pd.DataFrame: Hourly weather with its times in UTC.
     """
     temp_c, humidity, wind_m_per_s, _, global_w, direct_w, diffuse_w = (
         table.iloc[:, i].to_numpy(float) for i in range(1, 8)
@@ -94,10 +102,13 @@ def compute_demands(
     """Simulates a year of heating to 68 F for each building.
 
     Args:
-        buildings: Houses of which everything is known.
-        weather: A typical year, from convert_typical_year.
-        latitude: Latitude in degrees.
-        longitude: Longitude in degrees.
+        buildings (list[Building]): Houses of which everything is known.
+        weather (pd.DataFrame): A typical year, from convert_typical_year.
+        latitude (float): Latitude in degrees.
+        longitude (float): Longitude in degrees.
+
+    Returns:
+        list[Demand]: Hourly heat for each building, in the same order.
     """
     site = house.Site.from_weather(weather, latitude, longitude)
     cases = [

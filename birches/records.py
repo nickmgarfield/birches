@@ -16,7 +16,14 @@ Signed = typing.Annotated[float, "may be negative"]
 
 
 def find_unknowns(part) -> list[str]:
-    """Lists the paths of the attributes that are None, such as "walls.cavity_r". Tuples are not searched."""
+    """Lists the paths of the attributes that are None, such as "walls.cavity_r". Tuples are not searched.
+
+    Args:
+        part (object): A dataclass, which may contain others.
+
+    Returns:
+        list[str]: The paths, in the order of the attributes.
+    """
     found = []
     for field in dataclasses.fields(part):
         value = getattr(part, field.name)
@@ -31,11 +38,11 @@ def fill_unknowns(known, guess):
     """Fills the attributes of an object that are None.
 
     Args:
-        known: The object, a dataclass.
-        guess: Another of the same class, with values for what is unknown.
+        known (object): The object, a dataclass.
+        guess (object): Another of the same class, with values for what is unknown.
 
     Returns:
-        A copy of the first object. Tuples in it are kept or replaced as a whole.
+        object: A copy of the first object. Tuples in it are kept or replaced as a whole.
     """
     changes = {}
     for field in dataclasses.fields(known):
@@ -48,7 +55,15 @@ def fill_unknowns(known, guess):
 
 
 def to_dict(value):
-    """Creates nested dictionaries, without the attributes that are unknown or have their default value."""
+    """Creates nested dictionaries, without the attributes that are unknown or have their default value.
+
+    Args:
+        value (object): A dataclass, or anything that one may contain.
+
+    Returns:
+        object: A dictionary for a dataclass, a list for a tuple, a lowercase name for an enum member, and else the
+        value.
+    """
     if dataclasses.is_dataclass(value):
         items = ((field, getattr(value, field.name)) for field in dataclasses.fields(value))
         return {field.name: to_dict(item) for field, item in items if item is not None and item != field.default}
@@ -63,12 +78,12 @@ def from_dict(cls, values, path: str):
     """Creates a dataclass from a dictionary.
 
     Args:
-        cls: The dataclass.
-        values: Its attributes by name, as read from TOML or JSON.
-        path: What to call the object in messages, such as "building".
+        cls (type): The dataclass.
+        values (dict): Its attributes by name, as read from TOML or JSON.
+        path (str): What to call the object in messages, such as "building".
 
     Returns:
-        An object of that class.
+        object: An object of that class.
 
     Raises:
         ValueError: An attribute is unknown, missing or impossible. The message names it.

@@ -1,7 +1,7 @@
 """Performance of a heat pump as installed in a home.
 
 Heat pumps in homes use more electricity than laboratory tests suggest. This module corrects the laboratory model with
-factors measured in homes. The method, its accuracy and its limits are described in docs/installed-heat-pumps.md.
+factors measured in homes. See docs/installed-heat-pump-model.md.
 
 Typical usage example:
 
@@ -51,10 +51,10 @@ def compute_temperature_factor(outdoor_temp_f) -> np.ndarray:
     """Computes how much better or worse the field factor is than at 25 F.
 
     Args:
-        outdoor_temp_f: Outdoor air temperature.
+        outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
 
     Returns:
-        Multiplier on the field factor, held constant beyond the measured temperatures.
+        np.ndarray: Multiplier on the field factor, held constant beyond the measured temperatures.
     """
     return np.interp(outdoor_temp_f, FACTOR_TEMPS_F, TEMPERATURE_FACTORS)
 
@@ -66,6 +66,12 @@ class InstalledHeatPump:
     Attributes:
         heat_pump: Laboratory model of the unit.
         field_factor: COP in the home over laboratory COP, at an outdoor temperature near 25 F.
+
+    Example:
+        >>> heat_pump = HeatPump(nominal_heat_btu_per_h=24_000)
+        >>> installed = InstalledHeatPump.from_system_type(heat_pump, HeatPumpSystemType.DUCTED)
+        >>> round(float(installed.run_at_load(12_000, outdoor_temp_f=17).cop), 1)
+        2.1
     """
 
     heat_pump: HeatPump
@@ -81,9 +87,12 @@ class InstalledHeatPump:
         """Creates an installation of typical or chosen quality.
 
         Args:
-            heat_pump: Laboratory model of the unit.
-            system_type: How the heat is delivered to the rooms.
-            percentile: Share of measured installations that do worse, from 25 to 75.
+            heat_pump (HeatPump): Laboratory model of the unit.
+            system_type (HeatPumpSystemType): How the heat is delivered to the rooms.
+            percentile (float): Share of measured installations that do worse, from 25 to 75.
+
+        Returns:
+            InstalledHeatPump: The installed unit.
 
         Raises:
             ValueError: The percentile is outside the range that the data support.
@@ -98,20 +107,28 @@ class InstalledHeatPump:
         return self.heat_pump.energy_source
 
     def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat the unit can deliver, which is that of the laboratory model."""
+        """Computes the most heat the unit can deliver, which is that of the laboratory model.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: The most heat in Btu/h.
+        """
         return self.heat_pump.compute_max_heat(outdoor_temp_f, room_temp_f)
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
         Args:
-            load_btu_per_h: Heat wanted from the indoor units.
-            outdoor_temp_f: Outdoor air temperature.
-            room_temp_f: Temperature of the air entering the indoor unit.
+            load_btu_per_h (float | np.ndarray): Heat wanted from the indoor units.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
 
         Returns:
-            Performance including fans, defrosting and standby. Resistance heat is not included. Maximum heat output is
-            that of the laboratory model.
+            OperatingPoint: Performance including fans, defrosting and standby. Resistance heat is not included. Maximum
+            heat output is that of the laboratory model.
         """
         laboratory = self.heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f)
         factor = self.field_factor * compute_temperature_factor(outdoor_temp_f)

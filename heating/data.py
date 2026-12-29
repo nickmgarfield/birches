@@ -1,9 +1,7 @@
-"""Load meter + weather on one UTC hourly index, and build forecast features.
+"""Loads the meter and weather readings on one hourly UTC index, and computes what the forecast learns from.
 
-Two details about the times in the files:
-  * Meteostat times are UTC, and meter times are local.
-  * Meter labels mark the END of each hour (visible at the DST changes), so they
-    are moved back to the start of the hour.
+Weather times are UTC, as in the files of Meteostat, and meter times are local. A meter label marks the end of its hour,
+as the changes to and from daylight saving time show, so it is moved back to the start.
 
 Both kinds of file are in the folder of the house: meter*.csv and weather*.csv. The weather files are metric, like those
 of Meteostat. Temperatures are converted to F and wind to mph on loading.
@@ -33,7 +31,11 @@ def _read_files(pattern: str, **options) -> list[pd.DataFrame]:
 
 
 def load_meter() -> pd.Series:
-    """Every meter*.csv with timestamp,kwh columns, so new exports just drop in."""
+    """Loads every meter*.csv, so a new export only has to be put in the folder.
+
+    Returns:
+        pd.Series: Electricity use in kWh, by the UTC hour in which it began.
+    """
     parts = []
     for d in _read_files("meter*.csv"):
         if d["timestamp"].str.contains(r"[+-]\d\d:\d\d$").all():  # has a UTC offset
@@ -50,7 +52,12 @@ def load_meter() -> pd.Series:
 
 
 def load_weather() -> pd.DataFrame:
-    """Loads the weather files as hourly UTC observations."""
+    """Loads every weather*.csv.
+
+    Returns:
+        pd.DataFrame: Hourly temperature in F, wind in mph, relative humidity in percent and cloud cover from 0 to 1, in
+        UTC.
+    """
     m = pd.concat(_read_files("weather*.csv", parse_dates=["time"])).set_index("time")
     m = m.tz_localize("UTC")
     m = m[~m.index.duplicated()].sort_index()
@@ -61,7 +68,11 @@ def load_weather() -> pd.DataFrame:
 
 
 def load() -> pd.DataFrame:
-    """Joins meter and weather readings on one hourly UTC index."""
+    """Joins meter and weather readings on one hourly UTC index.
+
+    Returns:
+        pd.DataFrame: The columns of load_weather, with gaps of up to six hours filled, and kwh.
+    """
     k = load_meter()
     idx = pd.date_range(k.index[0], k.index[-1], freq="h")
     d = load_weather().reindex(idx).interpolate(limit=6)
@@ -70,7 +81,17 @@ def load() -> pd.DataFrame:
 
 
 def sunshine(index, cloud, lat, lon):
-    """0-1 sun strength: solar elevation dimmed by cloud cover (Kasten-Czeplak)."""
+    """Computes the strength of the sun from its height and the clouds that dim it (Kasten and Czeplak).
+
+    Args:
+        index (pd.DatetimeIndex): Hours in UTC.
+        cloud (np.ndarray): Cloud cover from 0 to 1. Missing values count as 0.5.
+        lat (float): Latitude in degrees.
+        lon (float): Longitude in degrees.
+
+    Returns:
+        np.ndarray: Strength from 0 to 1.
+    """
     hour = index.hour + 0.5
     dec = np.radians(23.44) * np.sin(2 * np.pi * (index.day_of_year - 81) / 365.25)
     ha = np.radians(15 * (hour - 12) + lon)
@@ -80,7 +101,16 @@ def sunshine(index, cloud, lat, lon):
 
 
 def features(d: pd.DataFrame, lat=44.32, lon=-69.8) -> pd.DataFrame:
-    """d: UTC hourly temp (F), wspd (mph), rhum, cloud (0-1), kwh (NaN where unknown)."""
+    """Computes what the forecast learns from: the time, the sun, recent weather and past electricity use.
+
+    Args:
+        d (pd.DataFrame): Hourly temp (F), wspd (mph), rhum, cloud (0 to 1) and kwh in UTC. kwh is NaN where unknown.
+        lat (float): Latitude in degrees.
+        lon (float): Longitude in degrees.
+
+    Returns:
+        pd.DataFrame: A copy with the new columns.
+    """
     x = d.copy()
     local = x.index.tz_convert(TZ)
     x["hour"], x["dow"], x["month"] = local.hour, local.day_of_week, local.month

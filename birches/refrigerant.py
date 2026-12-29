@@ -61,27 +61,63 @@ class PropertyTable(NamedTuple):
 
 
 def compute_saturation_pressure(temp_f):
-    """Returns the saturation pressure in psi."""
+    """Computes the saturation pressure.
+
+    Args:
+        temp_f (float | np.ndarray): Temperature of the refrigerant.
+
+    Returns:
+        np.ndarray: Pressure in psi.
+    """
     return np.exp(np.polyval(_COEFFICIENTS["log_pressure"], temp_f))
 
 
 def compute_suction_density(evaporating_temp_f):
-    """Returns the density of vapor entering the compressor in lb/ft3."""
+    """Computes the density of the vapor that enters the compressor.
+
+    Args:
+        evaporating_temp_f (float | np.ndarray): Temperature at which the refrigerant evaporates.
+
+    Returns:
+        np.ndarray: Density in lb/ft3.
+    """
     return np.exp(np.polyval(_COEFFICIENTS["log_suction_density"], evaporating_temp_f))
 
 
 def compute_suction_enthalpy(evaporating_temp_f):
-    """Returns the enthalpy of vapor entering the compressor in Btu/lb."""
+    """Computes the enthalpy of the vapor that enters the compressor.
+
+    Args:
+        evaporating_temp_f (float | np.ndarray): Temperature at which the refrigerant evaporates.
+
+    Returns:
+        np.ndarray: Enthalpy in Btu/lb.
+    """
     return np.polyval(_COEFFICIENTS["suction_enthalpy"], evaporating_temp_f)
 
 
 def compute_liquid_enthalpy(condensing_temp_f):
-    """Returns the enthalpy of liquid leaving the condenser in Btu/lb."""
+    """Computes the enthalpy of the liquid that leaves the condenser.
+
+    Args:
+        condensing_temp_f (float | np.ndarray): Temperature at which the refrigerant condenses.
+
+    Returns:
+        np.ndarray: Enthalpy in Btu/lb.
+    """
     return np.polyval(_COEFFICIENTS["liquid_enthalpy"], condensing_temp_f)
 
 
 def compute_isentropic_work(evaporating_temp_f, condensing_temp_f):
-    """Returns the ideal compression work in Btu/lb."""
+    """Computes the ideal work of compression.
+
+    Args:
+        evaporating_temp_f (float | np.ndarray): Temperature at which the refrigerant evaporates.
+        condensing_temp_f (float | np.ndarray): Temperature at which the refrigerant condenses.
+
+    Returns:
+        np.ndarray: Work in Btu/lb.
+    """
     terms = _work_polynomial_terms(evaporating_temp_f, condensing_temp_f)
     return np.maximum(terms @ _COEFFICIENTS["isentropic_work"], 0)
 
@@ -103,7 +139,15 @@ def _fahrenheit_to_kelvin(temp_f):
 
 
 def compute_exact_density(temp_f, pressure_psi):
-    """Computes the density of vapor in lb/ft3 with CoolProp."""
+    """Computes the density of vapor with CoolProp.
+
+    Args:
+        temp_f (float | np.ndarray): Temperature of the vapor.
+        pressure_psi (float | np.ndarray): Absolute pressure of the vapor.
+
+    Returns:
+        np.ndarray: Density in lb/ft3.
+    """
     from CoolProp import CoolProp
 
     density = CoolProp.PropsSI(
@@ -116,7 +160,7 @@ def compute_exact_properties() -> PropertyTable:
     """Computes the properties that the polynomials approximate.
 
     Returns:
-        Properties from CoolProp over the full temperature range.
+        PropertyTable: Properties from CoolProp over the full temperature range.
     """
     # Optional dependency, needed only to regenerate or test the polynomials.
     from CoolProp import CoolProp

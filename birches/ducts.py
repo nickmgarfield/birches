@@ -1,8 +1,7 @@
 """Heat lost by the ducts of a forced-air heating system.
 
 Warm air leaks out of supply ducts and loses heat through their walls. Some of that heat still reaches the house, and
-how much depends on where the ducts run. The method, its accuracy and its limits are described in
-docs/ducts-and-propane.md.
+how much depends on where the ducts run. See docs/duct-propane-model.md.
 
 Typical usage example:
 
@@ -102,6 +101,12 @@ class DuctSystem:
         recovered_fraction: Fraction of the losses that still warms the house. None uses the value for the location.
         bare_duct_r: Resistance of the duct wall without insulation, in ft2 F h/Btu.
         insulation_effectiveness: Fraction of the printed insulation value achieved.
+
+    Example:
+        >>> ducts = DuctSystem.from_house(1600, DuctLocation.BASEMENT, is_sealed=True, insulation_r=8)
+        >>> result = ducts.run_at_heat(heat_btu_per_h=60_000, airflow_cfm=1000, outdoor_temp_f=25)
+        >>> round(float(result.distribution_efficiency), 2)
+        0.89
     """
 
     supply_area_ft2: float
@@ -134,10 +139,13 @@ class DuctSystem:
         """Creates a typical duct system for a house of a given size.
 
         Args:
-            floor_area_ft2: Heated floor area.
-            location: Where most of the ducts run.
-            is_sealed: Whether the joints have been sealed with mastic or foil tape.
-            insulation_r: Insulation on the ducts in ft2 F h/Btu.
+            floor_area_ft2 (float): Heated floor area.
+            location (DuctLocation): Where most of the ducts run.
+            is_sealed (bool): Whether the joints have been sealed with mastic or foil tape.
+            insulation_r (float): Insulation on the ducts in ft2 F h/Btu.
+
+        Returns:
+            DuctSystem: The duct system, with typical areas and leaks.
         """
         check_positive(floor_area_ft2=floor_area_ft2)
         leakage = SEALED_LEAKAGE if is_sealed else UNSEALED_LEAKAGE
@@ -159,10 +167,14 @@ class DuctSystem:
         furnace and very cold weather. No test covers uninsulated attic ducts, so take such results as a warning only.
 
         Args:
-            heat_btu_per_h: Heat that the furnace or heat pump adds to the air.
-            airflow_cfm: Airflow at the fan.
-            outdoor_temp_f: Outdoor temperature. For a basement, the ground makes the effective value milder.
-            room_temp_f: Air temperature in the heated space.
+            heat_btu_per_h (float | np.ndarray): Heat that the furnace or heat pump adds to the air.
+            airflow_cfm (float | np.ndarray): Airflow at the fan.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature. For a basement, the ground makes the effective
+                value milder.
+            room_temp_f (float | np.ndarray): Air temperature in the heated space.
+
+        Returns:
+            DuctOperatingPoint: Efficiency and losses, as shares of the heat put into the ducts.
 
         Raises:
             ValueError: The heat or airflow is not positive.

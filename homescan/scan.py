@@ -92,15 +92,20 @@ def scan(
     """Builds a model of the house at an address.
 
     Args:
-        address: Street address in the United States.
-        known: What the owner knows about the house. Its zones are the parts of the house, largest first, or empty.
-            Their sizes come from the laser scan.
-        metered_loss: Heat loss in Btu/h per F, if known from the meter. None uses that of the known zones, if any.
-        overhang: Distance in feet from the walls to the edge of the roof, or None to assume a typical one.
-        report: Function that is told what is happening.
+        address (str): Street address in the United States.
+        known (Building | None): What the owner knows about the house. Its zones are the parts of the house, largest
+            first, or empty. Their sizes come from the laser scan.
+        metered_loss (float | None): Heat loss in Btu/h per F, if known from the meter. None uses that of the known
+            zones, if any.
+        overhang (float | None): Distance in feet from the walls to the edge of the roof, or None to assume a typical
+            one.
+        report (Callable[[str], None]): Function that is told what is happening.
 
     Returns:
-        A dictionary that can be written as JSON, for the web page.
+        dict: A dictionary that can be written as JSON, for the web page.
+
+    Raises:
+        ScanError: The house cannot be found or recognized. The message is written for the person who asked.
     """
     known = known or Building(zones=())
     metered_loss = metered_loss or known.metered_ua_btu_per_h_per_f
@@ -213,7 +218,14 @@ def scan(
 
 
 def build_page(result: dict | None = None) -> str:
-    """Creates the web page. With a result, the page shows that house and needs no server."""
+    """Creates the web page.
+
+    Args:
+        result (dict | None): Result of a scan. With one, the page shows that house and needs no server.
+
+    Returns:
+        str: The page as HTML.
+    """
     folder = pathlib.Path(__file__).parent / "static"
 
     def encode(name):
@@ -233,7 +245,11 @@ def build_page(result: dict | None = None) -> str:
 
 
 def main() -> None:
-    """Scans one address from the command line."""
+    """Scans one address from the command line.
+
+    Raises:
+        SystemExit: The scan failed.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("address")
     parser.add_argument("--year", type=int, help="year built")

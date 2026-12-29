@@ -73,7 +73,14 @@ def _parse_r(text: str) -> float:
 
 
 def parse_window(description: str) -> WindowType | float:
-    """Simplifies a description of windows from the sample to a kind of window, or a U-value for triple panes."""
+    """Simplifies a description of windows from the sample to a kind of window, or a U-value for triple panes.
+
+    Args:
+        description (str): Text from the sample.
+
+    Returns:
+        WindowType | float: The kind of window, or the U-value.
+    """
     has_storm, is_low_e = "Storm" in description, "Low-E" in description
     if description.startswith("Triple"):
         return _TRIPLE_PANE_U_VALUE
@@ -83,7 +90,15 @@ def parse_window(description: str) -> WindowType | float:
 
 
 def choose_similar_homes(homes: pd.DataFrame, year_built: int | None) -> tuple[pd.DataFrame, str]:
-    """Selects occupied detached homes of the same age. The text describes the selection."""
+    """Selects occupied detached homes of the same age.
+
+    Args:
+        homes (pd.DataFrame): Homes of the state, from sources.load_state_homes.
+        year_built (int | None): Year of construction. None selects homes of any age.
+
+    Returns:
+        tuple[pd.DataFrame, str]: The homes, and words that describe their age.
+    """
     similar = homes[
         (homes["in.geometry_building_type_recs"] == "Single-Family Detached")
         & (homes["in.vacancy_status"] == "Occupied")
@@ -99,7 +114,14 @@ def choose_similar_homes(homes: pd.DataFrame, year_built: int | None) -> tuple[p
 
 
 def compute_gas_share(homes: pd.DataFrame) -> float:
-    """Computes the share of detached homes that heat with natural gas."""
+    """Computes the share of detached homes that heat with natural gas.
+
+    Args:
+        homes (pd.DataFrame): Homes of the state, from sources.load_state_homes.
+
+    Returns:
+        float: Share from 0 to 1.
+    """
     detached, _ = choose_similar_homes(homes, None)
     return float((detached["in.heating_fuel"] == "Natural Gas").mean())
 
@@ -121,6 +143,13 @@ def draw_constructions(similar: pd.DataFrame, rng: np.random.Generator) -> list[
 
     The sample's shares of brick and concrete block are not realistic for every state, so walls are drawn from its
     wood-frame homes alone. The other features of each draw come together from one home.
+
+    Args:
+        similar (pd.DataFrame): Homes to draw from.
+        rng (np.random.Generator): Source of random numbers.
+
+    Returns:
+        list[Guess]: The constructions, all equally likely.
     """
     draws = similar.iloc[rng.integers(len(similar), size=_SAMPLE_COUNT)].reset_index(drop=True)
     framed = similar[similar["in.geometry_wall_type"] == "Wood Frame"]
@@ -168,6 +197,16 @@ def describe_building(sections: list[shape.Section], known: Building | None = No
 
     Sizes come from the shape. Everything else that is unknown stays None, except stories, room height, height of the
     first floor and a door, which are assumed.
+
+    Args:
+        sections (list[shape.Section]): The measured parts of the house.
+        known (Building | None): What the owner knows. None means nothing.
+
+    Returns:
+        Building: The building, in which some attributes may be unknown.
+
+    Raises:
+        ValueError: The owner describes another number of parts than were measured.
     """
     known = known or Building(zones=())
     if known.zones and len(known.zones) != len(sections):
@@ -210,7 +249,15 @@ def describe_building(sections: list[shape.Section], known: Building | None = No
 
 
 def fill_with_guess(building: Building, guess: Guess) -> Building:
-    """Completes a building with one possible construction. What is known stays."""
+    """Completes a building with one possible construction. What is known stays.
+
+    Args:
+        building (Building): The building.
+        guess (Guess): The possible construction.
+
+    Returns:
+        Building: A copy without gaps.
+    """
 
     def adapt(zone: Zone) -> Zone:
         """Creates a guess that does not contradict what is known about the zone."""
@@ -321,9 +368,13 @@ def estimate(building: Building, homes: pd.DataFrame, metered_loss: float | None
     """Estimates the heat loss of a house and the odds of each kind of construction.
 
     Args:
-        building: The house, from describe_building. Unknown construction is taken from similar homes.
-        homes: Sample of homes in the state.
-        metered_loss: Heat loss in Btu/h per F derived from the energy use of the house, or None if unknown.
+        building (Building): The house, from describe_building. Unknown construction is taken from similar homes.
+        homes (pd.DataFrame): Sample of homes in the state.
+        metered_loss (float | None): Heat loss in Btu/h per F derived from the energy use of the house, or None if
+            unknown.
+
+    Returns:
+        Estimate: The summary for the page, and examples with a low, middle and high heat loss.
     """
     similar, label = choose_similar_homes(homes, building.year_built)
     guesses = draw_constructions(similar, np.random.default_rng(0))

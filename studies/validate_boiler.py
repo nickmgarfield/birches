@@ -24,10 +24,10 @@ def load_boiler_tests(representative_only: bool = True) -> pd.DataFrame:
     """Loads the laboratory tests.
 
     Args:
-        representative_only: Whether to leave out tests at unusual drafts or temperatures.
+        representative_only (bool): Whether to leave out tests at unusual drafts or temperatures.
 
     Returns:
-        One row per test, including the average heat output and fuel use.
+        pd.DataFrame: One row per test, including the average heat output and fuel use.
     """
     tests = load_table("boiler_tests.csv", dtype={"unit": str})
     tests = tests.rename(columns={"output_btu_per_h": "heat_btu_per_h", "input_btu_per_h": "fuel_btu_per_h"})
@@ -35,13 +35,25 @@ def load_boiler_tests(representative_only: bool = True) -> pd.DataFrame:
 
 
 def load_boiler_units() -> pd.DataFrame:
-    """Loads the description, label rating and annual efficiency of each unit."""
+    """Loads the description, label rating and annual efficiency of each unit.
+
+    Returns:
+        pd.DataFrame: One row for each unit.
+    """
     units = load_table("boiler_units.csv", dtype={"unit": str})
     return units.set_index("unit")
 
 
 def calibrate_boiler(tests: pd.DataFrame, nominal_heat_btu_per_h: float) -> OilBoiler:
-    """Calibrates a boiler to the tests of one unit."""
+    """Calibrates a boiler to the tests of one unit.
+
+    Args:
+        tests (pd.DataFrame): Tests of the unit.
+        nominal_heat_btu_per_h (float): Maximum output of the unit.
+
+    Returns:
+        OilBoiler: The calibrated boiler.
+    """
     return OilBoiler(nominal_heat_btu_per_h).calibrate_to_tests(tests["heat_btu_per_h"], tests["fuel_btu_per_h"])
 
 
@@ -53,12 +65,12 @@ def evaluate_part_load(tests: pd.DataFrame, units: pd.DataFrame) -> pd.DataFrame
     """Predicts the fuel used in each part load test.
 
     Args:
-        tests: Laboratory tests.
-        units: Descriptions of the units.
+        tests (pd.DataFrame): Laboratory tests.
+        units (pd.DataFrame): Descriptions of the units.
 
     Returns:
-        The part load tests, with the error of the model after calibrating to the other tests of the unit, and after
-        calibrating only to its steady and idle tests. Also the error of assuming the label efficiency.
+        pd.DataFrame: The part load tests, with the error of the model after calibrating to the other tests of the unit,
+        and after calibrating only to its steady and idle tests. Also the error of assuming the label efficiency.
     """
     results = []
     for unit, unit_tests in tests.groupby("unit"):
@@ -85,12 +97,12 @@ def fit_units(tests: pd.DataFrame, units: pd.DataFrame) -> pd.DataFrame:
     """Calibrates every unit to all its tests.
 
     Args:
-        tests: Laboratory tests.
-        units: Descriptions of the units.
+        tests (pd.DataFrame): Laboratory tests.
+        units (pd.DataFrame): Descriptions of the units.
 
     Returns:
-        The descriptions, with the fitted steady efficiency and idle loss. Units without part load tests keep the
-        values reported by the source.
+        pd.DataFrame: The descriptions, with the fitted steady efficiency and idle loss. Units without part load tests
+        keep the values reported by the source.
     """
     fitted = units.assign(steady_efficiency=units["steady_pct"] / 100, idle_loss_fraction=units["idle_pct"] / 100)
     for unit, unit_tests in tests.groupby("unit"):
@@ -108,12 +120,12 @@ def compute_annual_efficiency(steady_efficiency, idle_loss_fraction, full_load_h
     The model is linear in load, so the annual total does not depend on how the load is distributed over the year.
 
     Args:
-        steady_efficiency: Efficiency with the burner on continuously.
-        idle_loss_fraction: Idle fuel use as a fraction of full fuel use.
-        full_load_hours: Annual heat output divided by nominal heat output, in hours.
+        steady_efficiency (float | np.ndarray): Efficiency with the burner on continuously.
+        idle_loss_fraction (float | np.ndarray): Idle fuel use as a fraction of full fuel use.
+        full_load_hours (float | np.ndarray): Annual heat output divided by nominal heat output, in hours.
 
     Returns:
-        Annual heat output divided by annual fuel energy.
+        float | np.ndarray: Annual heat output divided by annual fuel energy.
     """
     heat_fraction = full_load_hours / 8760
     return steady_efficiency * heat_fraction / (heat_fraction + idle_loss_fraction * (1 - heat_fraction))
@@ -123,11 +135,11 @@ def compute_source_full_load_hours(units: pd.DataFrame, size_ratio: float) -> fl
     """Infers the annual load of the source's example house from its results for all units.
 
     Args:
-        units: Descriptions of the units.
-        size_ratio: Boiler output divided by the largest load of the house.
+        units (pd.DataFrame): Descriptions of the units.
+        size_ratio (float): Boiler output divided by the largest load of the house.
 
     Returns:
-        Annual heat output divided by the nominal output of a boiler of this size, in hours.
+        float: Annual heat output divided by the nominal output of a boiler of this size, in hours.
     """
     if size_ratio not in (2, 3):
         # The house is the same, so the hours are inversely proportional to boiler size.
@@ -150,11 +162,11 @@ def evaluate_annual_methods(units: pd.DataFrame, full_load_hours: float) -> pd.D
     Every typical value is a median of the other units.
 
     Args:
-        units: Fitted units.
-        full_load_hours: Annual heat output divided by nominal heat output.
+        units (pd.DataFrame): Fitted units.
+        full_load_hours (float): Annual heat output divided by nominal heat output.
 
     Returns:
-        One row per rated oil boiler, with the error in annual fuel use of each method.
+        pd.DataFrame: One row per rated oil boiler, with the error in annual fuel use of each method.
     """
     units = units.assign(
         annual_efficiency=compute_annual_efficiency(
@@ -191,8 +203,8 @@ def compute_temperature_effect() -> pd.DataFrame:
     """Measures how the idle loss of two boilers changed with water temperature.
 
     Returns:
-        The idle loss implied by each test of units 5 and 8 at a known temperature, relative to the fuel used with the
-        burner on continuously.
+        pd.DataFrame: The idle loss implied by each test of units 5 and 8 at a known temperature, relative to the fuel
+        used with the burner on continuously.
     """
     tests = load_boiler_tests(representative_only=False)
     rows = []
@@ -221,7 +233,8 @@ def evaluate_older_boilers() -> pd.DataFrame:
     With the model, fuel used per unit of heat is a straight line in boiler size.
 
     Returns:
-        The error in fuel use at 3 and 4 times the needed size, after fitting each boiler at 1 and 2 times.
+        pd.DataFrame: The error in fuel use at 3 and 4 times the needed size, after fitting each boiler at 1 and 2
+        times.
     """
     seasons = load_table("older_boiler_seasons.csv")
     fuel_per_heat = 1 / seasons.pivot(index="boiler", columns="size_ratio", values="seasonal_efficiency")
@@ -238,11 +251,12 @@ def compare_example_house(units: pd.DataFrame, size_ratio: float = 3) -> pd.Data
     """Compares label and predicted oil use for the source's example house.
 
     Args:
-        units: Descriptions of the units.
-        size_ratio: Boiler output divided by the largest load of the house.
+        units (pd.DataFrame): Descriptions of the units.
+        size_ratio (float): Boiler output divided by the largest load of the house.
 
     Returns:
-        Annual efficiency and oil use with an 84% label, and with each kind of control at 84% combustion efficiency.
+        pd.DataFrame: Annual efficiency and oil use with an 84% label, and with each kind of control at 84% combustion
+        efficiency.
     """
     nominal_heat_btu_per_h = size_ratio * _EXAMPLE_DESIGN_LOAD_BTU_PER_H
     average_load_btu_per_h = nominal_heat_btu_per_h * compute_source_full_load_hours(units, size_ratio) / 8760
@@ -259,7 +273,8 @@ def fit_baseboard_exponents() -> pd.Series:
     """Fits how the rated output of each baseboard depends on water temperature.
 
     Returns:
-        For each model, the power of the difference between water and air to which its output is proportional.
+        pd.Series: For each model, the power of the difference between water and air to which its output is
+        proportional.
     """
     ratings = load_table("baseboard_ratings.csv")
     exponents = {}

@@ -41,7 +41,11 @@ def _create_openings(window_ft2: float, window_u: float, door_ft2: float) -> tup
 
 
 def create_test_houses() -> dict[tuple[str, str], Building]:
-    """Describes each measured house by the construction that its source gives, without air leakage."""
+    """Describes each measured house by the construction that its source gives, without air leakage.
+
+    Returns:
+        dict[tuple[str, str], Building]: The buildings by source and house.
+    """
     houses = {}
     # A one-story house near Washington, partly over a crawlspace and partly over a basement.
     for stage, window_u, wall_r, attic_r, crawlspace_floor_r, basement_floor_r in (
@@ -82,10 +86,13 @@ def create_test_houses() -> dict[tuple[str, str], Building]:
 
 
 def compare_houses() -> pd.DataFrame:
-    """Compares the predicted and measured heat loss of whole houses in Btu/h per F.
+    """Compares the predicted and measured heat loss of whole houses.
 
     Where the measured heat loss includes air leakage, the measured rate of it is added to the prediction. The
     comparison thus tests the walls, ceilings, windows and floors.
+
+    Returns:
+        pd.DataFrame: Heat loss in Btu/h per F and the error in percent, for each house.
     """
     results = load_table("envelope_houses.csv").set_index(["source", "house"])
     houses = create_test_houses()
@@ -98,7 +105,11 @@ def compare_houses() -> pd.DataFrame:
 
 
 def compare_air_leakage() -> pd.DataFrame:
-    """Compares the predicted and measured air exchange of ten homes, given their blower door results."""
+    """Compares the predicted and measured air exchange of ten homes, given their blower door results.
+
+    Returns:
+        pd.DataFrame: Air changes per hour and the error in percent, for each home.
+    """
     homes = load_table("envelope_infiltration.csv")
     predictions = []
     for home in homes.itertuples():
@@ -125,7 +136,14 @@ def compare_air_leakage() -> pd.DataFrame:
 
 
 def summarize(errors_pct: pd.Series) -> str:
-    """Writes the mean size of errors and their mean."""
+    """Writes the mean size of errors and their mean.
+
+    Args:
+        errors_pct (pd.Series): Errors in percent.
+
+    Returns:
+        str: The text.
+    """
     return f"mean error {errors_pct.abs().mean():.0f}%, bias {errors_pct.mean():+.0f}%"
 
 

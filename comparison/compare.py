@@ -3,7 +3,7 @@
 Usage: python -m comparison.compare "address" [--year 1900] [--wood-carbon neutral|regrowth|stack]
 
 The web page of homescan shows the same costs, with prices that can be changed. Electricity is counted as in New
-England. For the ways to count wood, see docs/emissions.md.
+England. For the ways to count wood, see docs/emissions-model.md.
 """
 
 import argparse
@@ -44,7 +44,17 @@ class LocalPrices(NamedTuple):
 
 
 def load_prices(state: str) -> LocalPrices:
-    """Loads the average prices of a state, given its two letters."""
+    """Loads the average prices of a state.
+
+    Args:
+        state (str): Two letters.
+
+    Returns:
+        LocalPrices: Prices, the wider area that some of them stand for, and notes on their sources.
+
+    Raises:
+        ValueError: There are no prices for the state.
+    """
     text = (DATA_DIR / "fuel_prices.csv").read_text()
     notes = [line[2:] for line in text.splitlines() if line.startswith("#")]
     table = pd.read_csv(io.StringIO(text), comment="#", index_col="state")
@@ -61,12 +71,28 @@ def load_prices(state: str) -> LocalPrices:
 
 
 def compute_cost(amounts: dict[str, float], dollars: dict[str, float]) -> float:
-    """Computes the cost of energy in dollars."""
+    """Computes the cost of energy.
+
+    Args:
+        amounts (dict[str, float]): Energy used, by the names in FUELS.
+        dollars (dict[str, float]): Price of one unit of each.
+
+    Returns:
+        float: Cost in dollars.
+    """
     return sum(amount * dollars[fuel] for fuel, amount in amounts.items())
 
 
 def compute_greenhouse_gases(amounts: dict[str, float], wood_carbon: WoodCarbon = WoodCarbon.REGROWTH) -> float:
-    """Computes the greenhouse gases from energy in New England, in lb of equivalent CO2."""
+    """Computes the greenhouse gases from energy used in New England.
+
+    Args:
+        amounts (dict[str, float]): Energy used, by the names in FUELS.
+        wood_carbon (WoodCarbon): How to count the CO2 from wood.
+
+    Returns:
+        float: Emissions in lb of equivalent CO2.
+    """
     total = compute_emissions(EnergySource.ELECTRICITY, 0.0, amounts.get("electricity_kwh", 0.0))
     for source, (unit, btu) in FUEL_UNITS.items():
         total += compute_emissions(source, amounts.get(unit, 0.0) * btu, wood_carbon=wood_carbon)
@@ -77,7 +103,12 @@ def describe_systems(demands: dict[str, Demand]) -> list[dict]:
     """Computes what each system would use in a year.
 
     Args:
-        demands: Heat needed by the house if it loses little, a middling amount or much, by the names in RANGE.
+        demands (dict[str, Demand]): Heat needed by the house if it loses little, a middling amount or much, by the
+            names in RANGE.
+
+    Returns:
+        list[dict]: For each system its name, its size and the energy it uses. Heat pumps also get a good and a poor
+        installation.
     """
     described = []
     for system in SYSTEMS:
@@ -100,14 +131,15 @@ def compare(buildings: dict[str, Building], typical_year: pd.DataFrame, latitude
     """Compares all systems for one house.
 
     Args:
-        buildings: Likely versions of the house that lose little, a middling amount or much heat, by the names in RANGE.
-        typical_year: Weather file of ResStock for the county.
-        latitude: Latitude in degrees.
-        longitude: Longitude in degrees.
-        state: Two letters.
+        buildings (dict[str, Building]): Likely versions of the house that lose little, a middling amount or much heat,
+            by the names in RANGE.
+        typical_year (pd.DataFrame): Weather file of ResStock for the county.
+        latitude (float): Latitude in degrees.
+        longitude (float): Longitude in degrees.
+        state (str): Two letters.
 
     Returns:
-        A dictionary that can be written as JSON, for the web page.
+        dict: A dictionary that can be written as JSON, for the web page.
     """
     weather = convert_typical_year(typical_year, latitude, longitude)
     demands = dict(zip(buildings, compute_demands(list(buildings.values()), weather, latitude, longitude), strict=True))
@@ -123,7 +155,11 @@ def compare(buildings: dict[str, Building], typical_year: pd.DataFrame, latitude
 
 
 def main() -> None:
-    """Prints the comparison for an address."""
+    """Prints the comparison for an address.
+
+    Raises:
+        SystemExit: There is no weather file for the county.
+    """
     from homescan import scan  # Only this program needs to look up addresses.
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

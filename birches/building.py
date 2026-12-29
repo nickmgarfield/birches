@@ -209,7 +209,11 @@ class UnlistedWindows:
 
     @property
     def share_of_walls(self) -> float:
-        """Area of the unlisted windows as a share of all outdoor walls."""
+        """Area of the unlisted windows as a share of all outdoor walls.
+
+        Raises:
+            ValueError: window_share is unknown.
+        """
         if self.wall_share and self.window_share is None:
             raise ValueError("The unlisted windows need a window_share.")
         return self.wall_share * self.window_share if self.wall_share else 0.0
@@ -323,7 +327,11 @@ class Zone:
 
     @property
     def heated_openings(self) -> tuple[Opening, ...]:
-        """Windows and doors of the rooms. Those of the attic do not matter, because it is not heated."""
+        """Windows and doors of the rooms. Those of the attic do not matter, because it is not heated.
+
+        Raises:
+            ValueError: An opening has a place, but the height of the lowest floor is unknown.
+        """
         if all(item.bottom_ft is None for item in self.openings):
             return self.openings
         if self.foundation.floor_height_ft is None:
@@ -336,6 +344,9 @@ class Zone:
 
         What it needs depends on the house. A slab has no depth, for example, and the glazing of the zone matters only
         for windows without their own.
+
+        Returns:
+            list[str]: Paths of the attributes, such as "attic.insulation_r". Empty if nothing is missing.
         """
         unneeded = {"metered_ua_btu_per_h_per_f"}
         if self.foundation.kind is FoundationType.SLAB:
@@ -364,6 +375,14 @@ class Building:
         year_built: Year of construction. Sets the air leakage if no blower door test is known.
         air_changes_at_50_pa: Result of a blower door test, in air changes per hour at 50 Pa.
         sealed_leak_share: Share of the leaks closed since, to compute what sealing would save.
+
+    Example:
+        >>> house = Zone("house", width_ft=28, length_ft=32, stories=2, ceiling_height_ft=8)
+        >>> building = Building((house,), year_built=1930)
+        >>> building.list_unknowns()[0]
+        'house: walls.cavity_r'
+        >>> round(building.compute_air_changes(house))
+        12
     """
 
     zones: tuple[Zone, ...]
@@ -381,12 +400,32 @@ class Building:
 
     @classmethod
     def from_dict(cls, values: dict) -> "Building":
-        """Creates a building from nested dictionaries, as read from TOML or JSON. Missing attributes are unknown."""
+        """Creates a building from nested dictionaries, as read from TOML or JSON. Missing attributes are unknown.
+
+        Args:
+            values (dict): Attributes of the building by name.
+
+        Returns:
+            Building: The building.
+
+        Raises:
+            ValueError: An attribute is unknown to the class, missing or impossible. The message names it.
+        """
         return records.from_dict(cls, values, "building")
 
     @classmethod
     def from_toml(cls, path: pathlib.Path | str) -> "Building":
-        """Loads a building from the "building" table of a TOML file, which may hold other tables too."""
+        """Loads a building from the "building" table of a TOML file, which may hold other tables too.
+
+        Args:
+            path (pathlib.Path | str): The file.
+
+        Returns:
+            Building: The building.
+
+        Raises:
+            ValueError: The file has no such table, or an attribute in it is wrong.
+        """
         with open(path, "rb") as file:
             values = tomllib.load(file)
         if "building" not in values:
@@ -394,11 +433,19 @@ class Building:
         return cls.from_dict(values["building"])
 
     def to_dict(self) -> dict:
-        """Creates nested dictionaries, without the attributes that are unknown or have their default value."""
+        """Creates nested dictionaries, without the attributes that are unknown or have their default value.
+
+        Returns:
+            dict: Attributes by name, ready for JSON or TOML.
+        """
         return records.to_dict(self)
 
     def to_toml(self) -> str:
-        """Creates the text of a TOML file from which from_toml() reads the same building."""
+        """Creates the text of a TOML file from which from_toml() reads the same building.
+
+        Returns:
+            str: The text, with every digit of each number.
+        """
         return tomli_w.dumps({"building": self.to_dict()})
 
     @property
@@ -408,27 +455,57 @@ class Building:
         return sum(values) if values and None not in values else None
 
     def fill_unknowns(self, guess: "Building") -> "Building":
-        """Takes each unknown attribute from another building with the same zones. Known ones stay."""
+        """Takes each unknown attribute from another building with the same zones. Known ones stay.
+
+        Args:
+            guess (Building): The other building.
+
+        Returns:
+            Building: A copy without gaps, as far as the other building fills them.
+
+        Raises:
+            ValueError: The buildings have different numbers of zones.
+        """
         if len(guess.zones) != len(self.zones):
             raise ValueError(f"The house has {len(self.zones)} zones, but the guess has {len(guess.zones)}.")
         zones = tuple(records.fill_unknowns(mine, theirs) for mine, theirs in zip(self.zones, guess.zones, strict=True))
         return dataclasses.replace(records.fill_unknowns(self, guess), zones=zones)
 
     def list_unknowns(self) -> list[str]:
-        """Lists the attributes that the heat loss needs and that are unknown, such as "ell: attic.insulation_r"."""
+        """Lists the attributes that the heat loss needs and that are unknown, such as "ell: attic.insulation_r".
+
+        Returns:
+            list[str]: One entry for each missing attribute. Empty if nothing is missing.
+        """
         unknowns = [f"{zone.name}: {path}" for zone in self.zones for path in zone.list_unknowns()]
         if self.year_built is None and self.air_changes_at_50_pa is None:
             unknowns.append("air_changes_at_50_pa or year_built")
         return unknowns
 
     def replace_zones(self, change: Callable[[Zone], Zone]) -> "Building":
-        """Creates a building in which every zone was changed by a function."""
+        """Creates a building in which every zone was changed by a function.
+
+        Args:
+            change (Callable[[Zone], Zone]): Function that takes a zone and returns the new one.
+
+        Returns:
+            Building: The changed copy.
+        """
         return dataclasses.replace(self, zones=tuple(change(zone) for zone in self.zones))
 
     def compute_air_changes(self, zone: Zone) -> float:
         """Computes the air changes per hour that a blower door would measure in a zone at 50 Pa.
 
-        Without a test they are estimated from the age and size of the house.
+        Without a blower door test, the age and size of the house give an estimate.
+
+        Args:
+            zone (Zone): One of the zones, whose size matters if there was no blower door test.
+
+        Returns:
+            float: Air changes per hour, after any sealing of leaks.
+
+        Raises:
+            ValueError: Neither the result of a blower door test nor the year of construction is known.
         """
         air_changes = self.air_changes_at_50_pa
         if air_changes is None:
@@ -450,13 +527,13 @@ def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: floa
     between 0.64 and 1.56 times the estimate, so a blower door test is far better.
 
     Args:
-        year_built: Year of construction.
-        floor_area_ft2: Heated floor area.
-        height_ft: Height from the lowest floor to the highest ceiling.
-        volume_ft3: Volume of the rooms.
+        year_built (int): Year of construction.
+        floor_area_ft2 (float): Heated floor area.
+        height_ft (float): Height from the lowest floor to the highest ceiling.
+        volume_ft3 (float): Volume of the rooms.
 
     Returns:
-        Air changes per hour at a pressure difference of 50 Pa.
+        float: Air changes per hour at a pressure difference of 50 Pa.
     """
     starts_and_effects = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
     age_effect = next(effect for start, effect in starts_and_effects if year_built >= start)
