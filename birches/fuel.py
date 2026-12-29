@@ -12,8 +12,10 @@ import dataclasses
 
 import numpy as np
 
+from birches.common import psychrometrics
 from birches.common.checks import check_positive
-from birches.heater import EnergySource
+from birches.common.units import ATMOSPHERE_PSI
+from birches.heater import RATING_ROOM_TEMP_F, EnergySource
 
 # Average heat capacities between room and flue temperature, and latent heat of water at 77 F, in Btu per lb-mol.
 # From the NIST Chemistry WebBook, https://webbook.nist.gov/chemistry/.
@@ -25,12 +27,8 @@ _WATER_LATENT_HEAT = 18_917
 
 # Nitrogen and argon per mol of oxygen in air.
 _NITROGEN_PER_OXYGEN = 3.773
-_ATMOSPHERE_PSI = 14.696
-
-# Magnus formula for the vapor pressure of water, converted to psi and F.
-_MAGNUS_PRESSURE_PSI = 0.08861
-_MAGNUS_EXPONENT = 17.625
-_MAGNUS_TEMP_F = 437.47
+# ASSUMED: relative humidity of the air that the burner takes in, in winter.
+_ROOM_HUMIDITY = 0.35
 
 
 @dataclasses.dataclass(frozen=True)
@@ -65,13 +63,6 @@ BTU_PER_GALLON_OIL = 138_500
 BTU_PER_GALLON_PROPANE = 91_452
 
 
-def _compute_saturation_pressure(temp_f) -> np.ndarray:
-    """Computes the vapor pressure of water in psi with the Magnus formula."""
-    temp_f = np.asarray(temp_f, dtype=float)
-    above_freezing_f = temp_f - 32
-    return _MAGNUS_PRESSURE_PSI * np.exp(_MAGNUS_EXPONENT * above_freezing_f / (above_freezing_f + _MAGNUS_TEMP_F))
-
-
 def _compute_flue_moles(fuel: Fuel, oxygen_fraction, room_temp_f, room_humidity) -> tuple:
     """Computes oxygen, nitrogen, water from combustion and water from the air, in mol per mol of fuel."""
     oxygen_fraction = np.asarray(oxygen_fraction, dtype=float)
@@ -84,12 +75,14 @@ def _compute_flue_moles(fuel: Fuel, oxygen_fraction, room_temp_f, room_humidity)
         / (1 - oxygen_fraction * (1 + _NITROGEN_PER_OXYGEN))
     )
     oxygen_supplied = oxygen_needed + oxygen_left
-    vapor_fraction = room_humidity * _compute_saturation_pressure(room_temp_f) / _ATMOSPHERE_PSI
+    vapor_fraction = room_humidity * psychrometrics.compute_saturation_pressure(room_temp_f) / ATMOSPHERE_PSI
     air_water = vapor_fraction * (1 + _NITROGEN_PER_OXYGEN) * oxygen_supplied
     return oxygen_left, _NITROGEN_PER_OXYGEN * oxygen_supplied, fuel.hydrogen / 2, air_water
 
 
-def compute_dew_point(fuel: Fuel, oxygen_fraction, room_temp_f=70.0, room_humidity=0.35) -> np.ndarray:
+def compute_dew_point(
+    fuel: Fuel, oxygen_fraction, room_temp_f=RATING_ROOM_TEMP_F, room_humidity=_ROOM_HUMIDITY
+) -> np.ndarray:
     """Computes the temperature in F below which water condenses from the flue gas.
 
     Args:
@@ -106,12 +99,13 @@ def compute_dew_point(fuel: Fuel, oxygen_fraction, room_temp_f=70.0, room_humidi
     """
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)
     water = fuel_water + air_water
-    pressure_psi = _ATMOSPHERE_PSI * water / (water + fuel.carbon + oxygen + nitrogen)
-    exponent = np.log(pressure_psi / _MAGNUS_PRESSURE_PSI)
-    return 32 + _MAGNUS_TEMP_F * exponent / (_MAGNUS_EXPONENT - exponent)
+    vapor_share = water / (water + fuel.carbon + oxygen + nitrogen)
+    return psychrometrics.compute_dew_point(ATMOSPHERE_PSI * vapor_share)
 
 
-def compute_flue_loss(fuel: Fuel, flue_temp_f, oxygen_fraction, room_temp_f=70.0, room_humidity=0.35) -> np.ndarray:
+def compute_flue_loss(
+    fuel: Fuel, flue_temp_f, oxygen_fraction, room_temp_f=RATING_ROOM_TEMP_F, room_humidity=_ROOM_HUMIDITY
+) -> np.ndarray:
     """Computes the fraction of the fuel's energy that leaves with the flue gas.
 
     Gas below its dew point is assumed to be saturated, with the rest of its water condensed.
@@ -137,8 +131,8 @@ def compute_flue_loss(fuel: Fuel, flue_temp_f, oxygen_fraction, room_temp_f=70.0
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)
     dry_gas = fuel.carbon + oxygen + nitrogen
     # Above 195 F the gas is always far from saturated.
-    saturation_psi = _compute_saturation_pressure(np.minimum(flue_temp_f, 195.0))
-    vapor = np.minimum(fuel_water + air_water, dry_gas * saturation_psi / (_ATMOSPHERE_PSI - saturation_psi))
+    saturation_psi = psychrometrics.compute_saturation_pressure(np.minimum(flue_temp_f, 195.0))
+    vapor = np.minimum(fuel_water + air_water, dry_gas * saturation_psi / (ATMOSPHERE_PSI - saturation_psi))
     capacity = (
         fuel.carbon * _CARBON_DIOXIDE_CAPACITY
         + oxygen * _OXYGEN_CAPACITY

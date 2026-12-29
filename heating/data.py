@@ -10,6 +10,7 @@ of Meteostat. Temperatures are converted to F and wind to mph on loading.
 import numpy as np
 import pandas as pd
 
+from birches.common.units import celsius_to_fahrenheit
 from heating.settings import HOUSE_DIR
 
 TZ = "America/New_York"
@@ -61,7 +62,7 @@ def load_weather() -> pd.DataFrame:
     m = pd.concat(_read_files("weather*.csv", parse_dates=["time"])).set_index("time")
     m = m.tz_localize("UTC")
     m = m[~m.index.duplicated()].sort_index()
-    m["temp"] = m["temp"] * 1.8 + 32
+    m["temp"] = celsius_to_fahrenheit(m["temp"])
     m["wspd"] = m["wspd"] / KM_PER_MILE
     m["cloud"] = m["cldc"].clip(0, 8) / 8
     return m[["temp", "wspd", "rhum", "cloud"]]

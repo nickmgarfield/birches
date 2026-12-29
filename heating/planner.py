@@ -24,11 +24,11 @@ from typing import NamedTuple
 import numpy as np
 from scipy.optimize import linprog
 
+from birches.common.units import BTU_PER_MMBTU
 from heating.costs import CostTable, build_cost_tables
 from heating.house import Day, House
 from heating.settings import Settings, Stove
 
-BTU_PER_MMBTU = 1e6
 # Heat below which a heat pump counts as off.
 OFF_BTU_PER_H = 170.0
 # The solver works in thousands of Btu, because its tolerances suit numbers near 1.

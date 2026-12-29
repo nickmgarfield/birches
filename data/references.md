@@ -105,14 +105,15 @@ converted to US units. Below, "digitized" marks those that were read off a figur
 46. Peavy, B., Burch, D., Powell, F., and Hunt, C. (1975). *Comparison of measured and computer-predicted thermal performance of a four bedroom wood-frame townhouse*. National Bureau of Standards, Building Science Series 57. https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience57.pdf. Double windows in `birches/house/building.py`.
 47. Chan, W., Joh, I., and Sherman, M. (2012). *Analysis of Air Leakage Measurements from Residential Diagnostics Database*. Lawrence Berkeley National Laboratory, LBNL-5967E. https://doi.org/10.2172/1163524. Air leakage by age of the house, in `birches/house/building.py`.
 48. Blonsky, M., Maguire, J., McKenna, K., Cutler, D., Balamurugan, S. P., and Jin, X. (2021). OCHRE: The Object-oriented, Controllable, High-resolution Residential Energy Model for Dynamic Integration Studies. *Applied Energy* 290, 116732. https://doi.org/10.1016/j.apenergy.2021.116732. The simulator behind `birches/house/`.
+49. Alduchov, O., and Eskridge, R. (1996). Improved Magnus Form Approximation of Saturation Vapor Pressure. *Journal of Applied Meteorology* 35(4), 601–609. https://doi.org/10.1175/1520-0450(1996)035<0601:IMFAOS>2.0.CO;2. Humid air and flue gas, in `birches/common/psychrometrics.py`.
 
 ## Values in the code: greenhouse gases
 
 These are in `birches/emissions.py`. [emissions-model](../docs/emissions-model.md) explains how they are used.
 
-49. Environmental Protection Agency (2025). *Emission Factors for Greenhouse Gas Inventories*. https://www.epa.gov/system/files/documents/2025-01/ghg-emission-factors-hub-2025.pdf
-50. Environmental Protection Agency (2024). *Inventory of US Greenhouse Gas Emissions and Sinks: 1990–2022*, Annex 3, Table A-66. https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-annex-3-additional-source-or-sink-categories-part-a.pdf
-51. Intergovernmental Panel on Climate Change (2019). *2019 Refinement to the 2006 IPCC Guidelines for National Greenhouse Gas Inventories*, volume 2, chapter 2, Stationary Combustion. https://www.ipcc-nggip.iges.or.jp/public/2019rf/pdf/2_Volume2/19R_V2_2_Ch02_Stationary_Combustion.pdf
-52. Searchinger, T. et al. (2009). Fixing a Critical Climate Accounting Error. *Science* 326, 527–528. https://doi.org/10.1126/science.1178797
-53. Cherubini, F., Peters, G., Berntsen, T., Strømman, A., and Hertwich, E. (2011). CO₂ emissions from biomass combustion for bioenergy: atmospheric decay and contribution to global warming. *GCB Bioenergy* 3(5), 413–426. https://doi.org/10.1111/j.1757-1707.2011.01102.x
-54. Manomet Center for Conservation Sciences (2010). *Biomass Sustainability and Carbon Policy Study*. Report to the Massachusetts Department of Energy Resources. https://www.manomet.org/wp-content/uploads/old-files/Manomet_Biomass_Report_Full_June2010.pdf
+50. Environmental Protection Agency (2025). *Emission Factors for Greenhouse Gas Inventories*. https://www.epa.gov/system/files/documents/2025-01/ghg-emission-factors-hub-2025.pdf
+51. Environmental Protection Agency (2024). *Inventory of US Greenhouse Gas Emissions and Sinks: 1990–2022*, Annex 3, Table A-66. https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-annex-3-additional-source-or-sink-categories-part-a.pdf
+52. Intergovernmental Panel on Climate Change (2019). *2019 Refinement to the 2006 IPCC Guidelines for National Greenhouse Gas Inventories*, volume 2, chapter 2, Stationary Combustion. https://www.ipcc-nggip.iges.or.jp/public/2019rf/pdf/2_Volume2/19R_V2_2_Ch02_Stationary_Combustion.pdf
+53. Searchinger, T. et al. (2009). Fixing a Critical Climate Accounting Error. *Science* 326, 527–528. https://doi.org/10.1126/science.1178797
+54. Cherubini, F., Peters, G., Berntsen, T., Strømman, A., and Hertwich, E. (2011). CO₂ emissions from biomass combustion for bioenergy: atmospheric decay and contribution to global warming. *GCB Bioenergy* 3(5), 413–426. https://doi.org/10.1111/j.1757-1707.2011.01102.x
+55. Manomet Center for Conservation Sciences (2010). *Biomass Sustainability and Carbon Policy Study*. Report to the Massachusetts Department of Energy Resources. https://www.manomet.org/wp-content/uploads/old-files/Manomet_Biomass_Report_Full_June2010.pdf

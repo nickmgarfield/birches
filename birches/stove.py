@@ -26,6 +26,7 @@ import numpy as np
 from scipy import optimize
 
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.units import FAHRENHEIT_TO_RANKINE
 from birches.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
@@ -49,7 +50,6 @@ _SURFACE_EMISSIVITY = 0.9
 _STEFAN_BOLTZMANN_BTU_PER_H_PER_FT2_R4 = 1.714e-9
 # Natural convection from large surfaces, Btu/h per ft2 = coefficient * (temperature difference in F) ** (4/3).
 _CONVECTION_COEFFICIENT = 0.217
-_FAHRENHEIT_TO_RANKINE = 459.67
 
 
 class StoveType(enum.Enum):
@@ -240,6 +240,11 @@ CHIMNEY_LOSS_AIR_OPEN_BTU = 14_300
 CHIMNEY_LOSS_AIR_CLOSED_BTU = 8_200
 
 
+def _compute_flue_water(wood_moisture) -> np.ndarray:
+    """Computes the water in the flue gas in lb per lb of dry wood: that in the wood and that from its hydrogen."""
+    return WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
+
+
 def compute_latent_loss(wood_moisture) -> np.ndarray:
     """Computes the share of the wood's energy that leaves as water vapor.
 
@@ -249,8 +254,7 @@ def compute_latent_loss(wood_moisture) -> np.ndarray:
     Returns:
         np.ndarray: The loss as a fraction of the higher heating value.
     """
-    water_lb_per_lb = WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
-    return water_lb_per_lb * _LATENT_HEAT_BTU_PER_LB / WOOD_HEATING_VALUE_BTU_PER_LB
+    return _compute_flue_water(wood_moisture) * _LATENT_HEAT_BTU_PER_LB / WOOD_HEATING_VALUE_BTU_PER_LB
 
 
 def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moisture) -> np.ndarray:
@@ -264,10 +268,9 @@ def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moist
     Returns:
         np.ndarray: Heat capacity flow in Btu/h per F.
     """
-    water_lb_per_lb = WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
     return (
         flue_flow_lb_per_h * _DRY_FLUE_GAS_CAPACITY_BTU_PER_LB_F
-        + dry_burn_rate_lb_per_h * water_lb_per_lb * _WATER_VAPOR_CAPACITY_BTU_PER_LB_F
+        + dry_burn_rate_lb_per_h * _compute_flue_water(wood_moisture) * _WATER_VAPOR_CAPACITY_BTU_PER_LB_F
     )
 
 
@@ -293,7 +296,7 @@ def compute_surface_heat_flux(surface_temp_f, room_temp_f=RATING_ROOM_TEMP_F) ->
     Returns:
         np.ndarray: Heat per area, in Btu/h per ft2.
     """
-    surface_r = np.asarray(surface_temp_f, dtype=float) + _FAHRENHEIT_TO_RANKINE
-    room_r = np.asarray(room_temp_f, dtype=float) + _FAHRENHEIT_TO_RANKINE
+    surface_r = np.asarray(surface_temp_f, dtype=float) + FAHRENHEIT_TO_RANKINE
+    room_r = np.asarray(room_temp_f, dtype=float) + FAHRENHEIT_TO_RANKINE
     radiation = _SURFACE_EMISSIVITY * _STEFAN_BOLTZMANN_BTU_PER_H_PER_FT2_R4 * (surface_r**4 - room_r**4)
     return radiation + _CONVECTION_COEFFICIENT * np.maximum(surface_r - room_r, 0.0) ** (4 / 3)

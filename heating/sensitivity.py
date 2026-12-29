@@ -16,13 +16,13 @@ import numpy as np
 import pandas as pd
 
 from birches.common.parallel import run_in_parallel
-from birches.common.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH, BTU_PER_MMBTU
 from birches.house import Building, UnlistedWindows, WallConstruction, WindowType, Zone
 from heating.costs import build_cost_tables
 from heating.data import TZ, features, load
 from heating.envelope import compute_zone_ua
 from heating.house import Day, House
-from heating.planner import BTU_PER_MMBTU, Planner, compute_wood_heat_price
+from heating.planner import Planner, compute_wood_heat_price
 from heating.settings import Settings
 
 FLOOR_AREAS_FT2 = (1000, 1500, 2000, 3000)

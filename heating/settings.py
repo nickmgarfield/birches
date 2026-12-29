@@ -40,6 +40,7 @@ from birches import (
     WoodStove,
 )
 from birches.common import records
+from birches.common.units import BTU_PER_MMBTU
 from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
 from birches.stove import (
     CERTIFIED_HOME_FACTOR,
@@ -60,7 +61,6 @@ def _find_house_dir() -> pathlib.Path:
 HOUSE_DIR = _find_house_dir()
 DEFAULT_PATH = HOUSE_DIR / "house.toml"
 WINTER_MONTHS = (11, 12, 1, 2, 3, 4)
-_BTU_PER_MMBTU = 1e6
 
 
 class System(enum.Enum):
@@ -171,7 +171,7 @@ class Prices:
         Returns:
             float: Cost in dollars.
         """
-        return wood_btu / _BTU_PER_MMBTU / self.wood_mmbtu * self.wood_cord
+        return wood_btu / BTU_PER_MMBTU / self.wood_mmbtu * self.wood_cord
 
     def compute_running_cost(self, source: EnergySource, point: OperatingPoint, month: int) -> np.ndarray:
         """Computes the cost of running a heater.

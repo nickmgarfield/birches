@@ -12,12 +12,10 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+from birches.common.units import M2_PER_FT2, M_PER_FT, W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F
 from birches.house.building import WINDOW_U_VALUES, FoundationType, OpeningType, Side, WindowType, Zone
 from birches.house.ochre_loader import envelope_utils, load_csv
 
-_M_PER_FT = 0.3048
-_M2_PER_FT2 = _M_PER_FT**2
-_U_METRIC_PER_US = 5.678
 _AZIMUTHS = {Side.NORTH: 0, Side.EAST: 90, Side.SOUTH: 180, Side.WEST: 270}
 
 # Solar heat gain of usual wood windows, and what curtains and shades let through, as OCHRE's example houses assume.
@@ -132,7 +130,7 @@ def _load_layers(boundary: str, construction: str = "", finish: str = "", insula
     (kind,) = chosen["Boundary Type"]
     rows = materials[(materials["Boundary Name"] == boundary) & (materials["Boundary Type"] == kind)]
     return tuple(
-        _Layer(resistance * _U_METRIC_PER_US, capacity)
+        _Layer(resistance * W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F, capacity)
         for resistance, capacity in zip(rows[_RESISTANCE], rows[_CAPACITY], strict=True)
     )
 
@@ -159,7 +157,7 @@ def write_library(surfaces: dict[str, dict], folder: pathlib.Path) -> dict[str, 
         {
             "Boundary Name": [name for name, _ in layers],
             "Boundary Type": "custom",
-            _RESISTANCE: [layer.insulation_r / _U_METRIC_PER_US for _, layer in layers],
+            _RESISTANCE: [layer.insulation_r / W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F for _, layer in layers],
             _CAPACITY: [layer.capacity_kj_per_m2_k for _, layer in layers],
         }
     )
@@ -168,7 +166,7 @@ def write_library(surfaces: dict[str, dict], folder: pathlib.Path) -> dict[str, 
         {
             "Boundary Name": totals["Boundary Name"],
             "Boundary Type": "custom",
-            "Assembly R Value": totals[_RESISTANCE] * _U_METRIC_PER_US,
+            "Assembly R Value": totals[_RESISTANCE] * W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F,
         }
     )
     files = {"boundary_types_file": assemblies, "materials_file": materials}
@@ -178,7 +176,7 @@ def write_library(surfaces: dict[str, dict], folder: pathlib.Path) -> dict[str, 
 
 
 def _describe_surface(areas_ft2, azimuths=None, **properties) -> dict:
-    surface = {"Area (m^2)": [area * _M2_PER_FT2 for area in areas_ft2]}
+    surface = {"Area (m^2)": [area * M2_PER_FT2 for area in areas_ft2]}
     if azimuths is not None:
         surface["Azimuth (deg)"] = list(azimuths)
     names = {
@@ -252,7 +250,7 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
         surfaces["Window"] = describe(
             used.values(),
             [_AZIMUTHS[side] for side in used],
-            u_value=u_value * _U_METRIC_PER_US,
+            u_value=u_value * W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F,
             solar_heat_gain=solar_heat_gain,
             shading=_SHADING,
         )
@@ -300,11 +298,11 @@ def create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
     foundation = zone.foundation
     width_ft = min(zone.width_ft, zone.length_ft)
     attic_height_ft = width_ft / 2 * math.tan(math.radians(_ROOF_PITCH_DEG))
-    footprint_m2 = zone.footprint_ft2 * _M2_PER_FT2
+    footprint_m2 = zone.footprint_ft2 * M2_PER_FT2
     construction = {
-        "Conditioned Volume (m^3)": zone.volume_ft3 * _M_PER_FT**3,
-        "Indoor Floor Area (m^2)": zone.floor_area_ft2 * _M2_PER_FT2,
-        "Ceiling Height (m)": zone.ceiling_height_ft * _M_PER_FT,
+        "Conditioned Volume (m^3)": zone.volume_ft3 * M_PER_FT**3,
+        "Indoor Floor Area (m^2)": zone.floor_area_ft2 * M2_PER_FT2,
+        "Ceiling Height (m)": zone.ceiling_height_ft * M_PER_FT,
         "Indoor Floors": zone.stories,
         # OCHRE spreads the leaks of a house on a vented crawlspace differently.
         "Foundation Type": "Crawlspace" if foundation.kind is FoundationType.VENTED_CRAWLSPACE else None,
@@ -317,19 +315,17 @@ def create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
         },
         "Attic": {
             "Zone Area (m^2)": footprint_m2,
-            "Volume (m^3)": footprint_m2 * attic_height_ft * _M_PER_FT / 2,
+            "Volume (m^3)": footprint_m2 * attic_height_ft * M_PER_FT / 2,
             "Infiltration Method": "ELA",
             "ELA (cm^2)": _ATTIC_VENT_SHARE * footprint_m2 * 1e4,
-            **envelope_utils.calculate_ela_coefficients(
-                "Attic", attic_height_ft * _M_PER_FT, zone.height_ft * _M_PER_FT
-            ),
+            **envelope_utils.calculate_ela_coefficients("Attic", attic_height_ft * M_PER_FT, zone.height_ft * M_PER_FT),
         },
     }
     if foundation.kind is not FoundationType.SLAB:
         spaces["Foundation"] = {
             "Zone Type": _FOUNDATION_NAMES[foundation.kind],
             "Zone Area (m^2)": footprint_m2,
-            "Volume (m^3)": footprint_m2 * (foundation.floor_height_ft + foundation.depth_ft) * _M_PER_FT,
+            "Volume (m^3)": footprint_m2 * (foundation.floor_height_ft + foundation.depth_ft) * M_PER_FT,
             "Infiltration Method": "ACH",
             "Air Changes (1/hour)": _AIR_CHANGES_BELOW.get(foundation.kind, _USUAL_AIR_CHANGES_BELOW),
         }

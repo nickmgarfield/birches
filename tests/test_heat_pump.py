@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from birches.common.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import HeatPump, cycle, refrigerant
 from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
 from studies import calibrate_heat_pump, validate_heat_pump
@@ -128,7 +128,7 @@ def test_solver_converges_for_unusual_units_and_weather():
 @pytest.mark.parametrize("load_btu_per_h", [2_700, 6_800, np.inf])
 def test_cop_stays_below_the_carnot_limit(load_btu_per_h):
     outdoor_temps_f = np.linspace(-13, 59, 81)
-    carnot_cop = (70 + 459.67) / (70 - outdoor_temps_f)
+    carnot_cop = (70 + FAHRENHEIT_TO_RANKINE) / (70 - outdoor_temps_f)
     assert np.all(FROST_FREE_HEAT_PUMP.compute_cop(outdoor_temps_f, load_btu_per_h) < carnot_cop)
 
 

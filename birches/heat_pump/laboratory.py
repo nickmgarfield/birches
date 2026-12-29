@@ -31,7 +31,7 @@ from birches.common.checks import (
     check_positive,
     warn_of_poor_fit,
 )
-from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import cycle
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
@@ -93,7 +93,6 @@ _MAX_FIT_EVALUATIONS = 100
 # The most heat that is considered, over nominal heat. Typical units reach 1.6 in hot weather.
 _MAX_HEAT_FRACTION = 3.0
 _HEAT_BISECTION_STEPS = 22
-_FAHRENHEIT_TO_RANKINE = 459.67
 
 
 @dataclasses.dataclass(frozen=True)
@@ -461,7 +460,7 @@ class HeatPump:
         check_positive(cop=cop)
         self._check_heat(heat_btu_per_h=heat_btu_per_h)
         # Carnot's limit between the two air temperatures, which no machine can pass.
-        if np.any(cop * (room_temp_f - outdoor_temp_f) >= room_temp_f + _FAHRENHEIT_TO_RANKINE):
+        if np.any(cop * (room_temp_f - outdoor_temp_f) >= room_temp_f + FAHRENHEIT_TO_RANKINE):
             raise ValueError(
                 "A COP is higher than physics allows at its temperatures. Check that it is not a percentage."
             )

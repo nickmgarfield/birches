@@ -29,6 +29,7 @@ import tomli_w
 
 from birches.common import records
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.units import CFM_PER_M3_PER_S, M2_PER_FT2, M_PER_FT
 
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0
@@ -36,8 +37,20 @@ _FLOOR_THICKNESS_FT = 1.0
 # Years that a house may have been built in. Others are typing errors.
 _EARLIEST_YEAR, _LATEST_YEAR = 1600, 2100
 
-_FT_PER_M = 3.28084
-_CFM_PER_M3_PER_S = 2118.88
+# Regression of the logarithm of normalized leakage in 134,000 homes (LBNL-5967E, https://doi.org/10.2172/1163524). The
+# age effects belong to houses built since the year given, in a cold and humid climate.
+_AGE_LEAKAGE_EFFECTS = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
+_AREA_LEAKAGE_EFFECT_PER_M2 = -0.00208
+_HEIGHT_LEAKAGE_EFFECT_PER_M = 0.0638
+# Normalized leakage is 1,000 times the leakage area over the floor area, times the height over that of one story raised
+# to this power.
+_NORMALIZED_STORY_M = 2.5
+_NORMALIZED_HEIGHT_EXPONENT = 0.3
+# The leakage area is that of a hole with the same flow at the lower pressure. Flow grows with pressure to this power.
+_LEAK_AREA_PRESSURE_PA = 4
+_BLOWER_DOOR_PRESSURE_PA = 50
+_LEAK_FLOW_EXPONENT = 0.65
+_AIR_DENSITY_KG_PER_M3 = 1.2
 
 
 class Side(enum.Enum):
@@ -530,11 +543,12 @@ def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: floa
     Returns:
         float: Air changes per hour at a pressure difference of 50 Pa.
     """
-    starts_and_effects = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
-    age_effect = next(effect for start, effect in starts_and_effects if year_built >= start)
-    height_m, area_m2 = height_ft / _FT_PER_M, floor_area_ft2 / _FT_PER_M**2
-    normalized_leakage = math.exp(age_effect - 0.00208 * area_m2 + 0.0638 * height_m)
-    leak_m2 = normalized_leakage * area_m2 / 1000 / (height_m / 2.5) ** 0.3
-    # The leakage area is defined by the flow at 4 Pa, which grows with pressure to the power of 0.65.
-    flow_m3_per_s = leak_m2 * math.sqrt(2 * 4 / 1.2) * (50 / 4) ** 0.65
-    return 60 * flow_m3_per_s * _CFM_PER_M3_PER_S / volume_ft3
+    age_effect = next(effect for start, effect in _AGE_LEAKAGE_EFFECTS if year_built >= start)
+    height_m, area_m2 = height_ft * M_PER_FT, floor_area_ft2 * M2_PER_FT2
+    normalized_leakage = math.exp(
+        age_effect + _AREA_LEAKAGE_EFFECT_PER_M2 * area_m2 + _HEIGHT_LEAKAGE_EFFECT_PER_M * height_m
+    )
+    leak_m2 = normalized_leakage * area_m2 / 1000 / (height_m / _NORMALIZED_STORY_M) ** _NORMALIZED_HEIGHT_EXPONENT
+    speed_m_per_s = math.sqrt(2 * _LEAK_AREA_PRESSURE_PA / _AIR_DENSITY_KG_PER_M3)
+    flow_m3_per_s = leak_m2 * speed_m_per_s * (_BLOWER_DOOR_PRESSURE_PA / _LEAK_AREA_PRESSURE_PA) ** _LEAK_FLOW_EXPONENT
+    return 60 * flow_m3_per_s * CFM_PER_M3_PER_S / volume_ft3

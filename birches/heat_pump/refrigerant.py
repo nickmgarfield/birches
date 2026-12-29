@@ -11,13 +11,14 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.common.units import PA_PER_PSI, fahrenheit_to_kelvin
+
 SUPERHEAT_F = 9.0
 SUBCOOLING_F = 9.0
 EVAPORATING_RANGE_F = (-67.0, 77.0)
 CONDENSING_RANGE_F = (50.0, 154.0)
 
 # CoolProp works in SI units.
-_PA_PER_PSI = 6894.76
 _J_PER_KG_PER_BTU_PER_LB = 2326.0
 _KG_PER_M3_PER_LB_PER_FT3 = 16.0185
 
@@ -134,10 +135,6 @@ def _work_polynomial_terms(evaporating_temp_f, condensing_temp_f):
     return np.stack(terms, axis=-1)
 
 
-def _fahrenheit_to_kelvin(temp_f):
-    return (temp_f + 459.67) / 1.8
-
-
 def compute_exact_density(temp_f, pressure_psi):
     """Computes the density of vapor with CoolProp.
 
@@ -151,7 +148,7 @@ def compute_exact_density(temp_f, pressure_psi):
     from CoolProp import CoolProp
 
     density = CoolProp.PropsSI(
-        "D", "T", _fahrenheit_to_kelvin(np.asarray(temp_f)), "P", np.asarray(pressure_psi) * _PA_PER_PSI, "R410A"
+        "D", "T", fahrenheit_to_kelvin(np.asarray(temp_f)), "P", np.asarray(pressure_psi) * PA_PER_PSI, "R410A"
     )
     return density / _KG_PER_M3_PER_LB_PER_FT3
 
@@ -170,12 +167,12 @@ def compute_exact_properties() -> PropertyTable:
 
     evaporating_temps_f = np.linspace(*EVAPORATING_RANGE_F, 41)
     condensing_temps_f = np.linspace(*CONDENSING_RANGE_F, 30)
-    evaporating_temps_k = _fahrenheit_to_kelvin(evaporating_temps_f)
-    condensing_temps_k = _fahrenheit_to_kelvin(condensing_temps_f)
+    evaporating_temps_k = fahrenheit_to_kelvin(evaporating_temps_f)
+    condensing_temps_k = fahrenheit_to_kelvin(condensing_temps_f)
 
     evaporating_pressures = get("P", "T", evaporating_temps_k, "Q", 1)
     condensing_pressures = get("P", "T", condensing_temps_k, "Q", 0)
-    suction_state = ("P", evaporating_pressures, "T", _fahrenheit_to_kelvin(evaporating_temps_f + SUPERHEAT_F))
+    suction_state = ("P", evaporating_pressures, "T", fahrenheit_to_kelvin(evaporating_temps_f + SUPERHEAT_F))
     suction_enthalpies = get("H", *suction_state)
     discharge_enthalpies = np.array(
         [
@@ -186,11 +183,11 @@ def compute_exact_properties() -> PropertyTable:
     return PropertyTable(
         evaporating_temps_f=evaporating_temps_f,
         condensing_temps_f=condensing_temps_f,
-        evaporating_pressures=evaporating_pressures / _PA_PER_PSI,
-        condensing_pressures=condensing_pressures / _PA_PER_PSI,
+        evaporating_pressures=evaporating_pressures / PA_PER_PSI,
+        condensing_pressures=condensing_pressures / PA_PER_PSI,
         suction_enthalpies=suction_enthalpies / _J_PER_KG_PER_BTU_PER_LB,
         liquid_enthalpies=get(
-            "H", "P", condensing_pressures, "T", _fahrenheit_to_kelvin(condensing_temps_f - SUBCOOLING_F)
+            "H", "P", condensing_pressures, "T", fahrenheit_to_kelvin(condensing_temps_f - SUBCOOLING_F)
         )
         / _J_PER_KG_PER_BTU_PER_LB,
         suction_densities=get("D", *suction_state) / _KG_PER_M3_PER_LB_PER_FT3,

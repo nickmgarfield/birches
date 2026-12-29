@@ -12,10 +12,26 @@ import numpy as np
 import pandas as pd
 import pvlib
 
+from birches.common import psychrometrics
+from birches.common.units import (
+    ATMOSPHERE_PSI,
+    CELSIUS_TO_KELVIN,
+    M_PER_S_PER_MPH,
+    PA_PER_PSI,
+    celsius_to_fahrenheit,
+    fahrenheit_to_celsius,
+    fahrenheit_to_kelvin,
+)
+
 # Conditions of a typical winter day in Maine, for the steady heat loss.
 OUTDOOR_TEMP_F = 25.0
 WIND_MPH = 7.0
-_M_PER_S_PER_MPH = 0.44704
+
+_ATMOSPHERE_KPA = ATMOSPHERE_PSI * PA_PER_PSI / 1000
+# Mass of water vapor over that of as many molecules of dry air.
+_VAPOR_TO_AIR_MASS = 0.622
+# Bone-dry air has no dew point.
+_LEAST_VAPOR_PSI = 1 / PA_PER_PSI
 
 # Columns that Site.from_weather needs.
 WEATHER_COLUMNS = ("outdoor_temp_f", "wind_mph", "relative_humidity_percent", "cloud_share")
@@ -53,7 +69,7 @@ class Site(NamedTuple):
             Site: Weather in the form that OCHRE reads.
         """
         table = hours[list(WEATHER_COLUMNS)].interpolate(limit_direction="both")
-        temp_c = (table["outdoor_temp_f"] - 32) / 1.8
+        temp_c = fahrenheit_to_celsius(table["outdoor_temp_f"])
         sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
         sun.index = table.index
         clear = np.clip(910 * np.sin(np.radians(sun["apparent_elevation"])) - 30, 0, None)
@@ -64,25 +80,25 @@ class Site(NamedTuple):
             global_w = clear * (1 - 0.75 * table["cloud_share"] ** 3.4)
             split = pvlib.irradiance.erbs(global_w, sun["zenith"], table.index)
 
-        # Magnus formula for the pressure of water vapor.
-        vapor_pa = table["relative_humidity_percent"] / 100 * 610.94 * np.exp(17.625 * temp_c / (temp_c + 243.04))
-        ratio = np.log(vapor_pa.clip(lower=1) / 610.94)
-        dew_point_k = 243.04 * ratio / (17.625 - ratio) + 273.15
+        saturation_psi = psychrometrics.compute_saturation_pressure(table["outdoor_temp_f"])
+        vapor_psi = table["relative_humidity_percent"] / 100 * saturation_psi
+        dew_point_f = psychrometrics.compute_dew_point(np.maximum(vapor_psi, _LEAST_VAPOR_PSI))
         tenths = 10 * table["cloud_share"]
         cloudiness = 1 + 0.0224 * tenths - 0.0035 * tenths**2 + 0.00028 * tenths**3
-        emissivity = (0.787 + 0.764 * np.log(dew_point_k / 273.15)) * cloudiness
+        emissivity = (0.787 + 0.764 * np.log(fahrenheit_to_kelvin(dew_point_f) / CELSIUS_TO_KELVIN)) * cloudiness
 
         weather = pd.DataFrame(
             {
                 "Ambient Dry Bulb (C)": temp_c,
-                "Ambient Humidity Ratio (-)": 0.622 * vapor_pa / (101325 - vapor_pa),
-                "Ambient Pressure (kPa)": 101.325,
-                "Wind Speed (m/s)": table["wind_mph"] * _M_PER_S_PER_MPH,
-                "Sky Temperature (C)": emissivity.clip(upper=1) ** 0.25 * (temp_c + 273.15) - 273.15,
+                "Ambient Humidity Ratio (-)": _VAPOR_TO_AIR_MASS * vapor_psi / (ATMOSPHERE_PSI - vapor_psi),
+                "Ambient Pressure (kPa)": _ATMOSPHERE_KPA,
+                "Wind Speed (m/s)": table["wind_mph"] * M_PER_S_PER_MPH,
+                "Sky Temperature (C)": emissivity.clip(upper=1) ** 0.25 * (temp_c + CELSIUS_TO_KELVIN)
+                - CELSIUS_TO_KELVIN,
                 "GHI (W/m^2)": global_w,
                 "DNI (W/m^2)": split["dni"],
                 "DHI (W/m^2)": split["dhi"],
-                "Ground Temperature (C)": (_compute_ground_temp_f(table["outdoor_temp_f"]) - 32) / 1.8,
+                "Ground Temperature (C)": fahrenheit_to_celsius(_compute_ground_temp_f(table["outdoor_temp_f"])),
             }
         )
         return cls(weather, _create_location(weather, latitude, longitude))
@@ -99,17 +115,22 @@ class Site(NamedTuple):
         Returns:
             Site: Weather in the form that OCHRE reads.
         """
-        temp_c = (outdoor_temp_f - 32) / 1.8
+        temp_c = fahrenheit_to_celsius(outdoor_temp_f)
         values = {
             "Ambient Dry Bulb (C)": temp_c,
             "Ambient Humidity Ratio (-)": 0.002,
-            "Ambient Pressure (kPa)": 101.325,
-            "Wind Speed (m/s)": wind_mph * _M_PER_S_PER_MPH,
+            "Ambient Pressure (kPa)": _ATMOSPHERE_KPA,
+            "Wind Speed (m/s)": wind_mph * M_PER_S_PER_MPH,
             "Sky Temperature (C)": temp_c,
             "Ground Temperature (C)": temp_c,
         } | dict.fromkeys(SUN_COLUMNS, 0.0)
         weather = pd.DataFrame(values, index=pd.date_range("2025-01-01", periods=hour_count, freq="h", tz="UTC"))
         return cls(weather, _create_location(weather, 45.0, -70.0))
+
+    @property
+    def outdoor_temp_f(self) -> pd.Series:
+        """Outdoor temperature in each hour."""
+        return celsius_to_fahrenheit(self.weather["Ambient Dry Bulb (C)"])
 
 
 def _create_location(weather: pd.DataFrame, latitude: float, longitude: float) -> dict:

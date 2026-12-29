@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.units import W_PER_BTU_PER_H, celsius_to_fahrenheit, fahrenheit_to_celsius
 from birches.heater import Heater, OperatingPoint
 from birches.house.building import Building, FoundationType, Zone
 from birches.house.ochre_loader import Envelope, envelope_utils
@@ -41,7 +42,6 @@ HELD_ROOM_TEMP_F = 68.0
 # Hours that the heat of the season needs to settle in the walls, before a simulation can be trusted.
 WARMUP_H = 21 * 24
 
-_W_PER_BTU_PER_H = 0.293071
 # Hours in which run_until_steady steps toward the balance.
 SETTLING_STEPS = 12
 
@@ -102,7 +102,7 @@ class ZoneSimulation:
                 location=site.location,
                 schedule=weather,
                 initial_schedule=weather.iloc[0].to_dict(),
-                initial_temp_setpoint=(HELD_ROOM_TEMP_F - 32) / 1.8,
+                initial_temp_setpoint=fahrenheit_to_celsius(HELD_ROOM_TEMP_F),
                 start_time=weather.index[0].to_pydatetime(),
                 time_res=datetime.timedelta(hours=1),
                 duration=datetime.timedelta(hours=len(weather) - 1),
@@ -150,8 +150,8 @@ class ZoneSimulation:
         envelope, rooms = self._envelope, self._rooms
         envelope.update_inputs()
         inputs = envelope.inputs_init
-        radiant_w = stove_btu_per_h * radiant_share * _W_PER_BTU_PER_H
-        inputs[rooms.h_idx] += (gain_btu_per_h + stove_btu_per_h) * _W_PER_BTU_PER_H - radiant_w
+        radiant_w = stove_btu_per_h * radiant_share * W_PER_BTU_PER_H
+        inputs[rooms.h_idx] += (gain_btu_per_h + stove_btu_per_h) * W_PER_BTU_PER_H - radiant_w
         if radiant_w:
             # As OCHRE does for sunlight: each surface absorbs its share, and passes part of it on to the air.
             for surface in rooms.surfaces:
@@ -160,13 +160,13 @@ class ZoneSimulation:
                     inputs[surface.h_idx] += absorbed_w * surface.radiation_frac
                     absorbed_w *= 1 - surface.radiation_frac
                 inputs[rooms.h_idx] += absorbed_w
-        target_c = (setting_f - 32) / 1.8
+        target_c = fahrenheit_to_celsius(setting_f)
         if self._basement:
             shares = {rooms.h_idx: 1 - BASEMENT_HEAT_SHARE, self._basement.h_idx: BASEMENT_HEAT_SHARE}
             needed_w = envelope.solve_for_inputs(rooms.t_idx, list(shares), target_c, u_ratios=list(shares.values()))
         else:
             needed_w = envelope.solve_for_inputs(rooms.t_idx, [rooms.h_idx], target_c)
-        return max(0.0, float(needed_w) / _W_PER_BTU_PER_H)
+        return max(0.0, float(needed_w) / W_PER_BTU_PER_H)
 
     def end_hour(self, heat_btu_per_h: float) -> float:
         """Ends the hour with the given heat.
@@ -177,14 +177,14 @@ class ZoneSimulation:
         Returns:
             float: Temperature of the rooms at the end of the hour, in F.
         """
-        heat_w = heat_btu_per_h * _W_PER_BTU_PER_H
+        heat_w = heat_btu_per_h * W_PER_BTU_PER_H
         if self._basement:
             self._basement.hvac_sens_gain = BASEMENT_HEAT_SHARE * heat_w
             heat_w *= 1 - BASEMENT_HEAT_SHARE
         self._rooms.hvac_sens_gain = heat_w
         self._envelope.update_model()
         self._envelope.update_results()
-        self.room_temp_f = float(self._rooms.temperature) * 1.8 + 32
+        self.room_temp_f = celsius_to_fahrenheit(float(self._rooms.temperature))
         return self.room_temp_f
 
     def run_hour(
@@ -236,7 +236,7 @@ class ZoneSimulation:
         heat = 0.0
         for _ in range(SETTLING_STEPS):
             heat = self.run_hour()
-            target = np.append(envelope.B @ envelope.inputs, (HELD_ROOM_TEMP_F - 32) / 1.8)
+            target = np.append(envelope.B @ envelope.inputs, fahrenheit_to_celsius(HELD_ROOM_TEMP_F))
             # Halfway, because the attic of a wide house without insulation would otherwise swing ever more.
             envelope.next_states = (envelope.states + np.linalg.solve(system, target)[:count]) / 2
             envelope.next_outputs = envelope.C @ envelope.next_states + envelope.D @ envelope.inputs
@@ -251,7 +251,7 @@ class ZoneSimulation:
         Returns:
             float: Heat loss in Btu/h.
         """
-        return -float(self._rooms.inf_heat) / _W_PER_BTU_PER_H
+        return -float(self._rooms.inf_heat) / W_PER_BTU_PER_H
 
     def compute_conduction(self) -> dict[str, float]:
         """Computes the heat that flows from the rooms into the inner layers of each surface.
@@ -266,7 +266,7 @@ class ZoneSimulation:
                 inner, outer = surface.all_nodes[-1], surface.all_nodes[-2]
                 if (outer, inner) in surface.resistors:
                     heat_w = (states[f"T_{inner}"] - states[f"T_{outer}"]) / surface.resistors[(outer, inner)]
-                    flows[surface.name] = float(heat_w) / _W_PER_BTU_PER_H
+                    flows[surface.name] = float(heat_w) / W_PER_BTU_PER_H
         return flows
 
 
@@ -338,7 +338,7 @@ class HouseSimulation:
             ZoneSimulation(zone, building.compute_air_changes(zone), site, start, end) for zone in building.zones
         ]
         self.index = self._zones[0].index
-        self._outdoor_temp_f = site.weather.loc[start:end, "Ambient Dry Bulb (C)"].to_numpy() * 1.8 + 32
+        self._outdoor_temp_f = site.outdoor_temp_f.loc[start:end].to_numpy()
         self._heaters = heaters
         self._hour = 0
 
