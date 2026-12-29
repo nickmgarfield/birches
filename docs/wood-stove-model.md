@@ -12,11 +12,11 @@ These numbers come from 73 laboratory tests, the certification report of a moder
 
 ## Introduction
 
-Heating cost calculators give each kind of system a single efficiency [7]. For [oil boilers](oil-boiler-model.md) and [heat pumps](installed-heat-pump-model.md) that shortcut goes wrong, because both do much worse under conditions that homes see all the time.
+Wood is a common way to heat in the Northeast. About one household in 11 in Maine heats mainly with it [11], and about one New England home in six burns at least some [12]. To weigh a stove against a boiler or a heat pump, those households need to know how much of the energy in a cord reaches the room.
 
-A stove could have the same problem. It loses energy up the flue as unburned smoke, as water vapor and as hot gas [1, 2], and the size of the fire changes the balance between them. Damped down for the night, a stove smolders, which the Environmental Protection Agency (EPA) calls neither safe nor efficient [8]. With the air wide open, it sends hot gas up the chimney. The wood may also hold more water than the 20% that the EPA advises as a limit [8].
+Heating cost calculators answer with a single efficiency for each kind of system [7]. For [oil boilers](oil-boiler-model.md) and [heat pumps](installed-heat-pump-model.md) that shortcut goes wrong, because both do much worse under conditions that homes see all the time. There is reason to suspect the same of a stove. It loses energy up the flue as unburned smoke, as water vapor and as hot gas [1, 2], and the balance between them changes with the fire. Damped down for the night, a stove smolders, which the Environmental Protection Agency (EPA) calls neither safe nor efficient [8]. With the air wide open, it sends hot gas up the chimney instead. The wood may also hold more water than the 20% that the EPA advises as a limit [8].
 
-Laboratories have measured these losses since the 1980s [1, 2], and one study followed stoves through winter weeks in occupied homes [4]. The model here was fitted to one of the laboratory studies and then checked against the others.
+This paper asks whether one efficiency is good enough for a stove after all. Laboratories have measured each of these losses since the 1980s [1, 2], and one study followed stoves through winter weeks in occupied homes [4]. The model described here was fitted to one of the laboratory studies and then checked against the others. It shows that a slow fire loses about as much in smoke as a fast one loses in hot gas, so one efficiency does work for a stove, provided that it was measured in a home.
 
 ## Methods
 
@@ -176,3 +176,5 @@ The model is in `birches/stove.py` and the test data are in `data/`. `python -m 
 8. Environmental Protection Agency. *Best Wood-Burning Practices*. https://www.epa.gov/burnwise/best-wood-burning-practices
 9. Environmental Protection Agency. *Wood Smoke and Your Health*. https://www.epa.gov/burnwise/wood-smoke-and-your-health
 10. Environmental Protection Agency. *Burn Wise: Facts & Figures + Health and Safety Tips*. https://www.epa.gov/burnwise/burn-wise-facts-figures-health-and-safety-tips
+11. US Energy Information Administration. *Maine State Energy Profile: Analysis*. https://www.eia.gov/state/analysis.php?sid=ME
+12. US Energy Information Administration. *2020 Residential Energy Consumption Survey*, tables HC1.7 and HC6.7. https://www.eia.gov/consumption/residential/data/2020/

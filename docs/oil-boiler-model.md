@@ -12,7 +12,9 @@ The results cover the boiler alone, without the heat lost from pipes and baseboa
 
 ## Introduction
 
-About half of the homes in Maine still heat with oil [6]. An oil boiler heats water, and a pump sends it through baseboards or radiators. In the Northeast it often makes the domestic hot water too [1]. In the United States its label gives an annual fuel utilization efficiency (AFUE) [7], which must be at least 86% for a new boiler and 84% for one made before 2021 [8]. Calculators of heating costs divide the heat a house needs by an efficiency like this one [9].
+About half of the homes in Maine heat mainly with oil [6]. Where the heat comes from an oil boiler, a pump sends hot water through baseboards or radiators, and in the Northeast the same boiler often makes the domestic hot water too [1].
+
+The usual guide to how much oil this takes is the label on the boiler. In the United States it gives an annual fuel utilization efficiency (AFUE) [7], which must be at least 86% for a new boiler and 84% for one made before 2021 [8]. Calculators of heating costs divide the heat a house needs by an efficiency like this one [9].
 
 The trouble is that efficiency falls with the load. Boilers are sized for more than the coldest day of the year, and a 1978 study called it "not uncommon" to find one more than twice as large as needed [2]. The burner is therefore off most of the time, and all that while the boiler loses heat to the chimney and the room around it [2]. That loss is roughly the same whether the house needs much heat or little, so in mild weather it takes a larger share of the fuel. One boiler with a label of 84% did measure 84% with its burner on continuously, but 42% while making only hot water [1] (Figure 1).
 
@@ -20,7 +22,7 @@ The trouble is that efficiency falls with the load. Boilers are sized for more t
 
 *Figure 1. Efficiency depends on load, and most of all below 10% of maximum output. Points are laboratory tests and curves are the calibrated model.*
 
-The AFUE rating does allow for some of this, on generous terms. It leaves out hot water, assumes a boiler 1.7 times larger than needed with water at only 140 °F, and counts heat lost through the jacket as useful [1]. Houses that differ from that burn more oil.
+The AFUE rating does allow for some of this, on generous terms. It leaves out hot water, assumes a boiler 1.7 times larger than needed with water at only 140 °F, and counts heat lost through the jacket as useful [1]. Houses that differ from that burn more oil. This paper works out how much more, and how little a homeowner needs to know about a boiler to predict it.
 
 ## Methods
 

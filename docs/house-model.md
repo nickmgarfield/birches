@@ -14,7 +14,9 @@ What heating costs on a given day depends on the house as much as on the equipme
 
 Whether a setback pays at all is less clear with a heat pump. Two simulation studies from the 1970s, both covering Minneapolis, disagreed. One found that lowering a 68 °F setting to 60 °F at night saved energy [7]. The other found that night setbacks of 5 °F or more can raise the electricity used [8]. For variable-speed heat pumps the question is still open [9]. The answer has to be worked out for the house and the equipment at hand.
 
-Homeowners can't easily measure how their house holds heat, but simulators can work it out from the construction. OCHRE was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings, and for one house the electricity for heating differed by 8.7% and the total by 0.4% [1]. They left tests against laboratory and field data as future work. Two of those tests follow: how OCHRE compares with measured houses, and whether a fast planner based on it picks schedules that work in the full simulation.
+Working that out takes a description of how the house holds heat. Homeowners can't easily measure this, but a simulator can derive it from the construction. The one used here is OCHRE, which was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings, and for one house the electricity for heating differed by 8.7% and the total by 0.4% [1]. They left tests against laboratory and field data as future work.
+
+This paper adds two tests. The first compares OCHRE with measured houses. The second asks whether a fast planner based on it picks heating schedules that still save money in the full simulation.
 
 ## Methods
 
@@ -92,12 +94,12 @@ The house model is in `birches/house/`, the link to the planner in `heating/hous
 
 ## References
 
-1. Blonsky, M., and others (2021). *OCHRE: The object-oriented, controllable, high-resolution residential energy model for dynamic integration studies*. Applied Energy. https://doi.org/10.1016/j.apenergy.2021.116732
-2. Chan, W., and others (2012). *Analysis of air leakage measurements from residential diagnostics database*. Lawrence Berkeley National Laboratory. https://doi.org/10.2172/1163524
+1. Blonsky, M. et al. (2021). *OCHRE: The object-oriented, controllable, high-resolution residential energy model for dynamic integration studies*. Applied Energy. https://doi.org/10.1016/j.apenergy.2021.116732
+2. Chan, W. et al. (2012). *Analysis of air leakage measurements from residential diagnostics database*. Lawrence Berkeley National Laboratory. https://doi.org/10.2172/1163524
 3. Burch, D., and Hunt, C. (1978). *Retrofitting an existing wood-frame residence for energy conservation*. National Bureau of Standards. https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience105.pdf
-4. Levy, E., and others (2016). *Field evaluation of advances in energy-efficiency practices for manufactured homes*. ARIES Collaborative. https://docs.nlr.gov/docs/fy16osti/65436.pdf
+4. Levy, E. et al. (2016). *Field evaluation of advances in energy-efficiency practices for manufactured homes*. ARIES Collaborative. https://docs.nlr.gov/docs/fy16osti/65436.pdf
 5. Francisco, P., and Palmiter, L. (1996). *Modeled and measured infiltration in ten single-family homes*. Ecotope, ACEEE Summer Study on Energy Efficiency in Buildings. https://www.aceee.org/files/proceedings/1996/data/papers/SS96_Panel1_Paper11.pdf
 6. Burch, D., Jacobsen, T., Johns, W., Walton, G., and Reeve, C. (1984). *Effect of thermal mass on night temperature setback savings*. ASHRAE Transactions 90(2A), 184–206. https://firedoc.nist.gov/article/2HcyXYQBWEcjUZEYn6hs
 7. Ellison, R. (1977). *Effects of reduced indoor temperature and night setback on energy consumption of residential heat pumps*. ASHRAE Journal 19(2). https://www.osti.gov/biblio/7116632
 8. Bullock, C. (1978). *Energy savings through thermostat setback with residential heat pumps*. ASHRAE Journal. https://www.osti.gov/biblio/6265622
-9. Marsik, T., and others (2023). *Empirical study of the effect of thermal loading on the heating efficiency of variable-speed air source heat pumps*. Sustainability 15(3), 1880. https://doi.org/10.3390/su15031880
+9. Marsik, T. et al. (2023). *Empirical study of the effect of thermal loading on the heating efficiency of variable-speed air source heat pumps*. Sustainability 15(3), 1880. https://doi.org/10.3390/su15031880

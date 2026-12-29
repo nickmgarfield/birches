@@ -16,9 +16,9 @@ Some of the lost heat is not wasted. Heat that escapes in a basement warms the b
 
 Distribution efficiency is the one that sets the fuel bill, and it can be measured. Portable electric heaters, which have no ducts, take over from the furnace and hold the same indoor temperature. The heat that they need, divided by the heat that the furnace needed, is the distribution efficiency [4, 13].
 
-Propane needs a correction of its own. The tests used here were made with natural gas [9, 10], whose flue gas holds more water vapor for the same energy. That matters most for condensing boilers, which owe their high efficiency to the heat they recover by condensing that vapor. If the water that returns from the house is too warm, they do no better than ordinary boilers [15].
+Duct losses come on top of whatever the furnace or boiler itself loses up the flue, and for propane that second loss takes some working out. The tests used here were made with natural gas [9, 10], whose flue gas holds more water vapor for the same energy. The difference matters most for condensing boilers, which owe their high efficiency to the heat they recover by condensing that vapor. If the water that returns from the house is too warm, little of it condenses, and they do no better than ordinary boilers [15].
 
-All efficiencies here use the higher heating value, which counts the heat in the water vapor of the flue gas, as US ratings do.
+This paper combines a model of the ducts with a model of the propane equipment to find how much of the energy in a gallon ends up heating the rooms. All efficiencies use the higher heating value, which counts the heat in the water vapor of the flue gas, as US ratings do [17].
 
 ## Methods
 
@@ -171,17 +171,17 @@ The models are in `birches/furnace/ducts.py`, `birches/furnace/propane.py`, `bir
 1. Siegel, J., McWilliams, J., and Walker, I. (2002). *Comparison between predicted duct effectiveness from proposed ASHRAE Standard 152P and measured field data for residential forced air cooling systems*. Lawrence Berkeley National Laboratory. https://doi.org/10.2172/795371
 2. Andrews, J. (1994). *Measurement of thermal regain in duct systems located in partially conditioned buffer spaces*. Brookhaven National Laboratory. https://doi.org/10.2172/10108333
 3. Treidler, B., and Modera, M. (1994). *Thermal performance of residential duct systems in basements*. Lawrence Berkeley Laboratory. https://doi.org/10.2172/10129027
-4. Davis, B., and others (1996). *Field measurements of heating system efficiency in nine electrically-heated manufactured homes*. Ecotope. https://doi.org/10.2172/279656
+4. Davis, B. et al. (1996). *Field measurements of heating system efficiency in nine electrically-heated manufactured homes*. Ecotope. https://doi.org/10.2172/279656
 5. Walker, I. (2001). *Sensitivity of forced air distribution system efficiency to climate, duct location, air leakage and insulation*. Lawrence Berkeley National Laboratory, LBNL-43371. https://doi.org/10.2172/792920
 6. Andrews, J. (1996). *Field comparison of design and diagnostic pathways for duct efficiency evaluation*. Brookhaven National Laboratory. https://doi.org/10.2172/266695
 7. Jump, D., Walker, I., and Modera, M. (1996). *Field measurements of efficiency and duct retrofit effectiveness in residential forced air distribution systems*. Lawrence Berkeley National Laboratory, LBNL-38537. https://doi.org/10.2172/489642
 8. Walker, I., and Lutz, J. (2005). *Laboratory evaluation of residential furnace blower performance*. Lawrence Berkeley National Laboratory. https://doi.org/10.2172/860385
 9. Butcher, T. (2007). *Performance of integrated hydronic heating systems*. Brookhaven National Laboratory. https://doi.org/10.2172/924431
-10. Brand, L., and others (2015). *Improving gas furnace performance: a field and laboratory study at end of life*. Partnership for Advanced Residential Retrofit. https://doi.org/10.2172/1220425
+10. Brand, L. et al. (2015). *Improving gas furnace performance: a field and laboratory study at end of life*. Partnership for Advanced Residential Retrofit. https://doi.org/10.2172/1220425
 11. Arena, L., and Faakye, O. (2013). *Optimizing hydronic system performance in residential applications*. Consortium for Advanced Residential Buildings. https://www.nlr.gov/docs/fy14osti/60200.pdf
 12. Andrews, J. (2002). *Duct retrofit strategy to complement a modulating furnace*. Brookhaven National Laboratory. https://doi.org/10.2172/804678
 13. Palmiter, L., and Francisco, P. (1994). *Measured efficiency of forced-air distribution systems in 24 homes*. Ecotope, ACEEE Summer Study on Energy Efficiency in Buildings. https://www.aceee.org/files/proceedings/1994/data/papers/SS94_Panel3_Paper20.pdf
-14. Landry, R., and others (2016). *Commercial condensing boiler optimization*. Center for Energy and Environment. https://www.mncee.org/sites/default/files/report-files/386675.pdf
+14. Landry, R. et al. (2016). *Commercial condensing boiler optimization*. Center for Energy and Environment. https://www.mncee.org/sites/default/files/report-files/386675.pdf
 15. Arena, L. (2013). *Measure guideline: condensing boilers, control strategies for optimizing performance and comfort in residential applications*. Consortium for Advanced Residential Buildings. https://www.nlr.gov/docs/fy13osti/57826.pdf
 16. US Department of Energy (2004). *Better duct systems for home heating and cooling*. DOE/GO-102004-1606. https://docs.nlr.gov/docs/fy05osti/30506.pdf
 17. US Department of Energy. *Uniform test method for measuring the energy consumption of consumer furnaces other than boilers*, 10 CFR 430, subpart B, appendix N. https://www.law.cornell.edu/cfr/text/10/appendix-N_to_subpart_B_of_part_430

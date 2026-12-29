@@ -29,6 +29,6 @@ mi.flow { font: italic 1em Georgia, "Liberation Serif", serif; }
 li { break-inside: avoid; }
 
 ol {
-  font-size: 0.85em;
-  line-height: 1.25;
+  font-size: 0.82em;
+  line-height: 1.2;
 }

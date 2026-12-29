@@ -20,7 +20,7 @@ COP falls in cold weather because the compressor has to raise the heat through a
 
 Maximum output falls in cold weather too, just when the building needs the most heat. At −13 °F, a typical single-speed unit gives only 20 to 40% of its output at 47 °F [9]. A variable-speed unit can make up part of the loss by speeding up [4]. Sizing a system, estimating its running cost or deciding when to use backup heat takes both numbers across the whole winter. The largest public list of cold-climate units gives them at 47, 17 and 5 °F [7], and how COP changes with load has been studied much less than how it changes with temperature [6].
 
-Marsik et al. fitted a curve to their own tests of four ductless units [6]. Could a physical model do the same for any unit, and how much would it have to know about the machine? The model tested here represents the refrigeration cycle with six adjustable constants. It was compared with 218 laboratory tests, with a target error of 5%.
+One way to fill in the missing conditions is to fit a curve to tests, as Marsik et al. [6] did for four ductless units. A curve holds only for the units behind it, however. A model built on the physics of the refrigeration cycle might carry over to other machines, and the question is how much it would have to know about each one. The model tested here has six adjustable constants. It was compared with 218 laboratory tests, with a target error of 5%.
 
 ## Methods
 
