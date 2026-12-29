@@ -6,12 +6,7 @@ fill the gaps without touching what is known, and birches.house simulates the co
 
     Building
       Zone
-        WallConstruction
-        AtticConstruction
-        FoundationConstruction
-        ZoneHeating
-        Opening, any number
-        UnlistedWindows
+        WallConstruction AtticConstruction FoundationConstruction ZoneHeating Opening, any number UnlistedWindows
 
 Typical usage example:
 
@@ -29,6 +24,8 @@ import math
 import pathlib
 import tomllib
 from collections.abc import Callable
+
+import tomli_w
 
 from birches import records
 from birches.checks import check_finite, check_not_negative, check_positive, check_share
@@ -213,6 +210,8 @@ class UnlistedWindows:
     @property
     def share_of_walls(self) -> float:
         """Area of the unlisted windows as a share of all outdoor walls."""
+        if self.wall_share and self.window_share is None:
+            raise ValueError("The unlisted windows need a window_share.")
         return self.wall_share * self.window_share if self.wall_share else 0.0
 
 
@@ -289,45 +288,71 @@ class Zone:
     @property
     def footprint_ft2(self) -> float:
         """Area covered on the ground."""
+        self._check_known("footprint_ft2", "width_ft", "length_ft")
         return self.width_ft * self.length_ft
 
     @property
     def floor_area_ft2(self) -> float:
         """Heated floor area of all stories."""
+        self._check_known("floor_area_ft2", "stories", "width_ft", "length_ft")
         return self.stories * self.footprint_ft2
 
     @property
     def volume_ft3(self) -> float:
         """Volume of the rooms."""
+        self._check_known("volume_ft3", "stories", "width_ft", "length_ft", "ceiling_height_ft")
         return self.floor_area_ft2 * self.ceiling_height_ft
 
     @property
     def height_ft(self) -> float:
         """Height from the lowest floor to the highest ceiling."""
+        self._check_known("height_ft", "stories", "ceiling_height_ft")
         return self.stories * (self.ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
 
     @property
     def exposed_perimeter_ft(self) -> float:
         """Length of the walls that face the outdoors."""
+        self._check_known("exposed_perimeter_ft", "width_ft", "length_ft")
         return 2 * (self.width_ft + self.length_ft) - self.shared_wall_ft
 
     @property
     def gross_wall_area_ft2(self) -> float:
         """Area of the walls that face the outdoors, with windows and doors."""
+        self._check_known("gross_wall_area_ft2", "stories", "width_ft", "length_ft", "ceiling_height_ft")
         return self.exposed_perimeter_ft * self.height_ft + self.wall_above_neighbor_ft2
 
     @property
     def heated_openings(self) -> tuple[Opening, ...]:
         """Windows and doors of the rooms. Those of the attic do not matter, because it is not heated."""
+        if all(item.bottom_ft is None for item in self.openings):
+            return self.openings
+        if self.foundation.floor_height_ft is None:
+            raise ValueError(f"The windows of the {self.name} need its foundation.floor_height_ft.")
         top_ft = self.foundation.floor_height_ft + self.height_ft
         return tuple(item for item in self.openings if item.bottom_ft is None or item.bottom_ft < top_ft)
 
     def list_unknowns(self) -> list[str]:
-        """Lists the attributes that the heat loss needs and that are unknown."""
-        optional = {"metered_ua_btu_per_h_per_f"}
-        if not self.unlisted_windows.wall_share:
-            optional.add("unlisted_windows.window_share")
-        return [path for path in records.find_unknowns(self) if path not in optional]
+        """Lists the attributes that the heat loss needs and that are unknown.
+
+        What it needs depends on the house. A slab has no depth, for example, and the glazing of the zone matters only
+        for windows without their own.
+        """
+        unneeded = {"metered_ua_btu_per_h_per_f"}
+        if self.foundation.kind is FoundationType.SLAB:
+            unneeded |= {"foundation.depth_ft", "foundation.floor_insulation_r"}
+            if all(item.bottom_ft is None for item in self.openings):
+                unneeded.add("foundation.floor_height_ft")
+        has_unlisted_windows = self.unlisted_windows.wall_share > 0 and self.unlisted_windows.window_share != 0
+        if not has_unlisted_windows:
+            unneeded.add("unlisted_windows.window_share")
+            if all(item.glazing is not None for item in self.openings if item.kind is OpeningType.WINDOW):
+                unneeded.add("glazing")
+        return [path for path in records.find_unknowns(self) if path not in unneeded]
+
+    def _check_known(self, quantity: str, *names: str) -> None:
+        """Raises ValueError if an attribute that a quantity depends on is unknown."""
+        if unknowns := [name for name in names if getattr(self, name) is None]:
+            raise ValueError(f"The {quantity} of the {self.name} needs {' and '.join(unknowns)}, which is unknown.")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -373,8 +398,8 @@ class Building:
         return records.to_dict(self)
 
     def to_toml(self) -> str:
-        """Creates the text of a TOML file that from_toml() reads, with numbers rounded to two decimals."""
-        return records.to_toml({"building": self.to_dict()})
+        """Creates the text of a TOML file from which from_toml() reads the same building."""
+        return tomli_w.dumps({"building": self.to_dict()})
 
     @property
     def metered_ua_btu_per_h_per_f(self) -> float | None:
@@ -407,6 +432,8 @@ class Building:
         """
         air_changes = self.air_changes_at_50_pa
         if air_changes is None:
+            if self.year_built is None:
+                raise ValueError("The air leakage needs air_changes_at_50_pa or year_built.")
             air_changes = estimate_air_changes(self.year_built, zone.floor_area_ft2, zone.height_ft, zone.volume_ft3)
         return air_changes * (1 - self.sealed_leak_share)
 
@@ -421,10 +448,17 @@ def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: floa
 
     From a regression over 134,000 homes (LBNL-5967E, https://doi.org/10.2172/1163524). Two thirds of similar homes lie
     between 0.64 and 1.56 times the estimate, so a blower door test is far better.
+
+    Args:
+        year_built: Year of construction.
+        floor_area_ft2: Heated floor area.
+        height_ft: Height from the lowest floor to the highest ceiling.
+        volume_ft3: Volume of the rooms.
+
+    Returns:
+        Air changes per hour at a pressure difference of 50 Pa.
     """
-    starts_and_effects = (
-        (2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250),
-    )  # fmt: skip
+    starts_and_effects = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
     age_effect = next(effect for start, effect in starts_and_effects if year_built >= start)
     height_m, area_m2 = height_ft / _FT_PER_M, floor_area_ft2 / _FT_PER_M**2
     normalized_leakage = math.exp(age_effect - 0.00208 * area_m2 + 0.0638 * height_m)

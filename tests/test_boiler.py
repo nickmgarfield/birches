@@ -66,6 +66,48 @@ def test_circulator_runs_only_for_heating():
     assert heating - hot_water == pytest.approx(17_000 / 100_000 * BOILER.circulator_power_kw)
 
 
+def test_baseboards_limit_the_heat():
+    boiler = dataclasses.replace(BOILER, baseboard_rating_btu_per_h=60_000)
+    result = boiler.run_at_load([20_000, 80_000])
+    # Real output is below the rating, which counts water at 180 F, air at 65 F and a bonus of 15%.
+    assert 40_000 < boiler.compute_max_heat() < 60_000 / 1.15
+    assert result.heat_btu_per_h == pytest.approx([20_000, boiler.compute_max_heat()])
+    assert result.unmet_load_btu_per_h[1] == pytest.approx(80_000 - boiler.compute_max_heat())
+    assert result.fuel_btu_per_h[1] < BOILER.run_at_load(80_000).fuel_btu_per_h
+    # The pump runs all the time if the baseboards are too small.
+    assert result.power_kw[1] == pytest.approx(
+        result.fuel_btu_per_h[1] / boiler.nominal_fuel_btu_per_h * boiler.burner_power_kw + boiler.circulator_power_kw
+    )
+
+
+def test_cooler_water_lowers_what_baseboards_emit():
+    boiler = CondensingBoiler(100_000, baseboard_rating_btu_per_h=60_000)
+    heats = [
+        float(dataclasses.replace(boiler, return_water_temp_f=temp_f).compute_max_heat()) for temp_f in (160, 120, 50)
+    ]
+    assert heats[1] / heats[0] == pytest.approx((60 / 100) ** 1.33)
+    assert heats[2] == 0
+    cold = dataclasses.replace(boiler, return_water_temp_f=50).run_at_load([0, 10_000])
+    assert cold.unmet_load_btu_per_h.tolist() == [0, 10_000]
+
+
+def test_warm_rooms_get_less_heat_from_baseboards():
+    boiler = dataclasses.replace(BOILER, baseboard_rating_btu_per_h=60_000)
+    assert np.all(np.diff(boiler.compute_max_heat(room_temp_f=[60, 70, 80])) < 0)
+    assert boiler.compute_max_heat(np.zeros((3, 1)), [60, 70]).shape == (3, 2)
+
+
+def test_large_baseboards_leave_the_boiler_as_the_limit():
+    boiler = dataclasses.replace(BOILER, baseboard_rating_btu_per_h=300_000, hot_water_load_btu_per_h=5_000)
+    assert boiler.compute_max_heat() == BOILER.nominal_heat_btu_per_h - 5_000
+
+
+def test_baseboard_exponent_matches_the_ratings():
+    exponents = validate_boiler.fit_baseboard_exponents()
+    assert exponents.between(1.2, 1.5).all()
+    assert exponents.median() == pytest.approx(1.33, abs=0.005)
+
+
 def test_negative_load_is_rejected():
     with pytest.raises(ValueError, match="negative"):
         BOILER.run_at_load(-1.0)

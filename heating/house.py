@@ -146,7 +146,7 @@ class House:
         zone, air_changes = self.building.zones[index], self._air_changes[index]
         return [
             self._sizes[index]
-            * sum(compute_zone_loss(zone, air_changes, temp_f).values())
+            * compute_zone_loss(zone, air_changes, temp_f).total_btu_per_h
             / (HELD_ROOM_TEMP_F - temp_f)
             for temp_f in _STEADY_TEMPS_F
         ]

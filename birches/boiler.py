@@ -83,6 +83,16 @@ _TYPICAL_RETURN_WATER_TEMP_F = 150.0
 # The usual design of baseboard loops (https://docs.nlr.gov/docs/fy13osti/57826.pdf).
 _TYPICAL_WATER_TEMP_DROP_F = 20.0
 
+# Conditions of the ratings of baseboards: the average of the water that enters and leaves, and the air that enters.
+# Ratings also include 15% for the "heating effect" of warm air near the floor, which is no heat from the water. From a
+# maker's catalog (https://slantfin.com/images/stories/Technical-Literature/ratings_fineline15_r.pdf).
+_BASEBOARD_RATING_WATER_TEMP_F = 180.0
+_BASEBOARD_RATING_AIR_TEMP_F = 65.0
+_BASEBOARD_HEATING_EFFECT = 1.15
+# Baseboards emit heat in proportion to the temperature difference between water and air raised to this power. Median of
+# four published rating tables, from `python -m studies.validate_boiler`.
+_BASEBOARD_TEMP_EXPONENT = 1.33
+
 
 class BoilerControl(enum.Enum):
     """How the boiler behaves between calls for heat.
@@ -110,10 +120,13 @@ class OilBoiler:
             water.
         burner_power_kw: Electricity used while the burner is on.
         circulator_power_kw: Electricity used while water circulates through the baseboards.
-        distribution_heat_btu_per_h: Heat the baseboards emit while water circulates. None assumes nominal heat.
+        baseboard_rating_btu_per_h: Rated heat output of all baseboards together with water at 180 F on average, which
+            is about 550 to 730 Btu/h per foot. It limits the heat that reaches the rooms, more so with cooler water.
+            None assumes that the baseboards emit all that the boiler gives.
         hot_water_load_btu_per_h: Average heat needed for domestic hot water, if the boiler supplies it. It comes before
             the rooms, and counts toward the fuel but not toward the heat delivered to them.
         water_temp_f: Boiler water temperature. An outdoor reset control lowers this in mild weather.
+        water_temp_drop_f: How much the water cools on its way through the baseboards.
     """
 
     nominal_heat_btu_per_h: float
@@ -121,16 +134,21 @@ class OilBoiler:
     idle_loss_fraction: float = _TYPICAL_IDLE_LOSS_FRACTIONS["kept_warm"]
     burner_power_kw: float = _TYPICAL_BURNER_POWER_KW
     circulator_power_kw: float = _TYPICAL_CIRCULATOR_POWER_KW
-    distribution_heat_btu_per_h: float | None = None
+    baseboard_rating_btu_per_h: float | None = None
     hot_water_load_btu_per_h: float = 0.0
     water_temp_f: float = DESIGN_WATER_TEMP_F
+    water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
 
     def __post_init__(self):
         check_positive(
             nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
-            distribution_heat_btu_per_h=self.distribution_heat_btu_per_h,
+            baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
         )
-        check_not_negative(burner_power_kw=self.burner_power_kw, circulator_power_kw=self.circulator_power_kw)
+        check_not_negative(
+            burner_power_kw=self.burner_power_kw,
+            circulator_power_kw=self.circulator_power_kw,
+            water_temp_drop_f=self.water_temp_drop_f,
+        )
         _check_water_temp(water_temp_f=self.water_temp_f)
         if not 0 < self.steady_efficiency <= 1:
             raise ValueError("steady_efficiency must be above 0 and at most 1.")
@@ -170,10 +188,18 @@ class OilBoiler:
         return EnergySource.OIL
 
     def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat left for the rooms after hot water. The temperatures do not matter."""
-        return np.full(
-            np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)),
-            self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h,
+        """Computes the most heat for the rooms, which hot water or the baseboards may limit.
+
+        Args:
+            outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
+            room_temp_f: Temperature of the rooms, which affects the baseboards.
+
+        Returns:
+            The most heat in Btu/h.
+        """
+        room_temp_f, _ = np.broadcast_arrays(np.asarray(room_temp_f, dtype=float), outdoor_temp_f)
+        return np.minimum(
+            self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h, self._compute_emitted_heat(room_temp_f)
         )
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
@@ -182,7 +208,7 @@ class OilBoiler:
         Args:
             load_btu_per_h: Heat needed by the rooms.
             outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
-            room_temp_f: Temperature around the boiler, which affects its idle loss.
+            room_temp_f: Temperature of the rooms and around the boiler, which affects the baseboards and the idle loss.
 
         Returns:
             Performance averaged over the burner's on and off periods. With no load, the fuel is the idle loss.
@@ -195,20 +221,33 @@ class OilBoiler:
         )
         if np.any(load_btu_per_h < 0):
             raise ValueError("Loads must not be negative.")
-        heat_btu_per_h = np.minimum(load_btu_per_h, self.nominal_heat_btu_per_h - self.hot_water_load_btu_per_h)
+        heat_btu_per_h = np.minimum(load_btu_per_h, self.compute_max_heat(outdoor_temp_f, room_temp_f))
         heat_fraction = (heat_btu_per_h + self.hot_water_load_btu_per_h) / self.nominal_heat_btu_per_h
 
         temp_factor = _compute_idle_temp_factor(self.water_temp_f, room_temp_f)
         fuel_fraction = _compute_fuel_fraction(heat_fraction, self.idle_loss_fraction * temp_factor)
 
-        distribution_heat_btu_per_h = self.distribution_heat_btu_per_h or self.nominal_heat_btu_per_h
-        circulator_on_fraction = np.minimum(load_btu_per_h / distribution_heat_btu_per_h, 1.0)
+        # A pump that cannot satisfy the thermostat runs all the time.
+        emitted_btu_per_h = self._compute_emitted_heat(room_temp_f)
+        circulator_on_fraction = np.where(load_btu_per_h > 0, 1.0, 0.0)
+        can_satisfy = load_btu_per_h < emitted_btu_per_h
+        np.divide(load_btu_per_h, emitted_btu_per_h, out=circulator_on_fraction, where=can_satisfy)
         return OperatingPoint(
             heat_btu_per_h=heat_btu_per_h,
             power_kw=fuel_fraction * self.burner_power_kw + circulator_on_fraction * self.circulator_power_kw,
             fuel_btu_per_h=fuel_fraction * self.nominal_fuel_btu_per_h,
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
+
+    def _compute_emitted_heat(self, room_temp_f) -> np.ndarray:
+        """Computes the heat that the baseboards emit while water circulates."""
+        if self.baseboard_rating_btu_per_h is None:
+            return np.full(np.shape(room_temp_f), self.nominal_heat_btu_per_h)
+        average_water_temp_f = self.water_temp_f - self.water_temp_drop_f / 2
+        rating_difference_f = _BASEBOARD_RATING_WATER_TEMP_F - _BASEBOARD_RATING_AIR_TEMP_F
+        relative_difference = np.maximum(average_water_temp_f - room_temp_f, 0) / rating_difference_f
+        rated_heat_btu_per_h = self.baseboard_rating_btu_per_h / _BASEBOARD_HEATING_EFFECT
+        return rated_heat_btu_per_h * relative_difference**_BASEBOARD_TEMP_EXPONENT
 
     def compute_test_errors(self, heat_btu_per_h, fuel_btu_per_h) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured fuel use, less 1.
@@ -316,6 +355,9 @@ class CondensingBoiler:
             burner on continuously. This is its value with water leaving at 180 F in a room at 70 F. It shrinks with
             cooler water.
         water_temp_drop_f: How much the water cools on its way through the house.
+        baseboard_rating_btu_per_h: Rated heat output of all baseboards together with water at 180 F on average. It
+            limits the heat that reaches the rooms, more so with cooler water. None assumes that the baseboards emit all
+            that the boiler gives.
     """
 
     nominal_heat_btu_per_h: float
@@ -326,9 +368,13 @@ class CondensingBoiler:
     jacket_loss: float = _CONDENSING_JACKET_LOSS
     idle_loss_fraction: float = _CONDENSING_IDLE_LOSS
     water_temp_drop_f: float = _TYPICAL_WATER_TEMP_DROP_F
+    baseboard_rating_btu_per_h: float | None = None
 
     def __post_init__(self):
-        check_positive(nominal_heat_btu_per_h=self.nominal_heat_btu_per_h)
+        check_positive(
+            nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
+            baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
+        )
         check_not_negative(water_temp_drop_f=self.water_temp_drop_f)
         _check_water_temp(return_water_temp_f=self.return_water_temp_f, supply_water_temp_f=self.supply_water_temp_f)
         check_finite(approach_f=self.approach_f)
@@ -356,7 +402,7 @@ class CondensingBoiler:
         return self.fuel.source
 
     def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat the boiler can deliver. The temperatures do not matter."""
+        """Computes the most heat for the rooms. See OilBoiler."""
         return self._create_reference().compute_max_heat(outdoor_temp_f, room_temp_f)
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
@@ -365,7 +411,7 @@ class CondensingBoiler:
         Args:
             load_btu_per_h: Heat needed by the house.
             outdoor_temp_f: Outdoor temperature, which does not affect a boiler.
-            room_temp_f: Temperature around the boiler, which affects its idle loss.
+            room_temp_f: Temperature of the rooms and around the boiler, which affects the baseboards and the idle loss.
 
         Returns:
             Performance averaged over the burner's on and off periods.
@@ -382,4 +428,6 @@ class CondensingBoiler:
             idle_loss_fraction=self.idle_loss_fraction,
             # The idle loss was measured against the hottest water in the boiler, so it is scaled by it too.
             water_temp_f=self.supply_water_temp_f,
+            water_temp_drop_f=self.water_temp_drop_f,
+            baseboard_rating_btu_per_h=self.baseboard_rating_btu_per_h,
         )

@@ -1,0 +1,40 @@
+# Rated heat output of hot water baseboards by average water temperature, in Btu/h per foot, from a guide by the Consortium for
+# Advanced Residential Buildings (https://docs.nlr.gov/docs/fy13osti/57826.pdf). Finned tubes: Table 4, which reproduces the
+# I=B=R guide of AHRI. Single and double pipe: Table 3, from a maker's catalog.
+model,average_water_temp_f,heat_btu_per_h_per_ft
+"finned, 3/4 in, 1 gpm",140,290
+"finned, 3/4 in, 1 gpm",150,350
+"finned, 3/4 in, 1 gpm",160,420
+"finned, 3/4 in, 1 gpm",170,480
+"finned, 3/4 in, 1 gpm",180,550
+"finned, 3/4 in, 1 gpm",190,620
+"finned, 3/4 in, 1 gpm",200,680
+"finned, 3/4 in, 1 gpm",210,750
+"finned, 3/4 in, 1 gpm",220,820
+"finned, 1/2 in, 1 gpm",140,310
+"finned, 1/2 in, 1 gpm",150,370
+"finned, 1/2 in, 1 gpm",160,430
+"finned, 1/2 in, 1 gpm",170,490
+"finned, 1/2 in, 1 gpm",180,550
+"finned, 1/2 in, 1 gpm",190,610
+"finned, 1/2 in, 1 gpm",200,680
+"finned, 1/2 in, 1 gpm",210,740
+"finned, 1/2 in, 1 gpm",220,800
+single pipe,110,200
+single pipe,120,270
+single pipe,130,340
+single pipe,140,410
+single pipe,150,490
+single pipe,160,570
+single pipe,170,650
+single pipe,180,730
+double pipe,90,130
+double pipe,100,205
+double pipe,110,290
+double pipe,120,385
+double pipe,130,460
+double pipe,140,546
+double pipe,150,637
+double pipe,160,718
+double pipe,170,813
+double pipe,180,911

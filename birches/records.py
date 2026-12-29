@@ -1,4 +1,4 @@
-"""Reads dataclasses from TOML or JSON and writes them back.
+"""Creates dataclasses from the nested dictionaries of a TOML or JSON file, and the reverse.
 
 A class only lists its attributes and their types. The functions here check the values and name the one that is wrong.
 None stands for an unknown value, and find_unknowns() and fill_unknowns() work with those. An attribute may be a number,
@@ -8,7 +8,6 @@ keys.
 
 import dataclasses
 import enum
-import json
 import types
 import typing
 
@@ -29,7 +28,15 @@ def find_unknowns(part) -> list[str]:
 
 
 def fill_unknowns(known, guess):
-    """Fills the attributes of one object that are None from another of the same class."""
+    """Fills the attributes of an object that are None.
+
+    Args:
+        known: The object, a dataclass.
+        guess: Another of the same class, with values for what is unknown.
+
+    Returns:
+        A copy of the first object. Tuples in it are kept or replaced as a whole.
+    """
     changes = {}
     for field in dataclasses.fields(known):
         mine, theirs = getattr(known, field.name), getattr(guess, field.name)
@@ -52,30 +59,20 @@ def to_dict(value):
     return [to_dict(item) for item in value] if isinstance(value, tuple) else value
 
 
-def to_toml(values: dict) -> str:
-    """Writes nested dictionaries as TOML, with numbers rounded to two decimals."""
-    return "\n".join(_write_table(values, "")).strip() + "\n"
-
-
-def _write_table(values: dict, path: str) -> list[str]:
-    """Writes the values of a table, then the tables inside it, as TOML requires."""
-    lines, tables = [], []
-    for name, value in values.items():
-        if isinstance(value, dict):
-            if value:
-                tables += ["", f"[{path}{name}]", *_write_table(value, f"{path}{name}.")]
-        elif isinstance(value, list) and value and isinstance(value[0], dict):
-            for item in value:
-                tables += ["", f"[[{path}{name}]]", *_write_table(item, f"{path}{name}.")]
-        else:
-            value = round(value, 2) if isinstance(value, float) else value
-            # JSON writes text, numbers, true and false, and lists of them just as TOML does.
-            lines.append(f"{name} = {json.dumps(value)}")
-    return lines + tables
-
-
 def from_dict(cls, values, path: str):
-    """Creates a dataclass from a dictionary, and names the attribute that is wrong if one is."""
+    """Creates a dataclass from a dictionary.
+
+    Args:
+        cls: The dataclass.
+        values: Its attributes by name, as read from TOML or JSON.
+        path: What to call the object in messages, such as "building".
+
+    Returns:
+        An object of that class.
+
+    Raises:
+        ValueError: An attribute is unknown, missing or impossible. The message names it.
+    """
     if not isinstance(values, dict):
         raise ValueError(f"{path} must be a table of attributes.")
     hints = typing.get_type_hints(cls, include_extras=True)

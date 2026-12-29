@@ -50,9 +50,8 @@ def _create_foundation(kind):
 def test_every_foundation_can_be_simulated(kind):
     zone = dataclasses.replace(ZONE, foundation=_create_foundation(kind))
     losses = compute_zone_loss(zone, LEAKAGE)
-    assert set(losses) == set(PARTS)
-    assert all(loss > 0 for loss in losses.values())
-    assert 350 < sum(losses.values()) / 43 < 650
+    assert all(loss > 0 for loss in losses)
+    assert 350 < losses.total_btu_per_h / 43 < 650
 
 
 def test_better_construction_lowers_its_own_part_of_the_loss():
@@ -67,7 +66,8 @@ def test_better_construction_lowers_its_own_part_of_the_loss():
         ("foundation", compute(dataclasses.replace(ZONE, foundation=dataclasses.replace(ZONE.foundation, wall_r=15)))),
         ("air_leakage", compute(ZONE, LEAKAGE / 2)),
     ):
-        assert after[part] < 0.9 * before[part], part
+        index = PARTS.index(part)
+        assert after[index] < 0.9 * before[index], part
 
 
 def test_windows_larger_than_the_walls_are_rejected():
@@ -82,11 +82,44 @@ def test_unknown_attributes_are_named():
         HouseSimulation(building, Site.from_constant_weather(20))
 
 
+def test_slab_house_needs_no_invented_values():
+    known = FoundationConstruction(FoundationType.SLAB, wall_r=5)
+    invented = FoundationConstruction(FoundationType.SLAB, 1.5, 0.0, wall_r=5, floor_insulation_r=0)
+    losses = [compute_zone_loss(dataclasses.replace(ZONE, foundation=item), LEAKAGE) for item in (known, invented)]
+    assert losses[0] == losses[1]
+
+
+def test_zone_names_what_is_unknown():
+    zone = dataclasses.replace(ZONE, foundation=FoundationConstruction(FoundationType.UNHEATED_BASEMENT, 1.5))
+    with pytest.raises(ValueError, match="of the house are unknown: foundation.depth_ft"):
+        compute_zone_loss(zone, LEAKAGE)
+
+
+def test_windows_with_their_own_glazing_need_none_from_the_zone():
+    windows = (Opening(OpeningType.WINDOW, 3, 5, count=12, glazing=0.3),)
+    zone = dataclasses.replace(ZONE, openings=windows, unlisted_windows=UnlistedWindows(), glazing=None)
+    assert compute_zone_loss(zone, LEAKAGE) == compute_zone_loss(dataclasses.replace(zone, glazing=0.3), LEAKAGE)
+
+
+def test_results_that_others_share_cannot_be_changed():
+    with pytest.raises(AttributeError):
+        compute_zone_loss(ZONE, LEAKAGE).walls_btu_per_h = 0
+    with pytest.raises(ValueError, match="read-only"):
+        compute_zone_response(ZONE, LEAKAGE).heat_response_f[0] = 99
+
+
+def test_losses_from_other_processes_are_remembered(monkeypatch):
+    houses = [Building((dataclasses.replace(ZONE, width_ft=20 + i / 8),), air_changes_at_50_pa=9.0) for i in range(24)]
+    first = compute_buildings_ua(houses)
+    monkeypatch.setattr("birches.house._simulate_loss", None)  # Another simulation would fail now.
+    np.testing.assert_array_equal(compute_buildings_ua(houses), first)
+
+
 def test_steady_loss_has_settled_and_does_not_depend_on_the_order():
     longer = ZoneSimulation(ZONE, LEAKAGE, Site.from_constant_weather(25, hour_count=900))
     for _ in range(850):
         heat = longer.run_hour()
-    assert sum(compute_zone_loss(ZONE, LEAKAGE).values()) == pytest.approx(heat, rel=0.01)
+    assert compute_zone_loss(ZONE, LEAKAGE).total_btu_per_h == pytest.approx(heat, rel=0.01)
     leaky, tight = (Building((ZONE,), air_changes_at_50_pa=value) for value in (12.0, 4.0))
     losses = compute_buildings_ua([leaky, tight, leaky])
     assert losses.shape == (3, 1, len(PARTS))
@@ -143,7 +176,7 @@ OTHER_ZONE = dataclasses.replace(ZONE, name="other")
 
 
 def _compute_part(part, **changes):
-    return compute_zone_loss(dataclasses.replace(ZONE, **changes), LEAKAGE)[part]
+    return compute_zone_loss(dataclasses.replace(ZONE, **changes), LEAKAGE)[PARTS.index(part)]
 
 
 @pytest.mark.parametrize("cavity_r, stud_depth_in, foam_board_r", [(11, 3.5, 0), (13, 3.5, 5), (21, 5.5, 10)])
@@ -339,7 +372,7 @@ def test_wide_leaky_house_without_insulation_settles():
         ZONE, width_ft=41, length_ft=99, stories=2, foundation=_create_foundation(FoundationType.HEATED_BASEMENT),
         walls=WallConstruction(cavity_r=0, stud_depth_in=3.5), attic=AtticConstruction(insulation_r=0),
     )  # fmt: skip
-    assert 1_500 < sum(compute_zone_loss(zone, 15.0).values()) / 68 < 2_600
+    assert 1_500 < compute_zone_loss(zone, 15.0).total_btu_per_h / 68 < 2_600
 
 
 def test_tkinter_is_left_alone():

@@ -13,6 +13,7 @@ from birches.building import (
     Opening,
     OpeningType,
     Side,
+    UnlistedWindows,
     WindowType,
     Zone,
     estimate_air_changes,
@@ -43,6 +44,17 @@ def test_building_survives_being_written_and_read():
     assert Building.from_dict(tomllib.loads(KNOWN.to_toml())["building"]) == KNOWN
 
 
+def test_awkward_names_and_exact_numbers_survive_a_file(tmp_path):
+    zones = (
+        Zone('ell 🏠 "old" \\ part\tone\x7f', glazing=0.285, width_ft=20 / 3, length_ft=1e-5),
+        Zone("Küche", unlisted_windows=UnlistedWindows(0.125, 1 / 3)),
+    )
+    building = Building(zones, air_changes_at_50_pa=7.123456789)
+    path = tmp_path / "building.toml"
+    path.write_text(building.to_toml(), encoding="utf-8")
+    assert Building.from_toml(path) == building
+
+
 def test_meter_covers_the_house_only_if_every_zone_has_a_value():
     main, ell = Zone("main", metered_ua_btu_per_h_per_f=420), Zone("ell", metered_ua_btu_per_h_per_f=180)
     assert Building((main, ell)).metered_ua_btu_per_h_per_f == 600
@@ -68,6 +80,46 @@ def test_filling_keeps_what_is_known():
     assert zone.foundation.kind is FoundationType.SEALED_CRAWLSPACE and zone.foundation.wall_r == 13
     assert (zone.glazing, zone.openings) == (0.3, KNOWN.zones[0].openings)
     assert zone.foundation.floor_height_ft == envelope.TYPICAL.foundation.floor_height_ft
+
+
+def test_only_what_the_house_needs_must_be_known():
+    slab = Zone("a", foundation=FoundationConstruction(FoundationType.SLAB))
+    window = Opening(OpeningType.WINDOW, 3, 5)
+    unknowns = slab.list_unknowns()
+    assert "foundation.wall_r" in unknowns and "walls.stud_depth_in" in unknowns
+    assert not {"foundation.depth_ft", "foundation.floor_height_ft", "glazing"} & set(unknowns)
+    # Without its own glazing, a window needs that of the zone. With a place, it might be in the attic.
+    assert "glazing" in dataclasses.replace(slab, openings=(window,)).list_unknowns()
+    placed = dataclasses.replace(window, glazing=0.3, side=Side.WEST, along_ft=0, bottom_ft=3)
+    placed_unknowns = dataclasses.replace(slab, openings=(placed,)).list_unknowns()
+    assert "foundation.floor_height_ft" in placed_unknowns and "glazing" not in placed_unknowns
+    basement = Zone("a", foundation=FoundationConstruction(FoundationType.HEATED_BASEMENT))
+    assert {"foundation.depth_ft", "foundation.floor_insulation_r"} <= set(basement.list_unknowns())
+    unlisted = dataclasses.replace(slab, unlisted_windows=UnlistedWindows(0.5))
+    assert {"glazing", "unlisted_windows.window_share"} <= set(unlisted.list_unknowns())
+
+
+@pytest.mark.parametrize(
+    ("quantity", "missing"),
+    [
+        ("footprint_ft2", "length_ft"),
+        ("floor_area_ft2", "stories and length_ft"),
+        ("volume_ft3", "stories and length_ft"),
+        ("height_ft", "stories"),
+        ("exposed_perimeter_ft", "length_ft"),
+        ("gross_wall_area_ft2", "stories and length_ft"),
+    ],
+)
+def test_missing_sizes_are_named(quantity, missing):
+    zone = Zone("ell", width_ft=20, ceiling_height_ft=8)
+    with pytest.raises(ValueError, match=f"{quantity} of the ell needs {missing}"):
+        getattr(zone, quantity)
+
+
+def test_missing_age_is_named():
+    zone = envelope.fill_with_typical(KNOWN).zones[0]
+    with pytest.raises(ValueError, match="year_built"):
+        Building((zone,)).compute_air_changes(zone)
 
 
 def test_better_attic_lowers_the_loss():

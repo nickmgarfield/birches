@@ -18,8 +18,8 @@ Typical usage example:
   house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
   result = house.run_hours(setting_f=np.full((1, 24), 68.0))
 
-Zones exchange no heat with each other. Walls get layers for their studs, insulation and foam. For the
-other surfaces, the insulation of OCHRE's assemblies is adjusted to the value given.
+Zones exchange no heat with each other. Walls get layers for their studs, insulation and foam. For the other surfaces,
+the insulation of OCHRE's assemblies is adjusted to the value given.
 
 OCHRE works in metric units. They stay inside this module.
 """
@@ -157,8 +157,8 @@ class Site(NamedTuple):
         Args:
             hours: Hourly weather with the columns outdoor_temp_f, wind_mph, relative_humidity_percent and cloud_share,
                 the share of the sky that is covered. The soil temperature follows from the seasons in it, so a year or
-                more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and
-                sun_diffuse_w_per_m2 replace the estimate.
+                more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and sun_diffuse_w_per_m2
+                replace the estimate.
             latitude: Latitude in degrees.
             longitude: Longitude in degrees.
         """
@@ -300,8 +300,10 @@ def _load_layers(boundary: str, construction: str = "", finish: str = "", insula
     assemblies, materials = _load_library()
     chosen = assemblies[assemblies["Boundary Name"] == boundary]
     for column, value in (
-        ("Construction Type", construction), ("Finish Type", finish), ("Insulation Details", insulation),
-    ):  # fmt: skip
+        ("Construction Type", construction),
+        ("Finish Type", finish),
+        ("Insulation Details", insulation),
+    ):
         if value:
             chosen = chosen[chosen[column] == value]
     (kind,) = chosen["Boundary Type"]
@@ -398,7 +400,8 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
     walls = zone.walls
     surfaces = {
         "Exterior Wall": describe(
-            [wall_ft2 / 4] * 4, sides,
+            [wall_ft2 / 4] * 4,
+            sides,
             layers=_create_wall_layers(walls.cavity_r, walls.stud_depth_in, walls.foam_board_r),
         ),
         "Attic Floor": describe(
@@ -408,21 +411,28 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
             [gable_ft2] * 2, (90, 270), layers=_load_layers("Attic Wall", "WoodStud", "wood siding", "Est. R-3.1")
         ),
         "Attic Roof": describe(
-            [roof_ft2 / 2] * 2, (0, 180), tilt=_ROOF_PITCH_DEG,
+            [roof_ft2 / 2] * 2,
+            (0, 180),
+            tilt=_ROOF_PITCH_DEG,
             layers=_load_layers("Attic Roof", "Pitched", "asphalt or fiberglass shingles"),
         ),
         "Interior Wall": describe([zone.floor_area_ft2], layers=_load_layers("Interior Wall")),
         "Indoor Furniture": describe([0.4 * zone.floor_area_ft2], layers=_load_layers("Indoor Furniture")),
-    }  # fmt: skip
+    }
     if window_ft2:
-        weighted = [(item.area_ft2, glazing) for item, glazing in windows] + [(unlisted_ft2, zone.glazing)]
+        weighted = [(item.area_ft2, glazing) for item, glazing in windows]
+        if unlisted_ft2:
+            weighted.append((unlisted_ft2, zone.glazing))
         u_value = sum(area * _get_u_value(glazing) for area, glazing in weighted) / window_ft2
         solar_heat_gain = sum(area * _get_solar_heat_gain(glazing) for area, glazing in weighted) / window_ft2
         used = {side: area for side, area in by_side.items() if area}
         surfaces["Window"] = describe(
-            used.values(), [_AZIMUTHS[side] for side in used], u_value=u_value * _U_METRIC_PER_US,
-            solar_heat_gain=solar_heat_gain, shading=_SHADING,
-        )  # fmt: skip
+            used.values(),
+            [_AZIMUTHS[side] for side in used],
+            u_value=u_value * _U_METRIC_PER_US,
+            solar_heat_gain=solar_heat_gain,
+            shading=_SHADING,
+        )
     if door_ft2:
         surfaces["Door"] = describe([door_ft2], [0], layers=_load_layers("Door", insulation="R-2.1"))
     if zone.shared_wall_ft:
@@ -447,13 +457,12 @@ def _create_boundaries(zone: Zone) -> dict[str, dict]:
             ),
             # OCHRE has no foundation wall above the ground. It treats that part as the edge of the floor framing.
             "Rim Joist": describe(
-                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4, sides,
+                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4,
+                sides,
                 layers=_adjust_layers(foundation.wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
             ),
-            "Foundation Furniture": describe(
-                [0.4 * zone.footprint_ft2], layers=_load_layers("Foundation Furniture")
-            ),
-        }  # fmt: skip
+            "Foundation Furniture": describe([0.4 * zone.footprint_ft2], layers=_load_layers("Foundation Furniture")),
+        }
     for name, surface in surfaces.items():
         surface["Exterior Zone"] = "Outdoor" if name in _OUTDOOR_SURFACES else "Elsewhere"
     return surfaces
@@ -529,7 +538,20 @@ class ZoneSimulation:
     """
 
     def __init__(self, zone: Zone, air_changes_at_50_pa: float, site: Site, start=None, end=None):
-        """Creates the zone in balance with the weather at the start, at the usual room temperature."""
+        """Creates the zone in balance with the weather at the start, at the usual room temperature.
+
+        Args:
+            zone: The zone.
+            air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
+            site: Its weather.
+            start: First hour, or None for that of the weather.
+            end: Last hour, or None for that of the weather.
+
+        Raises:
+            ValueError: Something about the zone is unknown, or the weather has no hours or lacks values.
+        """
+        if unknowns := zone.list_unknowns():
+            raise ValueError(f"These attributes of the {zone.name} are unknown: " + ", ".join(unknowns))
         boundaries = _create_boundaries(zone)
         weather = site.weather.loc[start:end]
         self.index = weather.index
@@ -578,9 +600,12 @@ class ZoneSimulation:
         return self._basement is not None
 
     def begin_hour(
-        self, setting_f: float = HELD_ROOM_TEMP_F, gain_btu_per_h: float = 0.0, stove_btu_per_h: float = 0.0,
+        self,
+        setting_f: float = HELD_ROOM_TEMP_F,
+        gain_btu_per_h: float = 0.0,
+        stove_btu_per_h: float = 0.0,
         radiant_share: float = 0.5,
-    ) -> float:  # fmt: skip
+    ) -> float:
         """Starts an hour, and computes the heat that a perfect thermostat asks for during it.
 
         Args:
@@ -697,6 +722,29 @@ class ZoneSimulation:
         return flows
 
 
+class ZoneLoss(NamedTuple):
+    """Steady heat loss of a zone, by part.
+
+    Attributes:
+        walls_btu_per_h: Heat lost through the walls.
+        ceilings_btu_per_h: Heat lost to the attic.
+        openings_btu_per_h: Heat lost through windows and doors.
+        foundation_btu_per_h: Heat lost to the basement, the crawlspace or the slab.
+        air_leakage_btu_per_h: Heat lost with leaking air.
+    """
+
+    walls_btu_per_h: float
+    ceilings_btu_per_h: float
+    openings_btu_per_h: float
+    foundation_btu_per_h: float
+    air_leakage_btu_per_h: float
+
+    @property
+    def total_btu_per_h(self) -> float:
+        """Heat lost through all parts."""
+        return sum(self)
+
+
 class ZoneResponse(NamedTuple):
     """How a zone behaves around its steady state on a cold day without sun.
 
@@ -705,23 +753,29 @@ class ZoneResponse(NamedTuple):
     linear.
 
     Attributes:
-        loss_btu_per_h: Heat loss by part: walls, ceilings, openings, foundation and air_leakage.
+        loss: Heat loss by part.
         heat_response_f: Response to heat given to the air.
         stove_response_f: Response to heat from a stove.
     """
 
-    loss_btu_per_h: dict[str, float]
+    loss: ZoneLoss
     heat_response_f: np.ndarray
     stove_response_f: np.ndarray
 
 
 # Surfaces that make up each part of the heat loss.
 _PARTS = {
-    "Exterior Wall": "walls", "Attic Floor": "ceilings", "Foundation Ceiling": "foundation", "Floor": "foundation",
-}  # fmt: skip
-PARTS = ("walls", "ceilings", "openings", "foundation", "air_leakage")
+    "Exterior Wall": "walls",
+    "Attic Floor": "ceilings",
+    "Foundation Ceiling": "foundation",
+    "Floor": "foundation",
+}
+PARTS = tuple(name.removesuffix("_btu_per_h") for name in ZoneLoss._fields)
 
 _SETTLING_STEPS = 12
+# Losses that were computed before, in this process or in another. Zones cannot change, so theirs do not either.
+_known_losses: dict[tuple, ZoneLoss] = {}
+_MAX_KNOWN_LOSSES = 4096
 # Fewer zones than this are simulated sooner than another process starts.
 _MANY_ZONES = 20
 # Large enough to rise above rounding, and small enough for the house to stay nearly linear.
@@ -738,17 +792,42 @@ def _settle(zone: Zone, air_changes_at_50_pa: float, site: Site) -> tuple[ZoneSi
     return simulation, simulation.run_until_steady()
 
 
-@functools.lru_cache(maxsize=4096)
 def compute_zone_loss(
     zone: Zone, air_changes_at_50_pa: float, outdoor_temp_f: float = OUTDOOR_TEMP_F, wind_mph: float = WIND_MPH
-) -> dict[str, float]:
-    """Computes the steady heat loss of a zone at 68 F by part, in Btu/h. The soil is as cold as the air."""
+) -> ZoneLoss:
+    """Computes the steady heat loss of a zone at 68 F by part. The soil is as cold as the air.
+
+    Args:
+        zone: The zone.
+        air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
+        outdoor_temp_f: Outdoor temperature.
+        wind_mph: Wind speed.
+
+    Returns:
+        The heat loss of each part. It is remembered, so asking for the same one again takes no time.
+
+    Raises:
+        ValueError: Something about the zone is unknown.
+    """
+    case = (zone, air_changes_at_50_pa, outdoor_temp_f, wind_mph)
+    if case not in _known_losses:
+        _remember_loss(case, _simulate_loss(*case))
+    return _known_losses[case]
+
+
+def _remember_loss(case: tuple, loss: ZoneLoss) -> None:
+    _known_losses[case] = loss
+    if len(_known_losses) > _MAX_KNOWN_LOSSES:
+        _known_losses.pop(next(iter(_known_losses)))
+
+
+def _simulate_loss(zone: Zone, air_changes_at_50_pa: float, outdoor_temp_f: float, wind_mph: float) -> ZoneLoss:
     site = Site.from_constant_weather(outdoor_temp_f, wind_mph, _SETTLING_STEPS + 3)
     simulation, heat = _settle(zone, air_changes_at_50_pa, site)
     return _divide_loss(simulation, heat)
 
 
-def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> dict[str, float]:
+def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> ZoneLoss:
     losses = dict.fromkeys(PARTS, 0.0) | {"air_leakage": simulation.compute_air_leakage()}
     if simulation.has_heated_basement:
         losses["foundation"] = _BASEMENT_HEAT_SHARE * heat_btu_per_h
@@ -757,18 +836,29 @@ def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> dict[str,
             losses[_PARTS[name]] += flow
     # OCHRE's windows have no layers, so theirs is found by difference.
     losses["openings"] = heat_btu_per_h - sum(losses.values())
-    return losses
+    return ZoneLoss(**{f"{part}_btu_per_h": float(loss) for part, loss in losses.items()})
 
 
 @functools.lru_cache(maxsize=256)
 def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share: float = 0.5) -> ZoneResponse:
-    """Computes the heat loss of a zone and its responses to heat."""
+    """Computes the heat loss of a zone and its responses to heat.
+
+    Args:
+        zone: The zone.
+        air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
+        radiant_share: Share of the stove heat that is radiated to the walls, floor and furniture.
+
+    Returns:
+        The heat loss and the responses, whose arrays cannot be changed because later callers get the same ones.
+
+    Raises:
+        ValueError: Something about the zone is unknown.
+    """
     site = Site.from_constant_weather(OUTDOOR_TEMP_F, WIND_MPH, _SETTLING_STEPS + RESPONSE_H + 3)
     histories = []
-    losses = {}
     for heat_pulse, stove_pulse in ((0.0, 0.0), (_PULSE_BTU_PER_H, 0.0), (0.0, _PULSE_BTU_PER_H)):
         simulation, heat = _settle(zone, air_changes_at_50_pa, site)
-        losses = _divide_loss(simulation, heat)
+        loss = _divide_loss(simulation, heat)
         temps_f = []
         for hour in range(RESPONSE_H):
             simulation.run_hour(
@@ -780,7 +870,9 @@ def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share
         histories.append(np.array(temps_f))
     undisturbed, *disturbed = histories
     responses = [(history - undisturbed) / _PULSE_BTU_PER_H for history in disturbed]
-    return ZoneResponse(losses, *responses)
+    for response in responses:
+        response.setflags(write=False)
+    return ZoneResponse(loss, *responses)
 
 
 def compute_buildings_ua(buildings: list[Building]) -> np.ndarray:
@@ -789,15 +881,21 @@ def compute_buildings_ua(buildings: list[Building]) -> np.ndarray:
     Returns:
         An array with one row for each building, then one for each zone, and one column for each of PARTS.
     """
-    cases = [[(zone, house.compute_air_changes(zone)) for zone in house.zones] for house in buildings]
-    different = list(dict.fromkeys(case for zones in cases for case in zones))
-    if len(different) < _MANY_ZONES:
-        results = [compute_zone_loss(*case) for case in different]
-    else:
-        results = run_in_parallel(compute_zone_loss, different, chunk_size=8)
-    losses = dict(zip(different, results, strict=True))
-    table = [[[losses[case][part] for part in PARTS] for case in zones] for zones in cases]
-    return np.array(table) / (HELD_ROOM_TEMP_F - OUTDOOR_TEMP_F)
+    cases = [
+        [(zone, house.compute_air_changes(zone), OUTDOOR_TEMP_F, WIND_MPH) for zone in house.zones]
+        for house in buildings
+    ]
+    losses = {case: _known_losses.get(case) for zones in cases for case in zones}
+    new = [case for case, loss in losses.items() if loss is None]
+    simulated = (
+        [_simulate_loss(*case) for case in new]
+        if len(new) < _MANY_ZONES
+        else run_in_parallel(_simulate_loss, new, chunk_size=8)
+    )
+    for case, loss in zip(new, simulated, strict=True):
+        losses[case] = loss
+        _remember_loss(case, loss)
+    return np.array([[losses[case] for case in zones] for zones in cases]) / (HELD_ROOM_TEMP_F - OUTDOOR_TEMP_F)
 
 
 class HouseResult(NamedTuple):

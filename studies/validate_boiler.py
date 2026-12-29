@@ -14,6 +14,9 @@ from studies.validate_heat_pump import format_error_table
 # Heat needed by the source's example house on its design day.
 _EXAMPLE_DESIGN_LOAD_BTU_PER_H = 40_000
 
+# Ratings of baseboards are stated for air that enters at this temperature.
+_BASEBOARD_AIR_TEMP_F = 65
+
 _PART_LOAD_MODES = ("heating", "hot_water", "mixed")
 
 
@@ -252,6 +255,22 @@ def compare_example_house(units: pd.DataFrame, size_ratio: float = 3) -> pd.Data
     return example
 
 
+def fit_baseboard_exponents() -> pd.Series:
+    """Fits how the rated output of each baseboard depends on water temperature.
+
+    Returns:
+        For each model, the power of the difference between water and air to which its output is proportional.
+    """
+    ratings = load_table("baseboard_ratings.csv")
+    exponents = {}
+    for model, rows in ratings.groupby("model"):
+        temps_f, rated = rows["average_water_temp_f"].to_numpy(), rows["heat_btu_per_h_per_ft"].to_numpy()
+        log_differences = np.log((temps_f - _BASEBOARD_AIR_TEMP_F) / (180 - _BASEBOARD_AIR_TEMP_F))
+        log_outputs = np.log(rated / rated[temps_f == 180])
+        exponents[model] = float(log_differences @ log_outputs / (log_differences @ log_differences))
+    return pd.Series(exponents, name="exponent")
+
+
 def main() -> None:
     """Prints the accuracy of the model and the typical values used in boiler.py."""
     tests, units = load_boiler_tests(), load_boiler_units()
@@ -291,6 +310,9 @@ def main() -> None:
     print("\nError in fuel use of 1970s boilers, by size relative to need\n", evaluate_older_boilers().round(3))
     for size_ratio in (1.5, 2, 3, 4):
         print(f"\nExample house, boiler {size_ratio}x\n", compare_example_house(units, size_ratio).round(3))
+    exponents = fit_baseboard_exponents()
+    print("\nOutput of baseboards against temperature difference, exponents\n", exponents.round(3))
+    print("Median:", round(exponents.median(), 2))
     print("\nIdle loss against water temperature\n", compute_temperature_effect().round(4))
 
 

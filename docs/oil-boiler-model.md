@@ -38,6 +38,8 @@ Fuel use is a straight line in load. Annual fuel use therefore depends only on t
 
 Idle loss also depends on water temperature. In two of the systems, tests at different temperatures imply that the loss grows with roughly the square of the difference between the water and the room. The model uses that relation to represent controls that lower the water temperature in mild weather. It rests on 11 tests and has not been checked on other boilers. Electricity use is estimated from typical measured draws of 200 W for the burner and 100 W for the circulating pump.
 
+Baseboards can limit the heat that reaches the rooms. If their rating is given, the model lowers it to the conditions in the house. A rating assumes water at 180 °F on average and air at 65 °F, and includes 15% that is not heat from the water [4]. Output falls with the temperature difference between water and room, raised to the power of 1.33. That is the median of four published rating tables [5], whose exponents range from 1.24 to 1.44. With water leaving the boiler at 180 °F and cooling by 20 °F on its way, baseboards emit 72% of their rating into a room at 70 °F. The results below assume that the baseboards are large enough.
+
 ### Test data
 
 The tests come from a study at Brookhaven National Laboratory that measured fuel input and heat output for 12 heating systems, nine burning oil and three burning gas [1]. We call each system a unit. The tests lasted from 2 to 48 hours and ranged from idling to continuous firing, with heating loads, hot water loads or both.
@@ -133,3 +135,5 @@ The model is in `birches/boiler.py` and the test data are in `data/`. `python -m
 1. Butcher (2007). *Performance of Integrated Hydronic Heating Systems*. BNL-79814-2008-IR. https://doi.org/10.2172/924431
 2. Batey et al. (1978). *Direct measurement of the overall efficiency and annual fuel consumption of residential oil-fired boilers*. https://www.osti.gov/biblio/6483756
 3. Batey and McDonald (2015). *Ultra Low Sulfur Home Heating Oil Demonstration Project*. BNL-108353-2015-IR. https://www.osti.gov/servlets/purl/1232685
+4. Slant/Fin. *Fine/Line 15 ratings chart*. https://slantfin.com/images/stories/Technical-Literature/ratings_fineline15_r.pdf
+5. Arena, L. (2013). *Measure guideline: condensing boilers, control strategies for optimizing performance and comfort in residential applications*. Consortium for Advanced Residential Buildings, Tables 3 and 4. https://docs.nlr.gov/docs/fy13osti/57826.pdf

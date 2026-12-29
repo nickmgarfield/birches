@@ -9,6 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26.4",
     "scipy>=1.17",
+    "tomli-w>=1.0",
 ]
 
 [project.optional-dependencies]
@@ -52,6 +53,8 @@ pytest = "^9.0.0"
 coolprop = "^8.0.0"
 openpyxl = "^3.1.0"
 xlrd = "^2.0.1"
+# One version, so that everyone's checks agree.
+ruff = "0.16.9"
 
 [build-system]
 requires = ["poetry-core>=2.0"]
