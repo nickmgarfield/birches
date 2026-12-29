@@ -2,23 +2,23 @@
 
 ## Bottom line up front (BLUF)
 
-In New England, heating a house with a heat pump emits less greenhouse gas than heating it with any fossil fuel or with electric baseboards. Oil emits the most. For an average house in Maine, the estimates are 3,200 to 4,300 lb of carbon dioxide (CO₂) per year for heat pumps, 8,800 lb for a natural gas boiler and 14,900 lb for an oil boiler.
+In New England, a heat pump emits less greenhouse gas than any fossil fuel or electric baseboards. Oil emits the most. For an average house in Maine, a year of heating comes to 3,200 to 4,300 lb of carbon dioxide (CO₂) with heat pumps, 8,800 lb with a natural gas boiler and 14,900 lb with an oil boiler.
 
-The answer for wood depends on a choice that measurements cannot settle. The same stove in the same house emits 2,000, 8,100 or 22,300 lb per year, depending on how the carbon in the wood is counted. Three published methods give those three answers, and the model offers all of them. By default it uses the middle one, which counts the warming that occurs while the forest grows back.
+Wood has no single answer. The same stove in the same house emits 2,000, 8,100 or 22,300 lb a year, depending on how the carbon in the wood is counted, and each way has published science behind it. The model offers all three. Unless told otherwise it uses the middle one, which counts the warming while the forest grows back.
 
 ## Introduction
 
-Heating a house releases greenhouse gases in the house, at a power plant or both. For fossil fuels and electricity, the accounting is settled: multiply the energy used by a published emission factor. The comparison then rests mainly on how efficient the equipment is.
+For fossil fuels and electricity, the accounting is settled. Multiply the energy by a published emission factor, and what remains is a question of how efficient the equipment is.
 
-A wood stove releases more CO₂ for each unit of energy than an oil boiler does, but the carbon came out of the air while the tree grew, and it will be taken up again if another tree replaces it. National inventories therefore leave this CO₂ out of the energy sector [1]. Searchinger and colleagues argue that applying the same rule to a single user is an error, because burning wood reduces emissions only if the wood is additional growth [2]. Cherubini and colleagues take a third path and calculate how much warming the CO₂ causes before regrowth has removed it [3].
+Wood is the hard case. A stove puts out more CO₂ per unit of energy than an oil boiler does. But the tree took that carbon out of the air as it grew, and the next tree will do the same if there is one. National inventories leave this CO₂ out of the energy sector [1]. Searchinger and colleagues call that an error when it is applied to a single user, because burning wood only cuts emissions if the wood is additional growth [2]. Cherubini and colleagues work out how much the CO₂ warms the climate before regrowth has taken it back [3].
 
-This paper applies all three methods to one house, to show how heating systems compare and whether the choice of method changes the ranking.
+All three methods are applied here to the same house.
 
 ## Methods
 
 ### Fuels and electricity
 
-Emissions are the sum of CO₂, methane and nitrous oxide from burning the fuel (Table 1). The last two are weighted by their warming over 100 years, 28 and 265 times that of CO₂ [4]. The CO₂ factors are from the Emission Factors Hub of the Environmental Protection Agency (EPA) [4], and those of the other gases are the residential values in its national inventory [5]. The distinction matters for wood: the Hub's methane factor for wood describes boilers, and a household fire emits about 40 times as much.
+Burning a fuel gives off CO₂, methane and nitrous oxide (Table 1). The last two are weighted by their warming over 100 years, 28 and 265 times that of CO₂ [4]. The CO₂ factors come from the Emission Factors Hub of the Environmental Protection Agency (EPA) [4], and those of the other gases are the residential values in its national inventory [5]. For wood the choice matters. The Hub's methane factor describes boilers, and a household fire gives off about 40 times as much.
 
 *Table 1. Emissions per million Btu of fuel.*
 
@@ -29,25 +29,25 @@ Emissions are the sum of CO₂, methane and nitrous oxide from burning the fuel 
 | Heating oil | 163 | 1.0 |
 | Wood | 207 | 20 |
 
-Electricity in New England carries 0.565 lb per kWh at the outlet, including a 4.2% loss in the wires [4]. That is the average of all plants. A second value, 0.928 lb per kWh, describes the plants that raise their output when demand rises. The average suits the footprint of a house. The second value suits the question of what a change in heating does this year, before the grid itself changes.
+Electricity in New England carries 0.565 lb per kWh at the outlet, including a 4.2% loss in the wires [4]. That is the average of all power plants, and it suits the footprint of a house. The plants that run harder when demand rises emit 0.928 lb per kWh. That figure suits a different question: what a change in heating does this year, before the grid itself changes.
 
 ### Three ways to count the carbon in wood
 
-The *neutral* method counts none of the CO₂ from wood, and only its methane and nitrous oxide. It follows the guidelines for national inventories, which record the carbon as a loss of forest when the tree is cut [1]. The method is sound for a nation that keeps both accounts. For a household, nothing records the loss.
+The *neutral* method counts only the methane and nitrous oxide from wood, and none of its CO₂. It follows the guidelines for national inventories, which record the carbon as lost forest when the tree is cut [1]. A nation keeps both sets of books. For a household, nobody records the loss.
 
-The *regrowth* method counts a share of the CO₂ that depends on how long the forest takes to grow back. The longer it takes, the longer the CO₂ warms the climate. Over 100 years, the share is 4% for a crop that regrows in 10 years, 21% for 50 years and 43% for 100 years [3]. The default is 70 years, or 30%, because harvests in Massachusetts are commonly delayed until a stand reaches that age [6].
+The *regrowth* method counts a share of the CO₂. The longer the forest takes to grow back, the longer the CO₂ warms the climate, and the larger the share. Over 100 years it is 4% for a crop that regrows in 10 years, 21% for 50 years and 43% for 100 years [3]. The default is 70 years, or 30%, because harvests in Massachusetts are commonly delayed until a stand reaches that age [6].
 
-The *stack* method counts all of the CO₂, as for a fossil fuel. It follows the proposal to count what leaves the chimney and to give credit only where the wood is proven to be additional [2].
+The *stack* method counts all of the CO₂, as for a fossil fuel. It follows the proposal to count what leaves the chimney and give credit only where the wood is proven to be additional [2].
 
 ### Example house
 
-The example is a house with the average heat loss of the homes in a Maine field study, 25,700 Btu/h at 5 °F, in the weather of Augusta over one year. It needs 62 million Btu of heat. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pump-model.md), [oil boilers](oil-boiler-model.md), [propane and gas](duct-propane-model.md) and [wood stoves](wood-stove-model.md).
+The house loses as much heat as the average home in a Maine field study, 25,700 Btu/h at 5 °F, and stands in Augusta. It needs 62 million Btu a year. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pump-model.md), [oil boilers](oil-boiler-model.md), [propane and gas](duct-propane-model.md) and [wood stoves](wood-stove-model.md).
 
 ## Results
 
 ### Heat pumps emit least among systems without wood
 
-Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 49% as much as the gas boiler (Table 2). With the higher value for electricity, central heat pumps still emitted less than half as much as oil, but their advantage over gas narrowed to 20%. Electric baseboards show that the benefit comes from the heat pump and not from electricity alone: they emitted more than a gas boiler even on New England's average power.
+Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 49% as much as the gas boiler (Table 2). Counted at the higher rate for electricity, a central heat pump still emits less than half as much as oil, but only 20% less than gas. Plain electric baseboards emit more than a gas boiler even at the average rate, so electricity alone is no help.
 
 *Table 2. Yearly emissions from heating an average Maine house.*
 
@@ -65,25 +65,25 @@ Heat pumps emitted 21 to 29% as much as the oil boiler, and 36 to 49% as much as
 
 ### The method decides where wood ranks
 
-Wood ranks first, near the gas boiler or last, depending on the method. No improvement in the stove would close a gap of that size.
+Wood comes first, close to the gas boiler or last, depending on the method. A better stove can't close a gap that wide.
 
-The time to regrow matters almost as much as the method. Wood from a stand that recovers in 30 years emits 4,400 lb, close to a central heat pump, and wood from a stand that needs 100 years emits 10,700 lb, more than a propane boiler. The horizon matters too. Over 20 years instead of 100, the share for a 70-year forest rises from 30 to 93% [3], so a reader concerned with the next two decades should use the stack method.
+The forest matters almost as much. Wood from a stand that recovers in 30 years emits 4,400 lb, close to a central heat pump. From a stand that needs 100 years, it emits 10,700 lb, more than a propane boiler. So does the time horizon. Over 20 years instead of 100, the share for a 70-year forest goes from 30 to 93% [3], so anyone concerned with the next two decades should use the stack method.
 
-Studies of northeastern forests support neither end of this range. For Massachusetts, the Manomet Center estimated that wood heat which replaces oil repays its extra carbon in 3 to 15 years, and wood heat which replaces gas in 17 to 37 years [6]. A later study of wood pellets in the region found that their emissions match those of fossil heating or better them if harvests stay the same, and exceed them if harvests rise [7].
+Studies of northeastern forests land between the extremes. For Massachusetts, the Manomet Center estimated that wood heat pays back its extra carbon in 3 to 15 years when it replaces oil, and in 17 to 37 years when it replaces gas [6]. A later study of wood pellets in the region found that they match fossil heating or beat it if harvests stay the same, and do worse if harvests rise [7].
 
 ### Limits of the estimates
 
-Only combustion and power generation are counted. Methane that leaks from gas wells and pipes, the energy used to refine and deliver fuels, refrigerant that escapes from heat pumps, and chainsaws and trucks for wood are all left out. The omission probably favors natural gas most, because its leaks are methane.
+Only burning fuel and making electricity are counted. Methane leaking from gas wells and pipes, the energy used to refine and deliver fuels, refrigerant escaping from heat pumps, and the chainsaws and trucks behind firewood are all left out. That probably flatters natural gas the most, because its leaks are methane.
 
-The methane factor for wood is one value for all household fires, and tests of stoves vary widely. Soot is not counted either, nor is the smoke itself, which harms health whatever its effect on the climate.
+The methane factor for wood is one value for every household fire, and tests of stoves vary widely. Soot isn't counted. Nor is the smoke itself, which harms health whatever it does to the climate.
 
-The regrowth method assumes that the forest is cut and then grows back completely. It does not describe wood that would have been burned or left to rot anyway, whose share would be lower, or land that is cleared for good, for which the stack method is right.
+The regrowth method assumes a forest that is cut and grows back completely. Wood that would have been burned or left to rot anyway deserves a lower share. Land cleared for good belongs under the stack method.
 
 ## Conclusions
 
-A household in New England that wants to cut the emissions of its heating has a dependable option in a heat pump, whose advantage over oil holds for every assumption tested here. The advantage over gas is large on average electricity but shrinks to a fifth for a central system on the plants that follow demand, so it depends on how fast the grid adds clean power.
+For cutting the emissions of a New England house, a heat pump is the dependable choice. It beats oil under every assumption tested here. Its lead over gas is wide on average electricity but shrinks to a fifth for a central system on the plants that follow demand, so it depends on how fast the grid adds clean power.
 
-For a household that burns wood, the useful question is where the wood comes from. Trees that had to be cleared, or a woodlot that is thinned and kept growing, belong toward the neutral end of the range. Wood from newly cut mature forest belongs toward the other. A comparison that states one number for wood should name its method, because the method decides where wood ranks.
+For wood, ask where it came from. Trees that had to come down anyway, or a woodlot that is thinned and kept growing, belong near the neutral end. Newly cut mature forest belongs near the other. Any single number for wood should come with the name of its method.
 
 ## Code and data
 

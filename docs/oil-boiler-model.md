@@ -2,61 +2,61 @@
 
 ## Bottom line up front (BLUF)
 
-An oil boiler burns more fuel than its efficiency label suggests, because it loses heat whenever it is hot, even when the house needs none. The open-source model described here predicts fuel use from the load on the boiler, and was tested against published laboratory measurements of ten heating systems.
+An oil boiler loses heat for as long as it is hot, whether or not the house wants any. The efficiency on its label hides most of that. For a boiler three times larger than the house needs, which also makes the hot water, yearly fuel use comes out 7 to 58% above what the label implies, with a median of 16%.
 
-Once calibrated to a specific boiler, the model predicts fuel use with a median error of 3% in tests withheld from the calibration. Assuming the label efficiency gives a median error of 18%, and always errs toward too little fuel over a year. For boilers three times larger than the house needs, which also supply hot water, annual fuel use is estimated to exceed the label's prediction by 7 to 58%, with a median of 16%.
+The open-source model described here predicts fuel use from the load on the boiler. Fitted to laboratory tests of a boiler, it predicts the boiler's other tests with a median error of 3%. The label's median error is 18%, and over a year it always guesses too little fuel.
 
-A homeowner can get most of the way to a calibrated estimate from the boiler's size and two facts: the combustion efficiency written on the service tag, and whether the boiler stays hot between calls for heat. The results describe the boiler alone. Losses from pipes and baseboards are not included, and the model has not been tested against metered homes.
+A homeowner doesn't need a laboratory to get close. The size of the boiler, the combustion efficiency on its service tag, and whether it stays hot between calls for heat bring the median error for a year down to 4%.
+
+The results cover the boiler alone, without the heat lost from pipes and baseboards. They come from ten heating systems in a laboratory and have not been checked against homes.
 
 ## Introduction
 
-An oil boiler heats water, which a pump circulates through baseboards or radiators. In many homes it also makes the domestic hot water. In the United States its label states an annual fuel utilization efficiency (AFUE), typically near 85%. Comparisons of heating costs usually divide the heat a house needs by this number.
+An oil boiler heats water, and a pump sends it through baseboards or radiators. Often it makes the domestic hot water too. In the United States its label gives an annual fuel utilization efficiency (AFUE), typically near 85%, and cost comparisons usually divide the heat a house needs by that number.
 
-That calculation treats efficiency as constant, but it falls with the load. A boiler is sized for more than the coldest day of the year, so its burner is off most of the time. While the burner is off, the hot boiler loses heat to the chimney and the surrounding room. The loss is roughly the same whether the house needs much heat or little, so its share of the fuel grows as the load falls. One boiler with a label rating of 84% measured 84% with its burner on continuously but 42% while supplying only hot water (Figure 1).
+The trouble is that efficiency falls with the load. A boiler is sized for more than the coldest day of the year, so its burner is off most of the time, and all that while it loses heat to the chimney and the room around it. That loss is roughly the same whether the house needs much heat or little, so in mild weather it takes a larger share of the fuel. One boiler with a label of 84% did measure 84% with its burner on continuously, but 42% while making only hot water (Figure 1).
 
 ![Boiler efficiency collapses at low load](figures/boiler_load.png)
 
 *Figure 1. Efficiency depends on load, and most of all below 10% of maximum output. Points are laboratory tests and curves are the calibrated model.*
 
-The AFUE rating accounts for some off-cycle loss, but under favorable assumptions. It excludes hot water, assumes that the boiler is 1.7 times larger than needed and supplies water at only 140 °F, and counts heat lost through the jacket as useful [1]. A house that departs from those assumptions will burn more oil.
-
-To learn how much more, and whether a homeowner can estimate it without testing the boiler, this paper fits a model with two constants to laboratory tests and compares its predictions with those of the label. The model is accurate when calibrated to the boiler. Without test data, knowing how the boiler is controlled recovers most of that accuracy.
+The AFUE rating does allow for some of this, on generous terms. It leaves out hot water, assumes a boiler 1.7 times larger than needed with water at only 140 °F, and counts heat lost through the jacket as useful [1]. Houses that differ from that burn more oil.
 
 ## Methods
 
 ### Model
 
-The model divides time between two states. While the burner is on, the boiler turns a fixed fraction of the fuel energy into useful heat. That fraction is the steady efficiency, $\eta$, and it already includes the losses up the flue and through the jacket. While the burner has nothing to supply, the boiler still uses fuel to replace the heat it loses. This idle loss, $i$, is expressed as a fraction of the fuel used at full output. Average fuel use is then
+The boiler is either firing or idle. While it fires, it turns a fixed fraction of the fuel into useful heat: the steady efficiency, $\eta$, which already includes the losses up the flue and through the jacket. While it idles, it still burns some fuel to replace the heat it loses. That idle loss, $i$, is a fraction of the fuel used at full output. Average fuel use is then
 
 ```math
 F = \frac{Q_{max}}{\eta}\left[\frac{Q}{Q_{max}} + i\left(1 - \frac{Q}{Q_{max}}\right)\right]
 ```
 
-where $Q$ is the average heat output, for heating and hot water together, and $Q_{max}$ is the maximum output. Efficiencies are based on the higher heating value of the fuel, as US ratings are.
+where $Q$ is the average heat output, for heating and hot water together, and $Q_{max}$ is the maximum output. Efficiencies use the higher heating value of the fuel, as US ratings do.
 
-Fuel use is a straight line in load. Annual fuel use therefore depends only on the total heat delivered over the year and the number of hours the boiler is kept ready, not on how the load varied from hour to hour.
+This is a straight line in load, which makes a year easy to add up. Only the total heat and the number of hours that the boiler stays ready matter, not how the load moved from hour to hour.
 
-Idle loss also depends on water temperature. In two of the systems, tests at different temperatures imply that the loss grows with roughly the square of the difference between the water and the room. The model uses that relation to represent controls that lower the water temperature in mild weather. It rests on 11 tests and has not been checked on other boilers. Electricity use is estimated from typical measured draws of 200 W for the burner and 100 W for the circulating pump.
+Hotter water loses more. Tests of two systems at different temperatures imply that the idle loss grows with roughly the square of the difference between water and room. The model uses that for controls that cool the water in mild weather. It rests on 11 tests and has not been checked on other boilers. Electricity is taken as 200 W for the burner and 100 W for the pump, which are typical measured values.
 
-Baseboards can limit the heat that reaches the rooms. If their rating is given, the model lowers it to the conditions in the house. A rating assumes water at 180 °F on average and air at 65 °F, and includes 15% that is not heat from the water [4]. Output falls with the temperature difference between water and room, raised to the power of 1.33. That is the median of four published rating tables [5], whose exponents range from 1.24 to 1.44. With water leaving the boiler at 180 °F and cooling by 20 °F on its way, baseboards emit 72% of their rating into a room at 70 °F. The results below assume that the baseboards are large enough.
+If the rating of the baseboards is given, the model also checks that they can deliver the heat. Ratings assume water at 180 °F on average and air at 65 °F, and include 15% that is not heat from the water [4]. Output falls with the temperature difference between water and room, raised to the power of 1.33, the median of four published rating tables [5] whose exponents range from 1.24 to 1.44. With water leaving at 180 °F and cooling by 20 °F on its way, baseboards give 72% of their rating to a room at 70 °F. In the results below, they are assumed to be large enough.
 
 ### Test data
 
-The tests come from a study at Brookhaven National Laboratory that measured fuel input and heat output for 12 heating systems, nine burning oil and three burning gas [1]. Each system is called a unit here. The tests lasted from 2 to 48 hours and ranged from idling to continuous firing, with heating loads, hot water loads or both.
+Brookhaven National Laboratory measured the fuel and heat of 12 heating systems, nine on oil and three on gas [1]. Each is called a unit here. Tests ran from 2 to 48 hours, from idling to continuous firing, with heating, hot water or both.
 
-Of the 141 reported tests, 115 were used. The other 26 were set aside because they were run at an unusual draft, water temperature or firing rate, or without the hot water tank. Ten units have tests at part load, 73 in all. The other two were tested only when idle or at steady output.
+Of 141 tests, 115 were used. The other 26 were run at an unusual draft, water temperature or firing rate, or without the hot water tank. Ten units have tests at part load, 73 in all. The other two were tested only idle or at steady output.
 
 ### Evaluation
 
-Each part load test was predicted after calibrating the model to all the other tests of the same unit. The prediction was then repeated using only the unit's idle and steady tests, which are the least that could identify both constants. For comparison, the fuel use that the label rating implies was computed for the seven part-load units that have one. Errors are the logarithm of predicted over measured fuel use, which for small errors equals the fractional error.
+Each part load test was predicted by a model fitted to all the other tests of that unit, and then again by one fitted only to its idle and steady tests, the minimum that pins down both constants. The label's prediction was worked out for the seven part-load units that have a label. Errors are logarithms of predicted over measured fuel use, which match the fractional error when small.
 
-Annual fuel use was judged with the example house of the Brookhaven study. It is in Harrisburg, Pennsylvania, needs 40,000 Btu/h at 7 °F, and draws 64 gallons of hot water a day. Its boiler stays ready all year. The house's total annual heat was inferred from the study's published results. With that single value, the straight-line model reproduces the published annual efficiencies of the 12 systems in both boiler sizes to within one percentage point, with one exception. The published value for unit 2 at twice the needed size is 3.5 points above the model's result and does not fit the pattern of the others.
+Yearly fuel use is for the example house in the Brookhaven study. It is in Harrisburg, Pennsylvania, needs 40,000 Btu/h at 7 °F, draws 64 gallons of hot water a day, and keeps its boiler ready all year. Its total yearly heat was inferred from the study's published results. With that one number, the model reproduces the published annual efficiencies of the 12 systems at both boiler sizes to within one percentage point, except for unit 2 at twice the needed size. The published value there is 3.5 points above the model and out of line with the other units.
 
 ## Results
 
 ### Fuel use at part load
 
-The calibrated model had a median error of 2.5% and a mean error of 6.5% (Table 1). Two tests were almost as good as many: calibrating to only the idle and steady tests raised the median error to 3.6%. The label was much worse, at 18%.
+The calibrated model had a median error of 2.5% and a mean of 6.5% (Table 1). Two tests did nearly as well as all of them: fitted to the idle and steady tests alone, the median rose only to 3.6%. The label was off by 18%.
 
 *Table 1. Errors in predicted fuel use at part load.*
 
@@ -66,25 +66,25 @@ The calibrated model had a median error of 2.5% and a mean error of 6.5% (Table 
 | Model, calibrated to idle and steady tests | 73 | 3.6% | 7.5% | 60% |
 | Label efficiency | 50 | 18.4% | 22.8% | 14% |
 
-The mean exceeds the median because of a few tests at very low load. Six tests account for 71% of the squared error, and five of them are below 4% of maximum output. Above 10% of maximum output, the median error was 1.5%.
+A few tests at very low load pull the mean up. Six of them make up 71% of the squared error, and five of those are below 4% of maximum output. Above 10% of maximum output, the median error was 1.5%.
 
-Hot water is harder to predict than heating. The median errors were 4.5 and 1.9%, and the model underestimated fuel use for hot water by 5% on average. A plausible reason is that a call for hot water heats the boiler to its upper temperature limit, and the added heat is then lost. The model has no term for that effect.
+Hot water is harder to predict than heating, with median errors of 4.5 and 1.9%, and the model came out 5% low on hot water on average. A call for hot water probably heats the boiler to its upper limit, and that extra heat is then lost. The model has no term for it.
 
-Leaving out the unusual tests made little difference. Adding the six part load tests that had been set aside changed the median error from 2.5 to 3.0%.
+Putting back the six part load tests that had been set aside moved the median error from 2.5 to 3.0%.
 
 ### Label efficiency against annual efficiency
 
-Over a year, every rated oil boiler fell short of its label (Figure 2). In the example house, with a boiler three times larger than needed, the calibrated annual efficiencies ranged from 53 to 82%, while the labels ranged only from 83 to 88%. The label thus hides most of the difference between boilers. Two boilers rated at 84%, units 1 and 10, reached 75 and 62%.
+Over a year, every rated oil boiler fell short of its label (Figure 2). In the example house, with a boiler three times larger than needed, annual efficiency ran from 53 to 82%, while the labels ran only from 83 to 88%. Units 1 and 10 are both rated at 84%. One reached 75% and the other 62%.
 
 ![Annual efficiency falls well below the label rating](figures/boiler_label.png)
 
 *Figure 2. Boilers with nearly the same label differ widely over a year. Annual values are calculated from laboratory tests for the example house, with a boiler three times larger than needed. Numbers identify the units.*
 
-Unit 12 isolates one cause. It was idled twice, once set up to make hot water in a coil inside the boiler (a tankless coil) and once with a separate tank. The coil requires the boiler to stay hot at all times, and its idle loss was four times larger. In the example house, it would raise annual fuel use by about a third.
+A tankless coil is one reason. It makes hot water inside the boiler, which must then stay hot at all times. Unit 12 was idled both with a coil and with a separate tank, and the coil's idle loss was four times larger. In the example house, that would burn about a third more fuel a year.
 
 ### Estimates without a test
 
-Few homeowners can have a boiler tested, so something else must stand in for the two constants. Combustion efficiency, which a technician measures in the flue, is one candidate. It was typically 5 percentage points above the steady efficiency, because it misses heat lost through the jacket and other minor paths. The other candidate is the type of control, which sets the typical idle loss (Table 2).
+Few boilers will ever be tested, so something else has to stand in for the two constants. The combustion efficiency that a technician measures in the flue can replace the steady efficiency. It typically read 5 percentage points higher, because it misses heat lost through the jacket and a few smaller leaks. The type of control gives a typical idle loss (Table 2).
 
 *Table 2. Typical idle loss by type of control.*
 
@@ -96,9 +96,9 @@ Few homeowners can have a boiler tested, so something else must stand in for the
 
 *Unit 12 counts twice, once with each hot water arrangement.*
 
-With these two facts, the median error in annual fuel use was 4%, compared with 15% for the label. Each boiler's own data were left out of the typical values used to predict it. The label combined with the type of control did about as well as combustion efficiency. Both methods still failed for unit 12 with the tankless coil, whose fuel use they underestimated by about 20%. There are only eight cases, so these figures are indicative.
+With those two facts, the median error in yearly fuel use was 4%, against 15% for the label. No boiler's own data went into the typical values used to predict it. The label plus the type of control did about as well as combustion efficiency. Both came out about 20% low for unit 12 with its tankless coil. There are only eight cases here, so the figures are rough.
 
-Size matters most for boilers that are kept warm (Figure 3). For a typical one, going from twice to four times the needed size lowers annual efficiency from 72 to 64%. For a cold start boiler, the drop is from 77 to 75%. In the example house, a kept-warm boiler three times too large, with a combustion efficiency of 84%, would burn about 1,040 gallons a year. Dividing by an 84% label gives 840.
+Size matters most for boilers that are kept warm (Figure 3). Going from twice to four times the needed size takes a typical one from 72 to 64% over a year, and a cold start boiler only from 77 to 75%. A kept-warm boiler three times too large, with a combustion efficiency of 84%, would burn about 1,040 gallons a year in the example house. Dividing by an 84% label gives 840.
 
 ![Oversizing costs most when the boiler is kept warm](figures/boiler_size.png)
 
@@ -106,25 +106,23 @@ Size matters most for boilers that are kept warm (Figure 3). For a typical one, 
 
 ### Comparison with independent evidence
 
-Older boilers follow the same straight line. A 1978 study reported seasonal efficiencies for four boilers of that period, calculated from laboratory tests at one to four times the needed size [2]. With the model fitted to each boiler at one and two times the needed size, the largest error in fuel use at the other two sizes was 2.8%.
+A 1978 study worked out seasonal efficiencies for four boilers of its day, from laboratory tests at one to four times the needed size [2]. Fitted to each boiler at one and two times the needed size, the model missed the fuel use at the other two sizes by 2.8% at most.
 
-Field data are scarce, but the available result agrees in size. In an earlier New York study, fuel deliveries before and after ten homes received high-efficiency boilers showed average savings of 26% [3]. The model's estimates for replacing the 22-year-old boiler, unit 10, with either of the two best rated oil boilers in this study are both 24%. Their labels would predict savings of 3 and 4%. This is a check of plausibility rather than a validation, because the models of the boilers in those homes were not reported.
+There is little field data. In an earlier New York study, ten homes that got high-efficiency boilers saved 26% on average, judging by fuel deliveries before and after [3]. The model puts the saving from replacing the 22-year-old unit 10 with either of the two best rated oil boilers at 24%. Their labels would promise 3 and 4%. The two results agree, but the study didn't say which boilers those homes had, so this doesn't prove much.
 
 ### Limits of the model
 
-The model stops at the boiler. It does not include heat lost from pipes and baseboards, or the extra outdoor air that a burner and chimney draw into the house. It also counts all idle loss as wasted. If the boiler sits in a heated space, some of that loss warms the house, and the true penalty is smaller.
+The model stops at the boiler. It leaves out heat lost from pipes and baseboards, and the extra outdoor air that a burner and chimney pull into the house. It also treats all idle loss as wasted. If the boiler sits in a heated space, some of that heat warms the house and the real penalty is smaller.
 
-The tested sample is small and dates from 2006 and 2007. Only one unit was an old boiler taken from a home, so the results say little about how performance declines with age or poor maintenance. All tests were run in a laboratory. The model does not represent the gain that a condensing boiler obtains from cool return water.
+The tests date from 2006 and 2007, and all were run in a laboratory. Only one unit was an old boiler taken out of a home, so they say little about age or poor maintenance. Condensing boilers, which gain from cool return water, are covered in [another paper](duct-propane-model.md).
 
-The straight-line form was proposed by the authors of the tests [1], who chose it with the same data that measure its accuracy here.
+The authors of the tests proposed the straight line [1], from the same data that measure its accuracy here.
 
 ## Conclusions
 
-Two constants, the efficiency at steady output and the idle loss, are enough to predict the fuel use of an oil boiler to within 3% in the median laboratory test. The label reports neither. In the estimates for a full year, it understates fuel use for every rated oil boiler examined, and it assigns nearly equal ratings to boilers that differ by a third or more in fuel use.
+The label is the wrong number for comparing oil with other heat. Boilers with nearly the same label can differ by a third or more in the oil they burn. The combustion efficiency on the service tag, the type of control and the size of the boiler do much better, and none of them needs a laboratory. [Heat pumps](installed-heat-pump-model.md) fall short of their ratings too, so the same care belongs on both sides of the comparison.
 
-A fair comparison of oil with other heating systems should therefore not use the label. Where nothing better is available, use the combustion efficiency on the service tag, the way the boiler is controlled and its size relative to the house. The same standard should apply to the alternatives, since [heat pumps](heat-pump-model.md) also fall short of their ratings in use.
-
-The next step is to test the model against homes with known oil deliveries. Summer deliveries would be especially useful, because a boiler that only makes hot water in summer reveals its idle loss directly.
+Homes with known oil deliveries would put the model to a real test. Summer deliveries are the most telling, because a boiler that only makes hot water shows its idle loss directly.
 
 ## Code and data
 

@@ -7,6 +7,7 @@ Write papers in this folder with the `write-science-well` skill in `.claude/skil
 - **Sections:** Bottom line up front (BLUF), Introduction, Methods, Results, Conclusions, then references.
 - **Format:** Markdown with numbered figures and tables. Headings are allowed; bullet lists are not.
 - **Voice:** objective, without "we" or "our". Name the thing that acts, such as the model, the test or the study, or state the result: "a range of installed prices" and not "we took a low and a high installed price".
+- **Tone:** plain words and verbs, as in explaining the result to a neighbor who is an engineer. Open with the finding and what it means for a house. Vary the length of sentences, let one lead to the next, and leave out sentences that announce, repeat or sum up. Contractions are fine.
 - **Units:** US units only, without metric equivalents: °F, ft², cfm, lb and gallons. Heat and fuel energy in Btu and Btu/h, never kWh. Electricity in kWh and kW. Prices of heat in dollars per million Btu.
 - **Spelling:** American.
 - **Project history stays out.** No earlier versions, abandoned ideas, fixed bugs or internal names. File names appear only in the closing note on code and data.
