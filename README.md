@@ -11,13 +11,13 @@ system. It also plans the cheapest day of heating.
 
 ## Try it
 
-Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does not support newer versions of Python.
+Needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs everything else, including Python 3.12.
 
-    poetry install
-    poetry run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
-    poetry run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
-    poetry run python -m comparison.compare ME             # yearly costs and greenhouse gases, at the prices of Maine
-    poetry run python -m pytest tests
+    uv sync
+    uv run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
+    uv run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
+    uv run python -m comparison.compare ME             # yearly costs and greenhouse gases, at the prices of Maine
+    uv run python -m pytest tests
 
 ## Use the models in your own code
 

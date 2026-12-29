@@ -1,5 +1,9 @@
 # Contributing
 
+`uv sync` installs what the programs and tests need, in the versions of `uv.lock`. Put `uv run` in front of a command to
+use them, as in `uv run ruff check .`. To add a package, run `uv add` for the library itself, `uv add --group apps` for the
+programs, or `uv add --group dev` for tools. A pull request should include the changed `uv.lock`.
+
 ## Code style
 
 The code follows the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html), with two deliberate
@@ -57,5 +61,6 @@ A commit that settles an issue says `Fixes #12`, and GitHub closes the issue onc
 
 ## Papers
 
-Papers in `docs/` follow [docs/style-guide.md](docs/style-guide.md). After changing one, run `python docs/pdfs/make_pdfs.py`
-to print its PDF again. `python -m docs.figures.make_figures` redraws the figures.
+Papers in `docs/` follow [docs/style-guide.md](docs/style-guide.md). After changing one, run
+`uv run python docs/pdfs/make_pdfs.py` to print its PDF again. `uv run python -m docs.figures.make_figures` redraws the
+figures.

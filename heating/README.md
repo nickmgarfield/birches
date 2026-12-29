@@ -16,7 +16,7 @@ are in Btu; only prices use the units on the bill (kWh, gallon, cord).
     python -m studies.validate_planner         # do the plans hold up in the simulator? about 1 min
     python -m pytest tests
 
-Run from the repo root, after `poetry install` with Python 3.11 or 3.12. OCHRE does not support newer ones. Live mode sends the coordinates you give it to Open-Meteo.
+Run from the repo root, after `uv sync`, with `uv run` in front of each command. Live mode sends the coordinates you give it to Open-Meteo.
 
 ## Example and your own house
 
