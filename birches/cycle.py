@@ -1,12 +1,10 @@
 """Steady vapor-compression cycle of a heat pump in heating mode.
 
-Refrigerant evaporates in the outdoor coil, is compressed, and condenses in the
-indoor coil. Given the heat to deliver, solve_cycle() finds the electricity and
-the compressor displacement that are needed.
+Refrigerant evaporates in the outdoor coil, is compressed, and condenses in the indoor coil. Given the heat to deliver,
+solve_cycle() finds the electricity and the compressor displacement that are needed.
 
-Everything is expressed per unit of nominal heat, which is the unit's maximum
-output at 47 F, so one set of equations covers every size of unit.
-docs/heat-pump-model.md derives the equations and gives the evidence for them.
+Everything is expressed per unit of nominal heat, which is the unit's maximum output at 47 F, so one set of equations
+covers every size of unit. docs/heat-pump-model.md derives the equations and gives the evidence for them.
 """
 
 from typing import NamedTuple
@@ -32,18 +30,13 @@ class HeatPumpConstants(NamedTuple):
     """What makes one heat pump different from another.
 
     Attributes:
-        indoor_coil_conductance: Heat transfer conductance of the indoor coil at
-            full airflow, per unit of nominal heat, per F.
-        outdoor_coil_conductance: The same for the outdoor coil, including the
-            effect of its fan.
-        work_factor: Compressor electricity divided by ideal work, at a low
-            pressure ratio.
-        standby_power: Constant draw of fans and electronics, as a fraction of
-            nominal heat.
-        work_loss: Fractional increase in compressor work at a pressure ratio
-            of 6.
-        flow_loss: Fractional increase in the compressor speed needed at a
-            pressure ratio of 6.
+        indoor_coil_conductance: Heat transfer conductance of the indoor coil at full airflow, per unit of nominal heat,
+            per F.
+        outdoor_coil_conductance: The same for the outdoor coil, including the effect of its fan.
+        work_factor: Compressor electricity divided by ideal work, at a low pressure ratio.
+        standby_power: Constant draw of fans and electronics, as a fraction of nominal heat.
+        work_loss: Fractional increase in compressor work at a pressure ratio of 6.
+        flow_loss: Fractional increase in the compressor speed needed at a pressure ratio of 6.
     """
 
     indoor_coil_conductance: float
@@ -59,8 +52,8 @@ class CycleResult(NamedTuple):
 
     Attributes:
         power_fraction: Electricity used, as a fraction of nominal heat.
-        displacement: Suction volume the compressor must sweep per unit of time.
-            Proportional to compressor speed. Only ratios are meaningful.
+        displacement: Suction volume the compressor must sweep per unit of time. Proportional to compressor speed. Only
+            ratios are meaningful.
     """
 
     power_fraction: np.ndarray
@@ -78,8 +71,7 @@ def solve_cycle(
         outdoor_temp_f: Outdoor air temperature.
         room_temp_f: Temperature of the air entering the indoor unit.
         airflow_fraction: Indoor airflow, as a fraction of full airflow.
-        air_capacity_rate: Mass flow times specific heat of the indoor air, per
-            unit of nominal heat, per F.
+        air_capacity_rate: Mass flow times specific heat of the indoor air, per unit of nominal heat, per F.
 
     Returns:
         The electricity and compressor displacement at steady state.
@@ -130,19 +122,16 @@ def solve_cycle(
 def _solve_compressor_work(run_compressor, shape):
     """Finds the compressor work that is consistent with itself.
 
-    The work depends on the evaporating temperature, which depends on the heat
-    drawn from outdoors, which depends on the work. Assuming more work means less
-    heat from outdoors, a warmer evaporator and less work needed. The surplus
-    (work needed minus work assumed) therefore always falls as the assumed work
-    rises, and has a single root between zero and the work needed at zero.
+    The work depends on the evaporating temperature, which depends on the heat drawn from outdoors, which depends on the
+    work. Assuming more work means less heat from outdoors, a warmer evaporator and less work needed. The surplus (work
+    needed minus work assumed) therefore always falls as the assumed work rises, and has a single root between zero and
+    the work needed at zero.
 
-    This uses regula falsi with the Illinois modification, which keeps the root
-    bracketed. Simple repeated substitution can oscillate forever in cold
-    weather.
+    This uses regula falsi with the Illinois modification, which keeps the root bracketed. Simple repeated substitution
+    can oscillate forever in cold weather.
 
     Args:
-        run_compressor: Function from assumed work to a tuple of needed work and
-            displacement.
+        run_compressor: Function from assumed work to a tuple of needed work and displacement.
         shape: Shape of the arrays to solve for.
 
     Returns:

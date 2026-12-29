@@ -14,7 +14,6 @@ The typical constants are always recalculated without the unit being tested. All
 errors are logarithms of predicted over measured values.
 """
 
-# pylint: disable=wrong-import-position
 import os
 
 # One thread per process is faster, because the processes run in parallel. This

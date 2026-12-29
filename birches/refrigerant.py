@@ -46,8 +46,8 @@ class PropertyTable(NamedTuple):
         suction_enthalpies: Vapor entering the compressor, Btu/lb.
         liquid_enthalpies: Liquid leaving the condenser, Btu/lb.
         suction_densities: Vapor entering the compressor, lb/ft3.
-        isentropic_works: Ideal compression work, Btu/lb. Rows are evaporating
-            temperatures and columns are condensing temperatures.
+        isentropic_works: Ideal compression work, Btu/lb. Rows are evaporating temperatures and columns are condensing
+            temperatures.
     """
 
     evaporating_temps_f: np.ndarray
@@ -104,7 +104,6 @@ def _fahrenheit_to_kelvin(temp_f):
 
 def compute_exact_density(temp_f, pressure_psi):
     """Computes the density of vapor in lb/ft3 with CoolProp."""
-    # pylint: disable-next=import-outside-toplevel
     from CoolProp import CoolProp
 
     density = CoolProp.PropsSI(
@@ -120,7 +119,6 @@ def compute_exact_properties() -> PropertyTable:
         Properties from CoolProp over the full temperature range.
     """
     # Optional dependency, needed only to regenerate or test the polynomials.
-    # pylint: disable-next=import-outside-toplevel
     from CoolProp import CoolProp
 
     def get(output, input_1, value_1, input_2, value_2):

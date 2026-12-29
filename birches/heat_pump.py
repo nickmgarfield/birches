@@ -1,8 +1,8 @@
 """Heating performance of a variable-speed air-source heat pump.
 
-Predicts heat output, electricity use and COP (heat divided by electricity in
-the same unit) from outdoor temperature and either heating load or compressor
-speed. The method, its accuracy and its limits are described in docs/heat-pump-model.md.
+Predicts heat output, electricity use and COP (heat divided by electricity in the same unit) from outdoor temperature
+and either heating load or compressor speed. The method, its accuracy and its limits are described in
+docs/heat-pump-model.md.
 
 Typical usage example:
 
@@ -102,20 +102,17 @@ class HeatPump:
     """One outdoor unit and the indoor unit connected to it.
 
     Attributes:
-        nominal_heat_btu_per_h: Maximum heat output at 47 F. Data sheets call
-            this the maximum capacity, as distinct from the rated capacity.
-        min_heat_fraction: Lowest continuous heat output, as a fraction of
-            nominal heat. The unit cycles on and off below this.
+        nominal_heat_btu_per_h: Maximum heat output at 47 F. Data sheets call this the maximum capacity, as distinct
+            from the rated capacity.
+        min_heat_fraction: Lowest continuous heat output, as a fraction of nominal heat. The unit cycles on and off
+            below this.
         constants: Physical constants, usually set by calibrate_to_tests().
-        full_airflow_cfm: Highest indoor airflow. None assumes a typical
-            value for the size of the unit.
-        nominal_speed: Compressor speed that delivers the nominal heat. Any unit
-            will do. The default of 1 makes all speeds relative.
-        top_speed_temps_f: Outdoor temperatures for top_speed_fractions, in
-            increasing order.
-        top_speed_fractions: Fastest the compressor runs at those temperatures,
-            as fractions of nominal speed. Interpolated between temperatures and
-            constant beyond them. Usually set by calibrate_max_heat().
+        full_airflow_cfm: Highest indoor airflow. None assumes a typical value for the size of the unit.
+        nominal_speed: Compressor speed that delivers the nominal heat. Any unit will do. The default of 1 makes all
+            speeds relative.
+        top_speed_temps_f: Outdoor temperatures for top_speed_fractions, in increasing order.
+        top_speed_fractions: Fastest the compressor runs at those temperatures, as fractions of nominal speed.
+            Interpolated between temperatures and constant beyond them. Usually set by calibrate_max_heat().
         shutoff_temp_f: Outdoor temperature below which the unit turns off.
         has_frost_losses: Whether to include losses from frost and defrosting.
         idle_power_kw: Electricity used while the compressor rests. It hardly depends on the size of the unit.
@@ -170,13 +167,11 @@ class HeatPump:
             load_btu_per_h: Heat wanted. Infinity runs the unit at maximum output.
             outdoor_temp_f: Outdoor air temperature.
             room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None
-                lets the fan follow the heat output.
+            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
 
         Returns:
-            Performance including frost, cycling losses and idle draw. Heat
-            output is limited to the maximum, and the rest is reported as unmet
-            load.
+            Performance including frost, cycling losses and idle draw. Heat output is limited to the maximum, and the
+            rest is reported as unmet load.
 
         Raises:
             ValueError: A load is negative.
@@ -223,8 +218,7 @@ class HeatPump:
             speed: Compressor speed, in the same unit as nominal_speed.
             outdoor_temp_f: Outdoor air temperature.
             room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None
-                lets the fan follow the heat output.
+            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
 
         Returns:
             Steady performance with a clean coil. There is no unmet load.
@@ -273,9 +267,8 @@ class HeatPump:
             room_temp_f: Temperature of the air entering the indoor unit.
 
         Returns:
-            Maximum heat output in Btu/h, including frost losses. Zero below the
-            shutoff temperature, and never more than three times the nominal
-            heat.
+            Maximum heat output in Btu/h, including frost losses. Zero below the shutoff temperature, and never more
+            than three times the nominal heat.
         """
         outdoor_temp_f = np.asarray(outdoor_temp_f, dtype=float)
         top_speed = self.nominal_speed * np.interp(outdoor_temp_f, self.top_speed_temps_f, self.top_speed_fractions)
@@ -302,15 +295,14 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes COP for continuous running with a clean coil.
 
-        This is what laboratories measure. Unlike compute_cop() it has no frost
-        or cycling losses, and does not limit the heat output.
+        This is what laboratories measure. Unlike compute_cop() it has no frost or cycling losses, and does not limit
+        the heat output.
 
         Args:
             heat_btu_per_h: Heat output.
             outdoor_temp_f: Outdoor air temperature.
             room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None
-                lets the fan follow the heat output.
+            airflow_fraction: Indoor airflow as a fraction of full airflow. None lets the fan follow the heat output.
 
         Returns:
             Steady COP.
@@ -338,25 +330,23 @@ class HeatPump:
     def calibrate_max_heat(self, outdoor_temp_f, max_heat_btu_per_h, room_temp_f=RATING_ROOM_TEMP_F) -> "HeatPump":
         """Sets the top compressor speed from maximum heat outputs.
 
-        Each output is converted to the compressor speed it implies. Speed is
-        interpolated between the temperatures given and held constant beyond
-        them. The conversion depends on the constants, so if there are also
-        tests, give everything to calibrate_to_tests() at once.
+        Each output is converted to the compressor speed it implies. Speed is interpolated between the temperatures
+        given and held constant beyond them. The conversion depends on the constants, so if there are also tests, give
+        everything to calibrate_to_tests() at once.
 
         Args:
             outdoor_temp_f: Outdoor air temperatures, in any order.
-            max_heat_btu_per_h: Maximum heat output at each temperature, in
-                steady operation without frost, as data sheets state it. In
-                damp cold air compute_max_heat() then returns up to 4% less,
-                because it includes frost and defrosting.
+            max_heat_btu_per_h: Maximum heat output at each temperature, in steady operation without frost, as data
+                sheets state it. In damp cold air compute_max_heat() then returns up to 4% less, because it includes
+                frost and defrosting.
             room_temp_f: Temperature of the air entering the indoor unit.
 
         Returns:
             A copy of this heat pump with the new speed limits.
 
         Raises:
-            ValueError: A heat output is not positive or above three times the
-                nominal heat, or two temperatures are the same.
+            ValueError: A heat output is not positive or above three times the nominal heat, or two temperatures are the
+                same.
         """
         outdoor_temps_f = np.atleast_1d(np.asarray(outdoor_temp_f, dtype=float))
         max_heats_btu_per_h = np.atleast_1d(np.asarray(max_heat_btu_per_h, dtype=float))
@@ -381,8 +371,7 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured COP, less 1.
 
-        See calibrate_to_tests() for the arguments. A few percent is normal after
-        a calibration.
+        See calibrate_to_tests() for the arguments. A few percent is normal after a calibration.
         """
         predicted_cop = self.compute_steady_cop(heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
         return predicted_cop / np.asarray(cop, dtype=float) - 1
@@ -402,41 +391,35 @@ class HeatPump:
     ) -> "HeatPump":
         """Fits the physical constants to measured performance.
 
-        Each constant starts from the prior and moves only as far as the tests
-        justify, so three tests can be enough. Tests should be steady and free
-        of frost, and should cover a range of loads and temperatures.
+        Each constant starts from the prior and moves only as far as the tests justify, so three tests can be enough.
+        Tests should be steady and free of frost, and should cover a range of loads and temperatures.
 
         Args:
             outdoor_temp_f: Outdoor air temperature in each test.
             heat_btu_per_h: Heat output in each test.
             cop: Measured COP in each test.
             room_temp_f: Temperature of the air entering the indoor unit.
-            airflow_fraction: Indoor airflow as a fraction of full airflow. None
-                assumes the fan follows the heat output.
-            speed: Compressor speed in each test, in any unit, with NaN where it
-                is unknown. None if it was never measured. Speeds improve the fit
-                and also set nominal_speed.
+            airflow_fraction: Indoor airflow as a fraction of full airflow. None assumes the fan follows the heat
+                output.
+            speed: Compressor speed in each test, in any unit, with NaN where it is unknown. None if it was never
+                measured. Speeds improve the fit and also set nominal_speed.
             prior_constants: Expected constants before seeing the tests.
-            prior_log_spread: Standard deviation of the logarithm of each
-                constant around its expected value.
-            max_heat_outdoor_temp_f: Outdoor air temperatures of the maximum heat
-                outputs. None keeps the top speeds of the compressor.
-            max_heat_btu_per_h: Maximum heat output at each of them, in a room at
-                70 F. See calibrate_max_heat().
+            prior_log_spread: Standard deviation of the logarithm of each constant around its expected value.
+            max_heat_outdoor_temp_f: Outdoor air temperatures of the maximum heat outputs. None keeps the top speeds of
+                the compressor.
+            max_heat_btu_per_h: Maximum heat output at each of them, in a room at 70 F. See calibrate_max_heat().
 
         Returns:
             A copy of this heat pump with the fitted constants and maximum heat.
 
         Raises:
-            ValueError: A test is impossible: a heat output or COP is not
-                positive, a heat output is above three times the nominal heat,
-                or a COP is above the limit of physics.
+            ValueError: A test is impossible: a heat output or COP is not positive, a heat output is above three times
+                the nominal heat, or a COP is above the limit of physics.
             RuntimeError: No best fit was found.
 
         Warns:
-            CalibrationWarning: The fitted model is far from the tests, needs
-                less electricity than an ideal compressor, or has maximum heat
-                outputs from an earlier calibration, which no longer hold.
+            CalibrationWarning: The fitted model is far from the tests, needs less electricity than an ideal compressor,
+                or has maximum heat outputs from an earlier calibration, which no longer hold.
         """
         if (max_heat_outdoor_temp_f is None) != (max_heat_btu_per_h is None):
             raise ValueError("Give max_heat_outdoor_temp_f and max_heat_btu_per_h together.")
@@ -462,7 +445,6 @@ class HeatPump:
         def compute_errors(log_constants):
             """Returns the log errors in COP and speed, and the nominal speed."""
             candidate = dataclasses.replace(self, constants=cycle.HeatPumpConstants(*np.exp(log_constants)))
-            # pylint: disable=protected-access
             result = candidate._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction)
             cop_errors = np.log(heat_fraction / result.power_fraction / cop)
             if not has_speed.any():

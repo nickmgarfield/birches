@@ -12,7 +12,6 @@ standard tests. They are used here to compare products, not to judge the accurac
 of the model.
 """
 
-# pylint: disable=wrong-import-position
 import os
 
 # One thread per process is faster, because the processes run in parallel. This

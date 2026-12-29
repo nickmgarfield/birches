@@ -80,10 +80,30 @@ class Heater(Protocol):
         """Main source of energy."""
 
     def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat that the heater can deliver to the rooms, in Btu/h."""
+        """Computes the most heat that the heater can deliver to the rooms.
+
+        Args:
+            outdoor_temp_f: Outdoor temperature.
+            room_temp_f: Temperature of the rooms.
+
+        Returns:
+            The most heat in Btu/h.
+        """
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
-        """Computes performance while meeting a load. Raises ValueError if a load is negative."""
+        """Computes average performance while meeting a load.
+
+        Args:
+            load_btu_per_h: Heat needed by the rooms.
+            outdoor_temp_f: Outdoor temperature.
+            room_temp_f: Temperature of the rooms.
+
+        Returns:
+            Performance averaged over the times when the heater runs and rests. What it cannot supply is unmet load.
+
+        Raises:
+            ValueError: A load is negative.
+        """
 
 
 @dataclasses.dataclass(frozen=True)

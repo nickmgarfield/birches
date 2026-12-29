@@ -62,7 +62,18 @@ class StoveType(enum.Enum):
 
 
 class StoveOperatingPoint(NamedTuple):
-    """Performance at a steady burn rate. Losses are shares of the energy in the wood."""
+    """Performance at a steady burn rate. Losses are shares of the energy in the wood.
+
+    Attributes:
+        heat_btu_per_h: Heat that reaches the room.
+        fuel_btu_per_h: Energy in the wood burned, on the higher heating value.
+        efficiency: Heat divided by the energy in the wood.
+        chemical_loss: Loss with smoke and gases that did not burn.
+        latent_loss: Loss with the water vapor from the wood and its combustion.
+        sensible_loss: Loss with the hot flue gas.
+        flue_temp_f: Temperature of the gas as it enters the flue.
+        flue_flow_lb_per_h: Flow of dry gas up the flue.
+    """
 
     heat_btu_per_h: np.ndarray
     fuel_btu_per_h: np.ndarray

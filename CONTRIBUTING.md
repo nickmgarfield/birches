@@ -38,6 +38,9 @@ gives a missing result. Add the bad values to `tests/test_checks.py`.
 
 ## Commits and issues
 
+GitHub runs `ruff check .`, `ruff format --check .` and all tests on every push, on each version of Python that OCHRE
+supports. It also installs the library alone on the newest version. The steps are in `.github/workflows/checks.yml`.
+
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
 
 Papers in `docs/` follow [docs/STYLE.md](docs/STYLE.md).

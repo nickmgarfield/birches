@@ -1,0 +1,53 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # A pull request from this repository is already checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install poetry==2.4.3
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: poetry
+      - run: poetry env use ${{ matrix.python }}
+      - run: poetry install --no-interaction
+      - run: poetry run ruff check .
+      - run: poetry run ruff format --check .
+      - run: poetry run python -m pytest tests
+      - name: Test the pages of homescan
+        run: for file in tests/*.mjs; do node "$file" || exit 1; done
+
+  library:
+    # The models alone must work on versions of Python that OCHRE does not support yet.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install . pytest
+      - run: python -m pytest tests/test_checks.py tests/test_heaters.py
+      - name: Use the installed copy, away from the repository
+        run: cd / && python -c "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, 17))"
