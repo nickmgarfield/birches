@@ -27,6 +27,7 @@ from heating.settings import Settings
 from studies import (
     EXAMPLE_DIR,
     calibrate_heat_pump,
+    fit_refrigerant,
     makers,
     validate_boiler,
     validate_ducts,
@@ -100,7 +101,7 @@ def _infer_flow_per_revolution(tests: pd.DataFrame, heat_pump: HeatPump) -> pd.D
 
     evaporating_pressure = pd.Series(refrigerant.compute_saturation_pressure(evaporating_temp_f), index=tests.index)
     pressure_ratio = refrigerant.compute_saturation_pressure(condensing_temp_f) / evaporating_pressure
-    suction_density = refrigerant.compute_exact_density(
+    suction_density = fit_refrigerant.compute_exact_density(
         evaporating_temp_f + refrigerant.SUPERHEAT_F, evaporating_pressure
     )
     refrigerant_flow = outdoor_heat / (

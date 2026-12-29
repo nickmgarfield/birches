@@ -40,6 +40,7 @@ from birches import (
     WoodStove,
 )
 from birches.common import records
+from birches.common.checks import check_not_negative
 from birches.common.units import BTU_PER_MMBTU
 from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
 from birches.stove import (
@@ -272,7 +273,7 @@ class HeatPumpRatings:
 
 @dataclasses.dataclass(frozen=True)
 class HeatPumps:
-    """The heat pumps, all of one kind. Their number is an attribute of each zone.
+    """The heat pumps, all of one kind. ZoneHeating holds how many each zone has.
 
     Attributes:
         system_type: How they deliver heat to the rooms.
@@ -428,6 +429,22 @@ class Stove:
 
 
 @dataclasses.dataclass(frozen=True)
+class ZoneHeating:
+    """Heating equipment that serves one zone only. A boiler or furnace serves the whole house.
+
+    Attributes:
+        outdoor_units: Number of heat pumps.
+        has_stove: Whether the wood stove stands here.
+    """
+
+    outdoor_units: float = 0.0
+    has_stove: bool = False
+
+    def __post_init__(self):
+        check_not_negative(outdoor_units=self.outdoor_units)
+
+
+@dataclasses.dataclass(frozen=True)
 class Settings:
     """Everything in house.toml.
 
@@ -437,8 +454,9 @@ class Settings:
         location: Where the house is.
         comfort: Indoor temperatures that people accept.
         internal_gain_btu_per_h: Heat from people and appliances. Zones share it in proportion to their heat loss.
-        building: The house itself, with the heat pumps and stove in each zone.
+        building: The house itself.
         stove: The wood stove.
+        zone_heating: Heat pumps and stove in each zone, by the name of the zone. Others have neither.
         heat_pumps: The heat pumps, if any.
         oil_boiler: The oil boiler, if any.
         propane_furnace: The propane furnace, if any.
@@ -453,11 +471,17 @@ class Settings:
     internal_gain_btu_per_h: float
     building: Building
     stove: Stove
+    zone_heating: dict[str, ZoneHeating] = dataclasses.field(default_factory=dict)
     heat_pumps: HeatPumps | None = None
     oil_boiler: OilBoilerSettings | None = None
     propane_furnace: PropaneFurnaceSettings | None = None
     propane_boiler: PropaneBoilerSettings | None = None
     month: int = 1
+
+    def __post_init__(self):
+        names = [zone.name for zone in self.building.zones]
+        if extra := set(self.zone_heating) - set(names):
+            raise ValueError(f"zone_heating names {', '.join(sorted(extra))}, but the zones are {', '.join(names)}.")
 
     @classmethod
     def load(cls, path: pathlib.Path | str | None = None, month: int = 1) -> "Settings":
@@ -478,6 +502,19 @@ class Settings:
         """What one more kWh costs this month, in dollars."""
         return self.prices.electricity.compute_price(self.month)
 
+    @property
+    def outdoor_units(self) -> np.ndarray:
+        """Number of heat pumps in each zone, in the order of the zones."""
+        return np.array([self._get_zone_heating(zone.name).outdoor_units for zone in self.building.zones])
+
+    @property
+    def has_stove(self) -> np.ndarray:
+        """Whether the wood stove stands in each zone, in the order of the zones."""
+        return np.array([self._get_zone_heating(zone.name).has_stove for zone in self.building.zones])
+
+    def _get_zone_heating(self, name: str) -> ZoneHeating:
+        return self.zone_heating.get(name, ZoneHeating())
+
     def create_heaters(self) -> list[tuple[Heater, list[int]]]:
         """Creates the equipment that heats the house.
 
@@ -494,7 +531,7 @@ class Settings:
         heater = equipment.create_heater()
         if self.system is not System.HEAT_PUMPS:
             return [(heater, list(range(len(self.building.zones))))]
-        for zone in self.building.zones:
-            if not zone.heating.outdoor_units:
-                raise ValueError(f"The {zone.name} has no heat pump. Set outdoor_units.")
-        return [(HeaterGroup(heater, zone.heating.outdoor_units), [i]) for i, zone in enumerate(self.building.zones)]
+        for zone, count in zip(self.building.zones, self.outdoor_units, strict=True):
+            if not count:
+                raise ValueError(f"The {zone.name} has no heat pump. Set outdoor_units for it under zone_heating.")
+        return [(HeaterGroup(heater, float(count)), [index]) for index, count in enumerate(self.outdoor_units)]

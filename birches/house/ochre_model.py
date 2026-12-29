@@ -5,7 +5,6 @@ adjusted to the value given. OCHRE works in metric units.
 """
 
 import functools
-import math
 import pathlib
 from typing import NamedTuple
 
@@ -13,7 +12,8 @@ import numpy as np
 import pandas as pd
 
 from birches.common.units import M2_PER_FT2, M_PER_FT, W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F
-from birches.house.building import WINDOW_U_VALUES, FoundationType, OpeningType, Side, WindowType, Zone
+from birches.house.building import WINDOW_U_VALUES, FoundationType, Side, WindowType, Zone
+from birches.house.geometry import ROOF_PITCH_DEG, SurfaceAreas, compute_attic_height, compute_surface_areas
 from birches.house.ochre_loader import envelope_utils, load_csv
 
 _AZIMUTHS = {Side.NORTH: 0, Side.EAST: 90, Side.SOUTH: 180, Side.WEST: 270}
@@ -33,8 +33,7 @@ _SHADING = 0.7
 # Surfaces that the sun can reach.
 OUTDOOR_SURFACES = ("Exterior Wall", "Window", "Door", "Attic Wall", "Attic Roof", "Rim Joist")
 
-# ASSUMED: pitch of the roof, and the vents of the attic over its floor area.
-_ROOF_PITCH_DEG = 35.0
+# ASSUMED: the vents of the attic over its floor area.
 _ATTIC_VENT_SHARE = 1 / 300
 # ASSUMED: air changes per hour below the floor.
 _AIR_CHANGES_BELOW = {FoundationType.VENTED_CRAWLSPACE: 2.0, FoundationType.HEATED_BASEMENT: 0.1}
@@ -197,68 +196,40 @@ def _get_solar_heat_gain(glazing: WindowType | float) -> float:
 
 def create_boundaries(zone: Zone) -> dict[str, dict]:
     """Lists the surfaces of a zone, each with its layers."""
-    foundation = zone.foundation
-    windows = [(item, item.glazing or zone.glazing) for item in zone.heated_openings if item.kind is OpeningType.WINDOW]
-    door_ft2 = sum(item.area_ft2 for item in zone.heated_openings if item.kind is OpeningType.DOOR)
-    unlisted_ft2 = zone.unlisted_windows.share_of_walls * zone.gross_wall_area_ft2
-    # Windows whose side is unknown count as spread over all sides.
-    spread_ft2 = unlisted_ft2 + sum(item.area_ft2 for item, _ in windows if item.side is None)
-    by_side = dict.fromkeys(_AZIMUTHS, spread_ft2 / 4)
-    for item, _ in windows:
-        if item.side is not None:
-            by_side[item.side] += item.area_ft2
-    window_ft2 = sum(by_side.values())
-    wall_ft2 = zone.gross_wall_area_ft2 - door_ft2 - window_ft2
-    if wall_ft2 <= 0:
-        raise ValueError(f"The windows and doors of the {zone.name} are larger than its walls.")
-
-    width_ft = min(zone.width_ft, zone.length_ft)
-    gable_ft2 = (width_ft / 2) ** 2 * math.tan(math.radians(_ROOF_PITCH_DEG))
-    roof_ft2 = zone.footprint_ft2 / math.cos(math.radians(_ROOF_PITCH_DEG))
+    foundation, walls = zone.foundation, zone.walls
+    areas = compute_surface_areas(zone)
     # The sides share the walls equally. Their orientation hardly matters, because little sun passes an opaque wall.
     sides = _AZIMUTHS.values()
     describe = _describe_surface
-    walls = zone.walls
     surfaces = {
         "Exterior Wall": describe(
-            [wall_ft2 / 4] * 4,
+            [areas.walls_ft2 / 4] * 4,
             sides,
             layers=_create_wall_layers(walls.cavity_r, walls.stud_depth_in, walls.foam_board_r),
         ),
         "Attic Floor": describe(
-            [zone.footprint_ft2], layers=_adjust_layers(zone.attic.insulation_r, _ATTICS, "Attic Floor")
+            [areas.ceiling_ft2], layers=_adjust_layers(zone.attic.insulation_r, _ATTICS, "Attic Floor")
         ),
         "Attic Wall": describe(
-            [gable_ft2] * 2, (90, 270), layers=_load_layers("Attic Wall", "WoodStud", "wood siding", "Est. R-3.1")
+            [areas.gables_ft2 / 2] * 2,
+            (90, 270),
+            layers=_load_layers("Attic Wall", "WoodStud", "wood siding", "Est. R-3.1"),
         ),
         "Attic Roof": describe(
-            [roof_ft2 / 2] * 2,
+            [areas.roof_ft2 / 2] * 2,
             (0, 180),
-            tilt=_ROOF_PITCH_DEG,
+            tilt=ROOF_PITCH_DEG,
             layers=_load_layers("Attic Roof", "Pitched", "asphalt or fiberglass shingles"),
         ),
         "Interior Wall": describe([zone.floor_area_ft2], layers=_load_layers("Interior Wall")),
         "Indoor Furniture": describe([0.4 * zone.floor_area_ft2], layers=_load_layers("Indoor Furniture")),
     }
-    if window_ft2:
-        weighted = [(item.area_ft2, glazing) for item, glazing in windows]
-        if unlisted_ft2:
-            weighted.append((unlisted_ft2, zone.glazing))
-        u_value = sum(area * _get_u_value(glazing) for area, glazing in weighted) / window_ft2
-        solar_heat_gain = sum(area * _get_solar_heat_gain(glazing) for area, glazing in weighted) / window_ft2
-        used = {side: area for side, area in by_side.items() if area}
-        surfaces["Window"] = describe(
-            used.values(),
-            [_AZIMUTHS[side] for side in used],
-            u_value=u_value * W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F,
-            solar_heat_gain=solar_heat_gain,
-            shading=_SHADING,
-        )
-    if door_ft2:
-        surfaces["Door"] = describe([door_ft2], [0], layers=_load_layers("Door", insulation="R-2.1"))
-    if zone.shared_wall_ft:
-        neighbor_ft2 = zone.shared_wall_ft * zone.height_ft - zone.wall_above_neighbor_ft2
-        surfaces["Adjacent Wall"] = describe([neighbor_ft2], layers=_load_layers("Adjacent Wall", "WoodStud"))
+    if areas.windows_ft2:
+        surfaces["Window"] = _describe_windows(areas)
+    if areas.doors_ft2:
+        surfaces["Door"] = describe([areas.doors_ft2], [0], layers=_load_layers("Door", insulation="R-2.1"))
+    if areas.shared_wall_ft2:
+        surfaces["Adjacent Wall"] = describe([areas.shared_wall_ft2], layers=_load_layers("Adjacent Wall", "WoodStud"))
 
     if foundation.kind is FoundationType.SLAB:
         surfaces["Floor"] = describe([zone.footprint_ft2], layers=_adjust_layers(foundation.wall_r, _SLABS, "Floor"))
@@ -273,12 +244,12 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
                 [zone.footprint_ft2], layers=_load_layers("Foundation Floor", insulation="Uninsulated")
             ),
             "Foundation Wall": describe(
-                [zone.exposed_perimeter_ft * foundation.depth_ft],
+                [areas.foundation_wall_ft2],
                 layers=_adjust_layers(foundation.wall_r, _FOUNDATION_WALLS, "Foundation Wall", kind),
             ),
             # OCHRE has no foundation wall above the ground. It treats that part as the edge of the floor framing.
             "Rim Joist": describe(
-                [zone.exposed_perimeter_ft * foundation.floor_height_ft / 4] * 4,
+                [areas.rim_ft2 / 4] * 4,
                 sides,
                 layers=_adjust_layers(foundation.wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
             ),
@@ -289,6 +260,21 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
     return surfaces
 
 
+def _describe_windows(areas: SurfaceAreas) -> dict:
+    """Describes all windows as one surface, with the average of their properties."""
+    by_glazing, window_ft2 = areas.windows_by_glazing_ft2, areas.windows_ft2
+    u_value = sum(area * _get_u_value(glazing) for glazing, area in by_glazing) / window_ft2
+    solar_heat_gain = sum(area * _get_solar_heat_gain(glazing) for glazing, area in by_glazing) / window_ft2
+    by_side = {side: areas.windows_by_side_ft2[side] for side in _AZIMUTHS if areas.windows_by_side_ft2[side]}
+    return _describe_surface(
+        by_side.values(),
+        [_AZIMUTHS[side] for side in by_side],
+        u_value=u_value * W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F,
+        solar_heat_gain=solar_heat_gain,
+        shading=_SHADING,
+    )
+
+
 def _get_u_value(glazing: WindowType | float) -> float:
     return WINDOW_U_VALUES[glazing] if isinstance(glazing, WindowType) else glazing
 
@@ -296,8 +282,7 @@ def _get_u_value(glazing: WindowType | float) -> float:
 def create_spaces(zone: Zone, air_changes_at_50_pa: float) -> dict[str, dict]:
     """Describes the volume and air leakage of the rooms, the attic and the space below the floor."""
     foundation = zone.foundation
-    width_ft = min(zone.width_ft, zone.length_ft)
-    attic_height_ft = width_ft / 2 * math.tan(math.radians(_ROOF_PITCH_DEG))
+    attic_height_ft = compute_attic_height(zone)
     footprint_m2 = zone.footprint_ft2 * M2_PER_FT2
     construction = {
         "Conditioned Volume (m^3)": zone.volume_ft3 * M_PER_FT**3,

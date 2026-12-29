@@ -36,7 +36,6 @@ from birches.house import (
     WallConstruction,
     WindowType,
     Zone,
-    ZoneHeating,
 )
 from birches.stove import StoveType, WoodStove
 
@@ -48,7 +47,7 @@ __all__ = [
     "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel", "HeatPump",
     "HeatPumpConstants", "HeatPumpSystemType", "Heater", "HeaterGroup", "HouseSimulation", "InstalledHeatPump",
     "NATURAL_GAS", "OilBoiler", "Opening", "OpeningType", "OperatingPoint", "PROPANE", "PropaneFurnace", "Side", "Site",
-    "StoveType", "UnlistedWindows", "WallConstruction", "WindowType", "WoodCarbon", "WoodStove", "Zone", "ZoneHeating",
+    "StoveType", "UnlistedWindows", "WallConstruction", "WindowType", "WoodCarbon", "WoodStove", "Zone",
     "ZoneSimulation", "compute_emissions",
 ]  # fmt: skip
 

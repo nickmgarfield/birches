@@ -28,11 +28,13 @@ after what it describes, where the details are.
 | `furnace.propane`, `furnace.ducts` | The furnace, and the heat that its ducts lose |
 | `house.building` | Walls, windows, attic and foundation of a house, known or not |
 | `house.weather` | The weather around the house |
-| `house.simulation` | The house hour by hour |
+| `house.geometry` | Areas of its walls, windows, roof and foundation |
+| `house.simulation` | The house and its heaters hour by hour |
+| `house.zone_simulation` | One zone of it, in OCHRE |
 | `house.heat_loss` | The steady heat loss by part, and how the house responds to heat |
 | `house.ochre_model`, `house.ochre_loader` | The connection to OCHRE, which does the simulation |
 
-`Building` works everywhere. The rest of `birches.house` needs the extra `house`.
+`Building` and `compute_surface_areas` work everywhere. The rest of `birches.house` needs the extra `house`.
 
 ## All heaters work alike
 

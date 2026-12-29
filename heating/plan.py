@@ -156,8 +156,8 @@ def print_stove_advice(plan: Plan, planner: Planner, house: House) -> None:
     if not fire.duration_h:
         return
     held = planner.hold(fire)
-    for zone, heat in zip(settings.building.zones, held.heat_btu_per_h, strict=True):
-        if zone.heating.has_stove:
+    for zone, heat, has_stove in zip(settings.building.zones, held.heat_btu_per_h, settings.has_stove, strict=True):
+        if has_stove:
             running = np.flatnonzero(heat[fire.start + 1 :] > OFF_BTU_PER_H)
             advice = "should stay off for the rest of the day"
             if len(running) and running[0] < 2:
@@ -301,7 +301,7 @@ def main(argv: list[str] | None = None) -> None:
         plans |= {f"{label} + this stove run": planner.hold(best.fire), "Best setpoints + stove": best}
     print_comparison(plans, settings.system.value)
     thermostats = np.array([planner.compute_thermostat(best, index) for index in range(len(settings.building.zones))])
-    stove = np.outer([zone.heating.has_stove for zone in settings.building.zones], best.fire.heat_btu_per_h)
+    stove = np.outer(settings.has_stove, best.fire.heat_btu_per_h)
     print_check(house.simulate_plan(hours, start, thermostats, stove), best, settings)
 
 

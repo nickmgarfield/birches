@@ -15,8 +15,8 @@ import numpy as np
 from birches.common.parallel import run_in_parallel
 from birches.house.building import Building, Zone
 from birches.house.ochre_model import BASEMENT_HEAT_SHARE
-from birches.house.simulation import HELD_ROOM_TEMP_F, SETTLING_STEPS, ZoneSimulation
 from birches.house.weather import OUTDOOR_TEMP_F, WIND_MPH, Site
+from birches.house.zone_simulation import HELD_ROOM_TEMP_F, SETTLING_STEPS, ZoneSimulation
 
 
 class ZoneLoss(NamedTuple):

@@ -93,6 +93,13 @@ min_hours = 3
 # air_fuel_ratios = [...]
 # combustion_efficiencies = [...]
 
+# Heat pumps and stove in each zone of the house below, by its name.
+[zone_heating."main house"]
+outdoor_units = 2      # both shut off while the stove burns
+has_stove = true
+[zone_heating.addition]
+outdoor_units = 1      # always runs, because stove heat does not reach it
+
 # The house. Leave out what you do not know: `python -m heating.envelope` then assumes a typical value and lists it.
 # Insulation is the R-value printed on it. Zones keep their own temperature, and no heat is assumed to pass between them.
 # Windows and doors can be listed one by one, in tables like
@@ -130,9 +137,6 @@ floor_insulation_r = 0
 [building.zones.unlisted_windows]
 wall_share = 1.0                # share of the walls whose windows are not listed
 window_share = 0.12             # windows as a share of those walls
-[building.zones.heating]
-outdoor_units = 2               # both shut off while the stove burns
-has_stove = true
 
 [[building.zones]]
 name = "addition"
@@ -157,5 +161,3 @@ floor_insulation_r = 0
 [building.zones.unlisted_windows]
 wall_share = 1.0
 window_share = 0.12
-[building.zones.heating]
-outdoor_units = 1               # always runs, because stove heat does not reach it

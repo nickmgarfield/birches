@@ -89,7 +89,7 @@ converted to US units. Below, "digitized" marks those that were read off a figur
 
 ## Values in the code: equipment and houses
 
-33. Bell, I., Wronski, J., Quoilin, S., and Lemort, V. (2014). Pure and Pseudo-pure Fluid Thermophysical Property Evaluation and the Open-Source Thermophysical Property Library CoolProp. *Industrial & Engineering Chemistry Research* 53(6), 2498–2508. https://doi.org/10.1021/ie4033999. Refrigerant properties in `birches/heat_pump/refrigerant.py`.
+33. Bell, I., Wronski, J., Quoilin, S., and Lemort, V. (2014). Pure and Pseudo-pure Fluid Thermophysical Property Evaluation and the Open-Source Thermophysical Property Library CoolProp. *Industrial & Engineering Chemistry Research* 53(6), 2498–2508. https://doi.org/10.1021/ie4033999. Refrigerant properties in `birches/heat_pump/refrigerant.py`, fitted by `studies/fit_refrigerant.py`.
 34. Williamson, J., and Aldrich, R. (2015). *Field Performance of Inverter-Driven Heat Pumps in Cold Climates*. Consortium for Advanced Residential Buildings, NREL/SR-5500-63913. https://docs.nlr.gov/docs/fy15osti/63913.pdf. Used in `birches/heat_pump/laboratory.py`.
 35. Northeast Energy Efficiency Partnerships (2018). *Cold Climate Air-Source Heat Pump Specification Product Listing*. https://neep.org/sites/default/files/ColdClimateAir-SourceHeatPumpSpecificationProductListing-Updated3.28.18.xlsx. Used by `studies/makers.py`, and not copied here.
 36. US Department of Energy. *Energy and water conservation standards and their compliance dates*, 10 CFR 430.32. https://www.law.cornell.edu/cfr/text/10/430.32. Used in `birches/heat_pump/laboratory.py`.

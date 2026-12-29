@@ -74,6 +74,15 @@ def test_windows_larger_than_the_walls_are_rejected():
         compute_zone_loss(zone, LEAKAGE)
 
 
+def test_wall_that_is_all_above_the_neighbor_can_be_simulated():
+    zone = dataclasses.replace(ZONE, shared_wall_ft=10.0)
+    zone = dataclasses.replace(zone, wall_above_neighbor_ft2=10.0 * zone.height_ft)
+    detached = dataclasses.replace(ZONE, shared_wall_ft=0.0)
+    assert compute_zone_loss(zone, LEAKAGE).walls_btu_per_h == pytest.approx(
+        compute_zone_loss(detached, LEAKAGE).walls_btu_per_h, rel=0.01
+    )
+
+
 def test_unknown_attributes_are_named():
     building = Building((dataclasses.replace(ZONE, glazing=None),), air_changes_at_50_pa=LEAKAGE)
     with pytest.raises(ValueError, match="house: glazing"):

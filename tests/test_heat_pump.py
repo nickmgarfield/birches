@@ -9,7 +9,7 @@ import pytest
 from birches.common.units import BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import HeatPump, cycle, refrigerant
 from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
-from studies import calibrate_heat_pump, validate_heat_pump
+from studies import calibrate_heat_pump, fit_refrigerant, validate_heat_pump
 
 HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000)
 FROST_FREE_HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000, has_frost_losses=False)
@@ -60,8 +60,7 @@ def test_lab_tests_are_complete_and_plausible():
 
 
 def test_refrigerant_polynomials_match_coolprop():
-    pytest.importorskip("CoolProp")
-    exact = refrigerant.compute_exact_properties()
+    exact = fit_refrigerant.compute_exact_properties()
     evaporating_temps_f, condensing_temps_f = exact.evaporating_temps_f, exact.condensing_temps_f
     # Only enthalpy differences have physical meaning.
     reference_enthalpy = refrigerant.compute_liquid_enthalpy(86.0)

@@ -97,8 +97,7 @@ def simulate_meter(settings: Settings) -> pd.Series:
     for start in np.flatnonzero(is_cold & (local["hour"] == _FIRE_HOUR)):
         if random.random() < _FIRE_CHANCE:
             stove_btu_per_h[start : start + 24] += fire
-    has_stove = [zone.heating.has_stove for zone in settings.building.zones]
-    stove = np.outer(has_stove, stove_btu_per_h[: len(index)])
+    stove = np.outer(settings.has_stove, stove_btu_per_h[: len(index)])
     pieces = np.array_split(np.arange(len(index)), 2 * (len(_YEARS) - 1))
     heating_kw = np.concatenate(
         run_in_parallel(_simulate_heating, [(settings, hours, index[piece[0]], stove[:, piece]) for piece in pieces])

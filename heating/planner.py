@@ -118,7 +118,6 @@ class Planner:
         """Creates a planner. The tables can be passed in if they are already known, which saves time."""
         self.settings, self.day = settings, day
         self.tables = tables or build_cost_tables(settings, day.outdoor_temp_f)
-        zones = settings.building.zones
         hour_count = len(day.hours)
         lag = np.arange(hour_count)[:, None] - np.arange(hour_count)
         # For each zone, a matrix that turns the heat of all hours into a rise in temperature at the end of each hour.
@@ -126,7 +125,7 @@ class Planner:
             np.where(lag >= 0, response[:, np.clip(lag, 0, None)], 0.0)
             for response in (day.heat_response_f, day.stove_response_f)
         )
-        self._has_stove = np.array([zone.heating.has_stove for zone in zones])
+        self._has_stove = settings.has_stove
 
     def light_fire(self, start: int, duration_h: int) -> Fire:
         """Computes a fire that is lit during the plan.

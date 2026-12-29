@@ -31,7 +31,6 @@ from birches.house import (
     UnlistedWindows,
     WallConstruction,
     Zone,
-    ZoneHeating,
 )
 
 HEAT_PUMP = HeatPump(20_000)
@@ -95,7 +94,6 @@ BURN_RUNS = {
         (Opening, {"kind": OpeningType.WINDOW, "width_ft": -3, "height_ft": 4}),
         (Opening, {"kind": OpeningType.WINDOW, "width_ft": 3, "height_ft": 4, "count": 0}),
         (UnlistedWindows, {"window_share": 12}),
-        (ZoneHeating, {"outdoor_units": -1}),
         (Building, {"zones": (), "sealed_leak_share": 1.5}),
         (Building, {"zones": (), "air_changes_at_50_pa": -1}),
         (Building, {"zones": (), "year_built": 19}),

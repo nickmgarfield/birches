@@ -6,7 +6,7 @@ fill the gaps without touching what is known, and birches.house simulates the co
 
     Building
       Zone
-        WallConstruction AtticConstruction FoundationConstruction ZoneHeating Opening, any number UnlistedWindows
+        WallConstruction AtticConstruction FoundationConstruction Opening, any number UnlistedWindows
 
 Typical usage example:
 
@@ -228,22 +228,6 @@ class UnlistedWindows:
 
 
 @dataclasses.dataclass(frozen=True)
-class ZoneHeating:
-    """Heating equipment that serves one zone only. A boiler or furnace serves the whole house.
-
-    Attributes:
-        outdoor_units: Number of heat pumps.
-        has_stove: Whether the wood stove stands here.
-    """
-
-    outdoor_units: float = 0.0
-    has_stove: bool = False
-
-    def __post_init__(self):
-        check_not_negative(outdoor_units=self.outdoor_units)
-
-
-@dataclasses.dataclass(frozen=True)
 class Zone:
     """A part of a house with its own dimensions and construction.
 
@@ -262,7 +246,6 @@ class Zone:
         glazing: Kind of the windows, or their U-value.
         seen_sides: Sides whose windows and doors are all listed in openings, even if there are none.
         unlisted_windows: Windows that openings leaves out, for a house that is only partly known.
-        heating: Heat pumps and stove.
         metered_ua_btu_per_h_per_f: Heat loss derived from the energy used, if known. It does not depend on the
             attributes above, and is a check on them.
     """
@@ -281,7 +264,6 @@ class Zone:
     glazing: WindowType | float | None = None
     seen_sides: tuple[Side, ...] = ()
     unlisted_windows: UnlistedWindows = UnlistedWindows()
-    heating: ZoneHeating = ZoneHeating()
     metered_ua_btu_per_h_per_f: float | None = None
 
     def __post_init__(self):
