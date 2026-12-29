@@ -18,7 +18,7 @@ from birches.common.units import (
     celsius_to_fahrenheit,
 )
 from birches.fuel import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
-from birches.furnace import DuctLocation, DuctSystem, PropaneFurnace, ducts
+from birches.furnace import DuctLocation, DuctSystem, Furnace, ducts
 from studies import load_table
 from studies.validate_boiler import load_boiler_tests
 
@@ -324,7 +324,7 @@ def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float =
         pd.DataFrame: Distribution efficiency as a fraction, with a row for each location and a column for each
         treatment.
     """
-    furnace = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)
+    furnace = Furnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)
     treatments = {"bare": (False, 0.0), "r4": (False, 4.0), "sealed": (True, 0.0), "sealed_r8": (True, 8.0)}
     return pd.DataFrame(
         {
@@ -416,10 +416,10 @@ def main() -> None:
     print("\nFuel in and heat out, 17,000 Btu/h load at 25 F")
     for efficiency in (0.80, 0.95):
         for label, system in (("no ducts", None), ("bare basement ducts", DuctSystem.from_house(1600.0))):
-            point = PropaneFurnace(60_000, efficiency, ducts=system).run_at_load(17_000, 25.0, _ROOM_TEMP_F)
+            point = Furnace(60_000, efficiency, ducts=system).run_at_load(17_000, 25.0, _ROOM_TEMP_F)
             print(f"{efficiency:.0%} {label}: {float(point.efficiency):.3f}, fan {float(point.power_kw) * 1000:.0f} W")
     for water_temp_f in (110.0, 130.0, 150.0):
-        point = CondensingBoiler(85_000, water_temp_f).run_at_load(17_000)
+        point = CondensingBoiler(85_000, return_water_temp_f=water_temp_f).run_at_load(17_000)
         print(f"Boiler, water returning at {water_temp_f:.0f} F: {float(point.efficiency):.3f}")
 
 

@@ -181,7 +181,8 @@ def test_condensing_boiler_in_another_home_is_predicted():
 
 def test_condensing_boiler_prefers_cool_water():
     efficiencies = [
-        float(CondensingBoiler(85_000, temp).run_at_load(17_000).efficiency) for temp in (90, 110, 140, 170)
+        float(CondensingBoiler(85_000, return_water_temp_f=temp).run_at_load(17_000).efficiency)
+        for temp in (90, 110, 140, 170)
     ]
     assert np.all(np.diff(efficiencies) < 0)
 

@@ -8,11 +8,11 @@ from birches import (
     DuctSystem,
     ElectricHeater,
     EnergySource,
+    Furnace,
     HeaterGroup,
     HeatPump,
     InstalledHeatPump,
     OilBoiler,
-    PropaneFurnace,
 )
 from birches.heat_pump import refrigerant
 
@@ -21,8 +21,8 @@ HEATERS = {
     "installed heat pump": InstalledHeatPump(HeatPump(20_000), field_factor=0.8),
     "three heat pumps": HeaterGroup(HeatPump(20_000), count=3),
     "oil boiler": OilBoiler(100_000, hot_water_load_btu_per_h=2_000),
-    "furnace": PropaneFurnace(60_000, 0.95),
-    "ducted furnace": PropaneFurnace(60_000, 0.95, ducts=DuctSystem.from_house(1600)),
+    "furnace": Furnace(60_000, 0.95),
+    "ducted furnace": Furnace(60_000, 0.95, ducts=DuctSystem.from_house(1600)),
     "propane boiler": CondensingBoiler(85_000),
     "baseboards": ElectricHeater(30_000),
 }

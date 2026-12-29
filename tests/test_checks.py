@@ -11,16 +11,16 @@ from birches import (
     DuctSystem,
     ElectricHeater,
     EnergySource,
+    Furnace,
     HeaterGroup,
     HeatPump,
     InstalledHeatPump,
     OilBoiler,
-    PropaneFurnace,
     WoodStove,
     compute_emissions,
 )
 from birches.common import checks, records
-from birches.fuel import Fuel
+from birches.fuel import OIL, Fuel
 from birches.house import (
     AtticConstruction,
     Building,
@@ -63,8 +63,8 @@ BURN_RUNS = {
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "jacket_loss": 0.99}),
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "idle_loss_fraction": 1}),
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "return_water_temp_f": 400}),
-        (PropaneFurnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 95}),
-        (PropaneFurnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 0.95, "fan_power_kw_per_cfm": -1}),
+        (Furnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 95}),
+        (Furnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 0.95, "fan_power_kw_per_cfm": -1}),
         (
             WoodStove,
             dict(zip(("flue_leak_lb_per_h", "flue_gas_lb_per_lb"), (-1, -2), strict=True))
@@ -82,7 +82,9 @@ BURN_RUNS = {
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "bare_duct_r": 0}),
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "insulation_effectiveness": 2}),
         (DuctSystem.from_house, {"floor_area_ft2": -1600}),
-        (Fuel, {"source": EnergySource.PROPANE, "carbon": -3, "hydrogen": 8, "heating_value_btu_per_lb_mol": 954_100}),
+        (Fuel, {"source": EnergySource.OIL, "unit": "gallon", "btu_per_unit": -1}),
+        (Fuel, {"source": EnergySource.PROPANE, "unit": "gallon", "btu_per_unit": 91_452, "carbon": 3}),
+        (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "fuel": OIL}),
         (Zone, {"name": "a", "width_ft": -10, "length_ft": 5}),
         (Zone, {"name": "a", "width_ft": 20, "length_ft": 30, "shared_wall_ft": 101}),
         (Zone, {"name": "a", "stories": 0}),

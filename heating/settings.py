@@ -28,6 +28,7 @@ from birches import (
     DuctLocation,
     DuctSystem,
     EnergySource,
+    Furnace,
     Heater,
     HeaterGroup,
     HeatPump,
@@ -35,14 +36,13 @@ from birches import (
     InstalledHeatPump,
     OilBoiler,
     OperatingPoint,
-    PropaneFurnace,
     StoveType,
     WoodStove,
 )
 from birches.common import records
 from birches.common.checks import check_not_negative
 from birches.common.units import BTU_PER_MMBTU
-from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
+from birches.fuel import OIL, PROPANE
 from birches.stove import (
     CERTIFIED_HOME_FACTOR,
     CHIMNEY_LOSS_AIR_CLOSED_BTU,
@@ -187,8 +187,8 @@ class Prices:
         """
         fuel_price_per_btu = {
             EnergySource.ELECTRICITY: 0.0,
-            EnergySource.OIL: self.oil_gallon / BTU_PER_GALLON_OIL,
-            EnergySource.PROPANE: self.propane_gallon / BTU_PER_GALLON_PROPANE,
+            EnergySource.OIL: self.oil_gallon / OIL.btu_per_unit,
+            EnergySource.PROPANE: self.propane_gallon / PROPANE.btu_per_unit,
         }[source]
         return point.power_kw * self.electricity.compute_price(month) + point.fuel_btu_per_h * fuel_price_per_btu
 
@@ -329,14 +329,14 @@ class PropaneFurnaceSettings:
     label_efficiency: float
     ducts: DuctSettings | None = None
 
-    def create_heater(self) -> PropaneFurnace:
+    def create_heater(self) -> Furnace:
         """Creates the furnace and its ducts.
 
         Returns:
-            PropaneFurnace: The furnace.
+            Furnace: The furnace.
         """
         ducts = DuctSystem.from_house(**vars(self.ducts)) if self.ducts else None
-        return PropaneFurnace(self.max_heat_btu_per_h, self.label_efficiency, ducts=ducts)
+        return Furnace(self.max_heat_btu_per_h, self.label_efficiency, fuel=PROPANE, ducts=ducts)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -352,7 +352,7 @@ class PropaneBoilerSettings:
         Returns:
             CondensingBoiler: The boiler.
         """
-        return CondensingBoiler(self.max_heat_btu_per_h, self.return_water_temp_f)
+        return CondensingBoiler(self.max_heat_btu_per_h, fuel=PROPANE, return_water_temp_f=self.return_water_temp_f)
 
 
 @dataclasses.dataclass(frozen=True)

@@ -51,7 +51,7 @@ def test_place_without_winter_needs_almost_nothing():
 
 def test_prices_say_where_they_come_from():
     maine, illinois = compare.load_prices("ME"), compare.load_prices("IL")
-    assert set(maine.dollars) == set(compare.FUELS)
+    assert set(maine.dollars) == set(compare.ENERGY_NAMES)
     assert maine.areas == {} and illinois.areas["oil_gallon"] == "Midwest"
     with pytest.raises(ValueError, match="no prices for PR"):
         compare.load_prices("PR")

@@ -1,11 +1,12 @@
-"""Heat lost up the flue when a gaseous fuel burns, from the temperature and oxygen content of the flue gas.
+"""Fuels, and the heat lost up the flue when a gaseous one burns.
 
-The heat of the water vapor in the flue gas is included, because efficiencies here use the higher heating value of the
-fuel, as US ratings do. See docs/duct-propane-model.md.
+The loss follows from the temperature and oxygen content of the flue gas. The heat of the water vapor in it is included,
+because efficiencies here use the higher heating value of the fuel, as US ratings do. See docs/duct-propane-model.md.
 
 Typical usage example:
 
   efficiency = 1 - compute_flue_loss(PROPANE, flue_temp_f=350, oxygen_fraction=0.08)
+  gallons = 2_000_000 / OIL.btu_per_unit
 """
 
 import dataclasses
@@ -33,38 +34,58 @@ _ROOM_HUMIDITY = 0.35
 
 @dataclasses.dataclass(frozen=True)
 class Fuel:
-    """A gaseous fuel.
+    """Something that burns, in the unit in which it is sold.
+
+    The composition is needed only for the loss through the flue, and only gases have one here.
 
     Attributes:
         source: What the bill calls it.
-        carbon: Carbon atoms per molecule.
-        hydrogen: Hydrogen atoms per molecule.
-        heating_value_btu_per_lb_mol: Higher heating value.
+        unit: What it is sold by.
+        btu_per_unit: Energy in that unit, on the higher heating value.
+        carbon: Carbon atoms per molecule of a gas.
+        hydrogen: Hydrogen atoms per molecule of a gas.
+        heating_value_btu_per_lb_mol: Higher heating value of a gas.
     """
 
     source: EnergySource
-    carbon: float
-    hydrogen: float
-    heating_value_btu_per_lb_mol: float
+    unit: str
+    btu_per_unit: float
+    carbon: float | None = None
+    hydrogen: float | None = None
+    heating_value_btu_per_lb_mol: float | None = None
 
     def __post_init__(self):
-        check_positive(
-            carbon=self.carbon, hydrogen=self.hydrogen, heating_value_btu_per_lb_mol=self.heating_value_btu_per_lb_mol
-        )
+        composition = {
+            "carbon": self.carbon,
+            "hydrogen": self.hydrogen,
+            "heating_value_btu_per_lb_mol": self.heating_value_btu_per_lb_mol,
+        }
+        if None in composition.values() and any(value is not None for value in composition.values()):
+            raise ValueError(f"The composition of a gas needs all of {', '.join(composition)}.")
+        check_positive(btu_per_unit=self.btu_per_unit, **composition)
+
+    @property
+    def is_gas(self) -> bool:
+        """Whether the composition is known, so that the loss through the flue can be computed."""
+        return self.carbon is not None
 
 
-# Heat of combustion from the NIST Chemistry WebBook.
-PROPANE = Fuel(EnergySource.PROPANE, carbon=3.0, hydrogen=8.0, heating_value_btu_per_lb_mol=954_100)
+# Energy in a gallon and a therm from https://www.eia.gov/energyexplained/units-and-calculators/, and heats of
+# combustion from the NIST Chemistry WebBook.
+OIL = Fuel(EnergySource.OIL, "gallon", 138_500)
+PROPANE = Fuel(EnergySource.PROPANE, "gallon", 91_452, carbon=3.0, hydrogen=8.0, heating_value_btu_per_lb_mol=954_100)
 # Mostly methane, with a little ethane.
-NATURAL_GAS = Fuel(EnergySource.NATURAL_GAS, carbon=1.03, hydrogen=4.02, heating_value_btu_per_lb_mol=390_400)
-
-# Heat in a US gallon (https://www.eia.gov/energyexplained/units-and-calculators/).
-BTU_PER_GALLON_OIL = 138_500
-BTU_PER_GALLON_PROPANE = 91_452
+NATURAL_GAS = Fuel(
+    EnergySource.NATURAL_GAS, "therm", 100_000, carbon=1.03, hydrogen=4.02, heating_value_btu_per_lb_mol=390_400
+)
+# Mixed hardwood, as state energy offices count it.
+WOOD = Fuel(EnergySource.WOOD, "cord", 22_000_000)
 
 
 def _compute_flue_moles(fuel: Fuel, oxygen_fraction, room_temp_f, room_humidity) -> tuple:
     """Computes oxygen, nitrogen, water from combustion and water from the air, in mol per mol of fuel."""
+    if not fuel.is_gas:
+        raise ValueError(f"The flue gas of {fuel.source.value} is not modeled, only that of gases such as propane.")
     oxygen_fraction = np.asarray(oxygen_fraction, dtype=float)
     if np.any(oxygen_fraction < 0) or np.any(oxygen_fraction >= 0.2):
         raise ValueError("oxygen_fraction must be at least 0 and below 0.2.")
@@ -86,7 +107,7 @@ def compute_dew_point(
     """Computes the temperature in F below which water condenses from the flue gas.
 
     Args:
-        fuel (Fuel): The fuel burned.
+        fuel (Fuel): The gas burned.
         oxygen_fraction (float | np.ndarray): Oxygen in the dry flue gas, by volume.
         room_temp_f (float | np.ndarray): Temperature of the air supplied to the burner.
         room_humidity (float | np.ndarray): Relative humidity of that air, as a fraction.
@@ -95,7 +116,7 @@ def compute_dew_point(
         np.ndarray: Dew point in F.
 
     Raises:
-        ValueError: The oxygen fraction is negative or not below that of air.
+        ValueError: The fuel is not a gas, or the oxygen fraction is negative or not below that of air.
     """
     oxygen, nitrogen, fuel_water, air_water = _compute_flue_moles(fuel, oxygen_fraction, room_temp_f, room_humidity)
     water = fuel_water + air_water
@@ -111,7 +132,7 @@ def compute_flue_loss(
     Gas below its dew point is assumed to be saturated, with the rest of its water condensed.
 
     Args:
-        fuel (Fuel): The fuel burned.
+        fuel (Fuel): The gas burned.
         flue_temp_f (float | np.ndarray): Temperature of the gas as it leaves the heat exchanger.
         oxygen_fraction (float | np.ndarray): Oxygen in the dry flue gas, by volume. Service technicians measure this.
         room_temp_f (float | np.ndarray): Temperature of the air supplied to the burner.
@@ -121,7 +142,7 @@ def compute_flue_loss(
         np.ndarray: The loss as a fraction of the higher heating value.
 
     Raises:
-        ValueError: The oxygen fraction is negative or not below that of air.
+        ValueError: The fuel is not a gas, or the oxygen fraction is negative or not below that of air.
 
     Example:
         >>> round(float(compute_flue_loss(PROPANE, flue_temp_f=350, oxygen_fraction=0.08)), 2)

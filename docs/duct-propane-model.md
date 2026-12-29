@@ -164,7 +164,7 @@ The biggest gap in the evidence is ducts in cold-climate basements. Testing some
 
 ## Code and data
 
-The models are in `birches/furnace/ducts.py`, `birches/furnace/propane.py`, `birches/boiler/condensing.py` and `birches/fuel.py`. Running `python -m studies.validate_ducts` reproduces the results. The data and their sources are in `data/duct_tests.csv`, `duct_cold_homes.csv`, `duct_home_efficiency.csv`, `duct_benchmarks.csv`, `furnace_tests.csv` and `boiler_tests.csv`.
+The models are in `birches/furnace/ducts.py`, `birches/furnace/furnace.py`, `birches/boiler/condensing.py` and `birches/fuel.py`. Running `python -m studies.validate_ducts` reproduces the results. The data and their sources are in `data/duct_tests.csv`, `duct_cold_homes.csv`, `duct_home_efficiency.csv`, `duct_benchmarks.csv`, `furnace_tests.csv` and `boiler_tests.csv`.
 
 ## References
 

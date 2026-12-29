@@ -1,4 +1,4 @@
-"""Fuel use of propane furnaces and room heaters.
+"""Fuel use of furnaces and room heaters.
 
 A furnace heats air, which ducts carry to the rooms. A room heater is a furnace without ducts. The method, its accuracy
 and its limits are described in docs/duct-propane-model.md.
@@ -6,9 +6,9 @@ and its limits are described in docs/duct-propane-model.md.
 Typical usage example:
 
   ducts = DuctSystem.from_house(floor_area_ft2=1600, location=DuctLocation.BASEMENT)
-  furnace = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
+  furnace = Furnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
   result = furnace.run_at_load(load_btu_per_h=17_000, outdoor_temp_f=25)
-  gallons_per_hour = result.fuel_btu_per_h / BTU_PER_GALLON_PROPANE
+  gallons_per_hour = result.fuel_btu_per_h / furnace.fuel.btu_per_unit
 
 Numeric arguments may be scalars or arrays, and are broadcast together. Efficiencies use the higher heating value.
 """
@@ -19,6 +19,7 @@ import numpy as np
 
 from birches.common.checks import check_not_negative, check_positive, check_share
 from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches.fuel import PROPANE, Fuel
 from birches.furnace.ducts import DuctSystem
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
@@ -33,12 +34,16 @@ _FAN_POWER_KW_PER_CFM = 0.510 / 1000
 
 
 @dataclasses.dataclass(frozen=True)
-class PropaneFurnace:
-    """A propane furnace or room heater with one firing rate.
+class Furnace:
+    """A furnace or room heater with one firing rate.
+
+    The efficiency comes from the label, so any fuel will do. The loss of installation was measured on furnaces that
+    burned natural gas, and is assumed to hold for other fuels.
 
     Attributes:
         nominal_heat_btu_per_h: Heat output with the burner on continuously.
         rated_efficiency: Annual fuel utilization efficiency (AFUE) from the label, as a fraction.
+        fuel: What the furnace burns.
         installed_loss: Efficiency lost to poor adjustment and undersized ducts. Zero for a perfect installation.
         temp_rise_f: How much the furnace warms the air. Sets the airflow.
         fan_power_kw_per_cfm: Electricity used by the fan per unit of airflow.
@@ -46,7 +51,7 @@ class PropaneFurnace:
 
     Example:
         >>> ducts = DuctSystem.from_house(floor_area_ft2=1600)
-        >>> furnace = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
+        >>> furnace = Furnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95, ducts=ducts)
         >>> result = furnace.run_at_load(17_000, outdoor_temp_f=25)
         >>> round(float(result.heat_btu_per_h / result.fuel_btu_per_h), 2)
         0.74
@@ -54,6 +59,8 @@ class PropaneFurnace:
 
     nominal_heat_btu_per_h: float
     rated_efficiency: float
+    _: dataclasses.KW_ONLY
+    fuel: Fuel = PROPANE
     installed_loss: float = TYPICAL_INSTALLED_LOSS
     temp_rise_f: float = _TYPICAL_TEMP_RISE_F
     fan_power_kw_per_cfm: float = _FAN_POWER_KW_PER_CFM
@@ -74,7 +81,7 @@ class PropaneFurnace:
     @property
     def energy_source(self) -> EnergySource:
         """Main source of energy."""
-        return EnergySource.PROPANE
+        return self.fuel.source
 
     def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat that reaches the rooms, after the losses of the ducts.
