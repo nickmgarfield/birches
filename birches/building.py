@@ -186,15 +186,10 @@ class Opening:
         """Total area."""
         return self.count * self.width_ft * self.height_ft
 
-    @property
-    def is_placed(self) -> bool:
-        """Whether its place on the wall is known."""
-        return None not in (self.side, self.along_ft, self.bottom_ft)
-
 
 @dataclasses.dataclass(frozen=True)
 class UnlistedWindows:
-    """Windows on the walls that nobody has looked at, such as those a scan from the air cannot see.
+    """Windows on the walls that nobody has looked at.
 
     Attributes:
         wall_share: Share of the outdoor walls whose windows and doors are not listed. Zero if all are.

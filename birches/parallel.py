@@ -16,7 +16,7 @@ def _limit_threads() -> None:
 
 @functools.cache
 def _create_pool() -> concurrent.futures.ProcessPoolExecutor:
-    # Plain forks of a program with threads, such as the web server of homescan, can hang.
+    # Plain forks of a program with threads can hang.
     method = "forkserver" if "forkserver" in multiprocessing.get_all_start_methods() else "spawn"
     context = multiprocessing.get_context(method)
     if method == "forkserver":

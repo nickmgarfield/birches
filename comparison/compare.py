@@ -1,29 +1,29 @@
 """Compares the yearly cost and greenhouse gases of heating a house in different ways.
 
-Usage: python -m comparison.compare "address" [--year 1900] [--wood-carbon neutral|regrowth|stack]
+Usage: python -m comparison.compare ME [--config house.toml] [--wood-carbon neutral|regrowth|stack]
 
-The web page of homescan shows the same costs, with prices that can be changed. Electricity is counted as in New
-England. For the ways to count wood, see docs/emissions-model.md.
+The house and its weather are those of heating/README.md, and the prices are the averages of the given state. Greenhouse
+gases from electricity are counted as in New England. For the ways to count wood, see docs/emissions-model.md.
 """
 
 import argparse
 import io
 from typing import NamedTuple
 
-import numpy as np
 import pandas as pd
 
-from birches.building import Building
 from birches.emissions import WoodCarbon, compute_emissions
 from birches.heater import EnergySource
-from comparison.demand import Demand, compute_demands, convert_typical_year
+from comparison.demand import Demand
 from comparison.systems import FUEL_UNITS, SYSTEMS
+from heating.data import load_weather
+from heating.house import House
+from heating.settings import Settings
 from studies import DATA_DIR
 
 # The survey has no price for wood. This is a usual one for a cord of seasoned hardwood in New England.
 _WOOD_CORD = 350.0
 FUELS = ("electricity_kwh", "gas_therm", "oil_gallon", "propane_gallon", "wood_cord")
-RANGE = ("low", "middle", "high")
 _REGIONS = (
     "United States", "New England", "Central Atlantic", "Lower Atlantic", "Midwest", "Gulf Coast", "Rocky Mountain",
 )  # fmt: skip
@@ -99,93 +99,62 @@ def compute_greenhouse_gases(amounts: dict[str, float], wood_carbon: WoodCarbon 
     return float(total)
 
 
-def describe_systems(demands: dict[str, Demand]) -> list[dict]:
+class SystemYear(NamedTuple):
+    """What one system would use in a year.
+
+    Attributes:
+        name: Name of the system.
+        size: Description of the equipment.
+        backup_share: Share of the heat that electric baseboards have to deliver.
+        amounts: Energy used, by the names in FUELS, with an average installation.
+        good_install: The same with a good installation, at the 75th percentile. None where no spread was measured.
+        poor_install: The same with a poor one, at the 25th percentile.
+    """
+
+    name: str
+    size: str
+    backup_share: float
+    amounts: dict[str, float]
+    good_install: dict[str, float] | None = None
+    poor_install: dict[str, float] | None = None
+
+
+def compare_systems(demand: Demand) -> list[SystemYear]:
     """Computes what each system would use in a year.
 
     Args:
-        demands (dict[str, Demand]): Heat needed by the house if it loses little, a middling amount or much, by the
-            names in RANGE.
+        demand (Demand): Heat needed by the house.
 
     Returns:
-        list[dict]: For each system its name, its size and the energy it uses. Heat pumps also get a good and a poor
-        installation.
+        list[SystemYear]: One entry for each of SYSTEMS, in their order.
     """
-    described = []
+    years = []
     for system in SYSTEMS:
-        uses = {name: system.run(demand, 50) for name, demand in demands.items()}
-        entry = {
-            "key": system.key,
-            "name": system.name,
-            "size": uses["middle"].size,
-            "backup_share": uses["middle"].backup_share,
-            "amounts": {name: use.amounts for name, use in uses.items()},
-        }
-        if system.has_spread:
-            entry["good_install"] = system.run(demands["middle"], 75).amounts
-            entry["poor_install"] = system.run(demands["middle"], 25).amounts
-        described.append(entry)
-    return described
-
-
-def compare(buildings: dict[str, Building], typical_year: pd.DataFrame, latitude: float, longitude: float, state: str):
-    """Compares all systems for one house.
-
-    Args:
-        buildings (dict[str, Building]): Likely versions of the house that lose little, a middling amount or much heat,
-            by the names in RANGE.
-        typical_year (pd.DataFrame): Weather file of ResStock for the county.
-        latitude (float): Latitude in degrees.
-        longitude (float): Longitude in degrees.
-        state (str): Two letters.
-
-    Returns:
-        dict: A dictionary that can be written as JSON, for the web page.
-    """
-    weather = convert_typical_year(typical_year, latitude, longitude)
-    demands = dict(zip(buildings, compute_demands(list(buildings.values()), weather, latitude, longitude), strict=True))
-    prices = load_prices(state)
-    return {
-        "heat_btu": {name: demand.total_btu for name, demand in demands.items()},
-        "design_temp_f": demands["middle"].design_temp_f,
-        "design_heat_btu_per_h": demands["middle"].design_heat_btu_per_h,
-        "average_winter_temp_f": float(np.mean(weather["outdoor_temp_f"][weather.index.month.isin((12, 1, 2))])),
-        "systems": describe_systems(demands),
-        "prices": prices._asdict(),
-    }
+        use = system.run(demand, 50)
+        spread = [system.run(demand, percentile).amounts for percentile in (75, 25)] if system.has_spread else []
+        years.append(SystemYear(system.name, use.size, use.backup_share, use.amounts, *spread))
+    return years
 
 
 def main() -> None:
-    """Prints the comparison for an address.
-
-    Raises:
-        SystemExit: There is no weather file for the county.
-    """
-    from homescan import scan  # Only this program needs to look up addresses.
-
+    """Prints the comparison for the house of the settings."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("address")
-    parser.add_argument("--year", type=int, help="year built")
+    parser.add_argument("state", help="two letters, for the prices of energy")
+    parser.add_argument("--config", help="settings file to use instead of house.toml")
     parser.add_argument(
         "--wood-carbon", type=WoodCarbon, default=WoodCarbon.REGROWTH, help="neutral, regrowth or stack"
     )
     options = parser.parse_args()
-    result = scan.scan(options.address, Building(zones=(), year_built=options.year))["heating"]
-    if result is None:
-        raise SystemExit("There is no weather file for this county.")
-    dollars = result["prices"]["dollars"]
-    heat = result["heat_btu"]
-    low, middle, high = (heat[name] / 1e6 for name in RANGE)
-    print(f"Heat needed in a year: {middle:.0f} million Btu ({low:.0f} to {high:.0f})")
-    rows = [
-        (
-            entry["name"],
-            compute_greenhouse_gases(entry["amounts"]["middle"], options.wood_carbon),
-            *(compute_cost(entry["amounts"][name], dollars) for name in ("middle", "low", "high")),
-        )
-        for entry in result["systems"]
-    ]
-    for name, gases_lb, middle, low, high in sorted(rows, key=lambda row: row[2]):
-        print(f"{name:22} ${middle:6,.0f} a year   (${low:,.0f} to ${high:,.0f})   {gases_lb:7,.0f} lb CO2")
+    dollars = load_prices(options.state.upper()).dollars
+    demand = Demand.from_house(House(Settings.load(options.config)), load_weather())
+    print(f"Heat needed in a year: {demand.total_btu / 1e6:.0f} million Btu")
+    for year in sorted(compare_systems(demand), key=lambda year: compute_cost(year.amounts, dollars)):
+        gases_lb = compute_greenhouse_gases(year.amounts, options.wood_carbon)
+        line = f"{year.name:22} ${compute_cost(year.amounts, dollars):6,.0f} a year   {gases_lb:7,.0f} lb CO2"
+        if year.good_install:
+            good, poor = (compute_cost(amounts, dollars) for amounts in (year.good_install, year.poor_install))
+            line += f"   (${good:,.0f} to ${poor:,.0f}, by quality of installation)"
+        print(line)
 
 
 if __name__ == "__main__":

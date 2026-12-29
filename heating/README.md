@@ -11,7 +11,6 @@ are in Btu; only prices use the units on the bill (kWh, gallon, cord).
     python -m heating.rates                            # delivery rates compared on past usage
     python -m heating.sensitivity                      # house size x insulation: does the stove pay?
     python -m heating.envelope                         # where the heat goes, from the construction of the house
-    python -m homescan.server                          # 3D model and heat loss of any US address, in the browser
     python -m heating.stove_history --days 14          # past fires and heat loss, from the meter
     python -m heating.backtest                         # forecast accuracy, about 1 min
     python -m studies.validate_planner         # do the plans hold up in the simulator? about 1 min

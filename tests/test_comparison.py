@@ -1,38 +1,15 @@
 """Tests of the comparison of heating systems."""
 
 import numpy as np
-import pandas as pd
 import pytest
 
-from birches.building import Building
 from comparison import compare
-from comparison.demand import Demand, compute_demands, convert_typical_year
+from comparison.demand import Demand
 from comparison.systems import SYSTEMS
+from heating.data import load_weather
+from heating.house import House
+from heating.settings import Settings
 from studies import EXAMPLE_DIR
-
-_LATITUDE, _LONGITUDE = 44.3, -69.8
-
-
-def _make_typical_year():
-    """Creates a weather file in the style of ResStock, in Eastern Standard Time, with half of the clear-sky sun."""
-    hours = np.arange(8760)
-    temp_c = 7 - 14 * np.cos(2 * np.pi * (hours / 8760 - 0.05)) - 4 * np.cos(2 * np.pi * (hours % 24 - 3) / 24)
-    elevation = np.sin(np.radians(45)) * np.sin(np.radians(-23) * np.cos(2 * np.pi * hours / 8760)) + np.cos(
-        np.radians(45)
-    ) * -np.cos(2 * np.pi * (hours % 24 + 0.75) / 24)
-    sun = np.clip(450 * elevation, 0, None)
-    return pd.DataFrame(
-        {
-            "time": hours,
-            "temp": temp_c,
-            "humidity": 70.0,
-            "wind": 3.0,
-            "direction": 0,
-            "ghi": sun,
-            "dni": sun,
-            "dhi": sun / 2,
-        }
-    )
 
 
 @pytest.fixture(scope="module")
@@ -44,12 +21,6 @@ def cold_demand():
 
 def _run(key, demand, percentile=50):
     return next(system for system in SYSTEMS if system.key == key).run(demand, percentile)
-
-
-def test_time_zone_is_found_from_the_sun():
-    weather = convert_typical_year(_make_typical_year(), _LATITUDE, _LONGITUDE)
-    assert weather.index[0].hour == 5
-    assert 0 < weather["cloud_share"].mean() < 1
 
 
 def test_each_system_delivers_the_heat(cold_demand):
@@ -86,10 +57,23 @@ def test_prices_say_where_they_come_from():
         compare.load_prices("PR")
 
 
+def test_only_heat_pumps_depend_on_the_installation(cold_demand):
+    years = compare.compare_systems(cold_demand)
+    assert len(years) == len(SYSTEMS)
+    assert {year.name for year in years if year.good_install} == {"Ductless heat pumps", "Central heat pump"}
+
+
 def test_house_needs_heat_mostly_in_winter():
-    building = Building.from_toml(EXAMPLE_DIR / "house.toml")
-    weather = convert_typical_year(_make_typical_year(), _LATITUDE, _LONGITUDE)
-    (demand,) = compute_demands([building], weather, _LATITUDE, _LONGITUDE)
-    by_month = demand.heat_btu_per_h[:8736].reshape(12, -1).sum(axis=1)
-    assert by_month[0] == by_month.max() and by_month[6] < 0.05 * by_month[0]
+    house = House(Settings.load(EXAMPLE_DIR / "house.toml"))
+    demand = Demand.from_house(house, load_weather())
+    assert len(demand.heat_btu_per_h) == 8760
+    # The example weather ends in the summer, so the middle of the year is the winter.
+    by_quarter = demand.heat_btu_per_h.reshape(4, -1).sum(axis=1)
+    assert by_quarter[2] == by_quarter.max() and by_quarter[0] < 0.1 * by_quarter[2]
     assert 40e6 < demand.total_btu < 160e6
+
+
+def test_short_weather_is_rejected():
+    house = House(Settings.load(EXAMPLE_DIR / "house.toml"))
+    with pytest.raises(ValueError, match="more than a year"):
+        Demand.from_house(house, load_weather().iloc[:5000])

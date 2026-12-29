@@ -34,8 +34,6 @@ jobs:
       - run: poetry run ruff check .
       - run: poetry run ruff format --check .
       - run: poetry run python -m pytest tests
-      - name: Test the pages of homescan
-        run: for file in tests/*.mjs; do node "$file" || exit 1; done
 
   library:
     # The models alone must work on versions of Python that OCHRE does not support yet.
