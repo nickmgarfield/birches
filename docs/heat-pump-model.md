@@ -85,9 +85,9 @@ Calibration adjusts the six constants to a unit's own tests. Each constant start
 
 To show how much those tests are worth, accuracy was measured with three amounts of information about a unit, and always on tests that had been withheld. For *calibrated* predictions, the constants were fitted to all of the unit's tests except those at one operating condition, which were then predicted, and this was repeated for each condition. For *three-point* predictions, they were fitted only to maximum output at 47 and 17 °F and minimum output at 47 °F, three standard rating tests that were available for ten units. *Uncalibrated* predictions use the median constants of the other 12 units and nothing about the unit itself. Errors are the size of the difference between prediction and measurement, relative to the measurement.
 
-A model that includes physics should also beat simpler methods that don't, so two of those were given the same tests. For COP, the rival was a Gaussian process, a machine learning method that fits a smooth surface to the data. For maximum output below 5 °F, it was a straight line through the two known points.
+A model that includes physics should also beat simpler methods that don't, so two of those were given the same tests. For COP, the alternative was a Gaussian process, a machine learning method that fits a smooth surface to the data. For maximum output below 5 °F, it was a straight line through the two known points.
 
-The last question was what the brand is worth. The declared COP of each NEEP unit was predicted twice, once from the typical constants of all other units of its type (ducted or ductless) and once from those of its own brand. The three-point calibration was also repeated with declared ratings in place of laboratory tests, since those are what most buyers can find.
+To find out whether the brand helps, the declared COP of each NEEP unit was predicted twice, once from the typical constants of all other units of its type (ducted or ductless) and once from those of its own brand. The three-point calibration was also repeated with declared ratings in place of laboratory tests, since those are what most buyers can find.
 
 ## Results
 
@@ -119,9 +119,9 @@ For COP, the mean error is higher than the median because of a few bad misses. E
 
 *Figure 4. Eight of the 13 units meet the 5% target on average. Bars show the mean COP error of calibrated predictions.*
 
-The comparison with the Gaussian process shows that the physics is worth having. On the same tests, its mean COP error was 9.0%, against 6.0% for the calibrated cycle model.
+The physics also improved on the purely statistical method. On the same tests, the mean COP error was 9.0% for the Gaussian process and 6.0% for the calibrated cycle model.
 
-What happens with a unit that has not been calibrated at all is best judged from the Alaskan measurements, which played no part in building the model. There, the median error was 10.6%, slightly above the 8.4% in Table 2, so a buyer who knows nothing about a unit but its size should expect errors near 10%.
+The best test of the uncalibrated model is the Alaskan measurements, which played no part in building it. There, the median error was 10.6%, slightly above the 8.4% in Table 2, so a buyer who knows nothing about a unit but its size should expect errors near 10%.
 
 ### Maximum output below 5 °F
 
@@ -131,9 +131,9 @@ On manufacturers' declared ratings, the advantage was smaller. For 60 ratings be
 
 ### Differences between units and brands
 
-Most of the uncalibrated error comes from real differences between machines, since fitting the constants to each unit removes 70% of the squared error. It would be convenient if the brand accounted for those differences, because a buyer always knows the brand.
+Most of the uncalibrated error comes from real differences between machines, since fitting the constants to each unit removes 70% of the squared error. The brand, which a buyer always knows, accounts for few of those differences.
 
-It accounts for little of them. Among ductless units on the NEEP list, only 11 to 34% of the variation in COP and cold-weather output lies between brands, depending on the rating point, and the rest is between products of the same brand (Figure 5). Knowing the brand therefore hardly changed the predictions. The median COP error was 11.0% with the brand's typical constants and 11.6% with those of all units of the same type, and the squared error did not improve. Brands may differ more than this shows, however, because NEEP lists only units with a COP of at least 1.75 at 5 °F, so a brand's weakest products are missing.
+Among ductless units on the NEEP list, only 11 to 34% of the variation in COP and cold-weather output lies between brands, depending on the rating point, and the rest is between products of the same brand (Figure 5). Knowing the brand therefore hardly changed the predictions. The median COP error was 11.0% with the brand's typical constants and 11.6% with those of all units of the same type, and the squared error did not improve. Brands may differ more than this shows, however, because NEEP lists only units with a COP of at least 1.75 at 5 °F, so a brand's weakest products are missing.
 
 ![COP varies more within brands than between them](figures/brands.png)
 
@@ -141,15 +141,15 @@ It accounts for little of them. Among ductless units on the NEEP list, only 11 t
 
 Declared ratings didn't work as a stand-in for laboratory tests either. Calibrating each NEEP unit to three of its own ratings gave a median error of 11.5% on the others, almost the same as the 11.6% without calibration. Evidently the three ratings are not consistent enough with the rest to pin down a unit's constants.
 
-One thing a data sheet can supply is maximum output, and it is worth looking up, because it varies even more than COP. At 5 °F, the middle 80% of the listed units deliver between 47% and 87% of their output at 47 °F, so any single default would be badly wrong for many products.
+The maximum output on a data sheet is still worth looking up, because it varies even more than COP. At 5 °F, the middle 80% of the listed units deliver between 47% and 87% of their output at 47 °F, so any single default would be badly wrong for many products.
 
 ### Limits of the model
 
-The model describes a clean, correctly installed unit running steadily, and homes are different. Seven units that were monitored in homes had average COPs of 1.1 to 2.3 [9], well below laboratory values. The authors of that study suspect low airflow, poor siting of the outdoor unit and thermostat setbacks, among other causes. A [companion paper](installed-heat-pump-model.md) measures the shortfall for 58 more heat pumps.
+The model describes a clean, correctly installed unit running steadily, and units in homes do worse. Seven units that were monitored in homes had average COPs of 1.1 to 2.3 [9], well below laboratory values. The authors of that study suspect low airflow, poor siting of the outdoor unit and thermostat setbacks, among other causes. A [companion paper](installed-heat-pump-model.md) measures the shortfall for 58 more heat pumps.
 
 Frost and cycling, which steady tests leave out, are only roughed in. Near freezing, the model takes a fixed 5% off COP, but in tests the change ranged from a 13% loss to a 14% gain. Humidity, which is not an input, probably accounts for some of that range. Cycling happens when the load is below the unit's minimum output and the compressor has to turn on and off, and the estimate of its cost rests on two measurements. Between cycles, and whenever no heat is needed, the model unit draws 40 W, a typical value from the field studies in the companion paper.
 
-Two further cautions apply to new equipment. The form of the equations was chosen with the same laboratory tests that measured their accuracy, so errors for new units may be larger than those reported here. All of the units also use R-410A, and newer equipment with R-32 or R-454B needs its own refrigerant properties and its own tests.
+Errors for new units may be larger than those reported here, because the form of the equations was chosen with the same laboratory tests that measured their accuracy. All of the units also use R-410A, and newer equipment with R-32 or R-454B needs its own refrigerant properties and its own tests.
 
 ## Conclusions
 

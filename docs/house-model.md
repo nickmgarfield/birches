@@ -56,7 +56,7 @@ The second test ran the planner's schedules through the full simulation. The hou
 
 ### Measured houses
 
-OCHRE's errors in heat loss ran from −19 to 17%, with a mean of 12% (Figure 1). They follow a pattern. OCHRE came out low for all three manufactured houses, and high for the improved stages of the wood-frame house. In the wood-frame house, a furnace warmed the basement, which the simulation leaves out.
+OCHRE's errors in heat loss ran from −19 to 17%, with a mean of 12% (Figure 1). OCHRE came out low for all three manufactured houses, and high for the improved stages of the wood-frame house. In the wood-frame house, a furnace warmed the basement, which the simulation leaves out.
 
 ![Predicted and measured heat loss of whole houses](figures/whole_houses.png)
 
@@ -76,7 +76,7 @@ The planner and the simulator agree closely on the cost of an ordinary day. Hold
 
 *Figure 3. The savings in the full simulation match or exceed the planner's. Each point is one winter day, and negative values are losses.*
 
-In both cases the planner is too gloomy. One reason is that a heat pump works more efficiently in a cooler room, while the planner prices all heat as if the rooms stayed at 68 °F. This error didn't change the advice on thermostat settings on any day. For the fire, it did on two cold days, near 10 °F, when the planner expected to lose 2 and 12 cents and the simulator found a gain.
+In both cases the planner is too pessimistic. One reason is that a heat pump works more efficiently in a cooler room, while the planner prices all heat as if the rooms stayed at 68 °F. This error didn't change the advice on thermostat settings on any day. For the fire, it did on two cold days, near 10 °F, when the planner expected to lose 2 and 12 cents and the simulator found a gain.
 
 ### How fast the house cools
 

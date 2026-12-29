@@ -68,11 +68,11 @@ The typical single-zone ductless unit matched the laboratory, while the typical 
 | Ductless, multi-zone | 28 | 56% | 72% | 101% | 2.4 |
 | Ducted | 22 | 59% | 73% | 85% | 2.3 |
 
-The single-zone result needs support, because it rests on only eight units, which on their own don't differ from the multi-zone units with statistical confidence (*p* = 0.11). The Maine study provides it. Its units, nearly all of them single-zone, averaged a COP of 3.15 over the season. From their average ratings and output, the laboratory model predicts their COP to within a median of 7%, at outdoor temperatures from −9 to 59 °F.
+The single-zone result rests on only eight units, which on their own don't differ from the multi-zone units with statistical confidence (*p* = 0.11), but the Maine study supports it. Its units, nearly all of them single-zone, averaged a COP of 3.15 over the season. From their average ratings and output, the laboratory model predicts their COP to within a median of 7%, at outdoor temperatures from −9 to 59 °F.
 
 Among multi-zone systems, the number of indoor units may matter too. The four systems with four or five of them reached 38 to 63% of laboratory efficiency, against a median of 76% for those with two or three. One possible explanation is that a large outdoor unit can't always slow down enough to serve one room, but four systems aren't enough to say so.
 
-For ducted systems, the two studies agree. Both found them well short of the laboratory, with medians of 72% for Cadmus and 78% for NREL.
+Both studies found ducted systems well short of the laboratory, with medians of 72% for Cadmus and 78% for NREL.
 
 ### The gap widens in mild weather
 
@@ -86,13 +86,13 @@ The Maine units show the same pattern (Figure 2), although no temperature factor
 
 ### Ducted homes lose most of their efficiency while heating
 
-Defrosting and standby are obvious suspects for the gap in ducted homes, but they are not the main problem. In the NREL homes, the two together took a median of 4.5% of the heat pump's electricity and never more than 10% (Figure 3). Most of the loss came while the units were heating, when their median COP was 2.5, against 3.0 in the laboratory model.
+Defrosting and standby explain only a small part of the gap in ducted homes. In the NREL homes, the two together took a median of 4.5% of the heat pump's electricity and never more than 10% (Figure 3). Most of the loss came while the units were heating, when their median COP was 2.5, against 3.0 in the laboratory model.
 
 ![Most of the loss in ducted homes occurs while heating](figures/installed_losses.png)
 
 *Figure 3. Most of the loss in ducted homes occurs while heating. Each point adds one more loss to those on its right, except in Home 8, which exceeded the laboratory model.*
 
-The data don't show why. The study's authors found that seven of their 12 units matched their ratings when running steadily, and that low airflow did not consistently explain the others [3]. Home 7 shows how bad the combination of problems can get. Its return duct was undersized, it defrosted often, and its COP was less than half that of the laboratory model.
+The data don't show why. The study's authors found that seven of their 12 units matched their ratings when running steadily, and that low airflow did not consistently explain the others [3]. In Home 7, several problems came together: the return duct was undersized, the unit defrosted often, and its COP was less than half that of the laboratory model.
 
 Resistance heat added to the cost of these systems. It supplied a median of 14% of the heat, and up to 29%, and including it lowered the median seasonal COP from 2.4 to 1.9. Even Home 8, which had the most efficient heat pump, dropped from 3.0 to 2.1.
 
@@ -117,7 +117,7 @@ For single-zone units, that range comes from the Maine study, because eight unit
 
 ### What this means for a homeowner
 
-An example shows what the factors mean in kWh. Take a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F [7], in the weather of Augusta, Maine, over the year ending in June 2025. It needs about 62 million Btu of heat, for which a heat pump that performed as in the laboratory would use about 5,600 kWh. Table 4 gives the estimates for installed systems.
+To see what the factors mean in kWh, take a house with the average heat loss of the Maine study, 25,700 Btu/h at 5 °F [7], in the weather of Augusta, Maine, over the year ending in June 2025. It needs about 62 million Btu of heat, for which a heat pump that performed as in the laboratory would use about 5,600 kWh. Table 4 gives the estimates for installed systems.
 
 *Table 4. Estimated heating electricity for an average Maine home.*
 

@@ -75,7 +75,7 @@ The wood stove comes first, close to the gas boiler or last, depending on the me
 
 Within the regrowth method, the forest matters nearly as much. Wood from a stand that recovers in 30 years brings the stove to 4,400 lb, close to a central heat pump. Wood from a stand that needs 100 years brings it to 10,700 lb, more than a propane boiler. The time horizon has a similar effect, because the warming comes early and the regrowth late. Counted over 20 years instead of 100, the share for a 70-year forest rises from 30 to 93% [8], so for anyone concerned with the next two decades the stack method is the closer guide.
 
-Studies of northeastern forests support neither extreme. The Manomet estimates cited in the introduction have wood overtaking oil within 15 years and gas within 37 [5], so the extra carbon matters for years but not forever. A later study of wood pellets in the region found that they match fossil heating or beat it if harvests stay the same, and do worse if harvests rise [11].
+Studies of northeastern forests support neither extreme. The Manomet estimates cited in the introduction have wood overtaking oil within 15 years and gas within 37 [5], so the extra carbon counts for years or decades but is eventually made up. A later study of wood pellets in the region found that they match fossil heating or beat it if harvests stay the same, and do worse if harvests rise [11].
 
 ### Limits of the estimates
 
@@ -83,7 +83,7 @@ The estimates count only the burning of fuel, in the house or at the power plant
 
 The figures for wood are rougher than the rest. One methane factor stands for every household fire [9], and soot isn't counted. The regrowth method also assumes a forest that is cut and then grows back completely. Wood that would have been burned or left to rot anyway deserves a lower share, and wood from land cleared for good belongs under the stack method.
 
-Emissions of greenhouse gases are also not the only reason to care about smoke. Its fine particles harm the health of the people who breathe it, whatever they do to the climate [13].
+Smoke also does harm that these estimates don't measure, because its fine particles damage the health of the people who breathe it [13].
 
 ## Conclusions
 

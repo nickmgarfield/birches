@@ -58,7 +58,7 @@ Yearly fuel use was calculated for the example house in the Brookhaven study [2]
 
 ### Fuel use at part load
 
-The calibrated model had a median error of 2.5% and a mean of 6.5% (Table 1). Two kinds of test did nearly as well as all of them: fitted to the idle and steady tests alone, the median rose only to 3.6%. The label was off by 18%.
+The calibrated model had a median error of 2.5% and a mean of 6.5% (Table 1). Fitted to the idle and steady tests alone, the model did nearly as well, with a median of 3.6%. The label was off by 18%.
 
 *Table 1. Errors in predicted fuel use at part load.*
 
@@ -76,7 +76,7 @@ The choice of tests made little difference to these results. Putting back the si
 
 ### Label efficiency against annual efficiency
 
-Added up over a year, these losses left every rated oil boiler short of its label (Figure 2). In the example house, with a boiler three times larger than needed, annual efficiency ran from 53 to 82%, while the labels ran only from 83 to 88%. Even the same label can mean different things. Units 1 and 10 are both rated at 84%, but one reached 75% and the other 62%.
+Added up over a year, these losses left every rated oil boiler short of its label (Figure 2). In the example house, with a boiler three times larger than needed, annual efficiency ran from 53 to 82%, while the labels ran only from 83 to 88%. Units 1 and 10 are even rated the same, at 84%, but one reached 75% and the other 62%.
 
 ![Annual efficiency falls well below the label rating](figures/boiler_label.png)
 
@@ -116,7 +116,7 @@ The second provides what little field data there is. In a New York study, ten ho
 
 The model stops at the boiler. It leaves out heat lost from pipes and baseboards, and the extra outdoor air that a burner and chimney pull into the house, both of which would raise fuel use. In the other direction, it treats all idle loss as wasted. If the boiler sits in a heated space, some of that heat warms the house and the real penalty is smaller.
 
-The tests have limits of their own. They date from 2006 and 2007, and all were run in a laboratory. Only one unit was an old boiler taken out of a home, so they say little about age or poor maintenance. The authors of the tests also proposed the straight line [2], from the same data that measure its accuracy here. Condensing boilers, which gain from cool return water, are covered in [another paper](duct-propane-model.md).
+The tests date from 2006 and 2007, and all were run in a laboratory. Only one unit was an old boiler taken out of a home, so they say little about age or poor maintenance. The authors of the tests also proposed the straight line [2], from the same data that measure its accuracy here. Condensing boilers, which gain from cool return water, are covered in [another paper](duct-propane-model.md).
 
 ## Conclusions
 

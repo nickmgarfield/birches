@@ -6,7 +6,7 @@ At home, an older airtight wood stove puts about 55% of the energy in its wood i
 
 How hard the stove is run hardly matters. A slow fire loses energy as smoke and a fast fire loses it as hot gas, and the two come out nearly even. The model puts a typical noncatalytic stove of the 1980s at 64 to 70% anywhere from 1.5 to 9 lb of wood an hour. A modern one measured 73 to 79% over a similar range.
 
-What most owners don't know is how much wood they burn. A thermometer on the stove won't tell them. In one stove's certification tests, the top sat between 300 and 500 °F for most of a slow fire and most of a fast one, though the fast fire gave almost four times the heat. Weighing ten pieces of wood tells more.
+Most owners don't know how much wood they burn, and a thermometer on the stove won't tell them. In one stove's certification tests, the top sat between 300 and 500 °F for most of a slow fire and most of a fast one, though the fast fire gave almost four times the heat. Weighing ten pieces of wood tells more.
 
 These numbers come from 73 laboratory tests, the certification report of a modern stove, and nine stoves monitored in homes. Nobody has yet checked the model against metered heat in a home.
 
@@ -68,7 +68,7 @@ The two losses that change with the fire nearly cancel. At 1.5 lb/h, a noncataly
 
 *Figure 1. As a noncatalytic stove burns faster, it loses less energy to smoke and more to hot flue gas. Curves are the model, for wood with 18% moisture.*
 
-Smoldering is still a bad idea, because efficiency is not the only thing at stake. The fine particles in the smoke harm the lungs and heart [10], and the creosote it leaves in the chimney is a fire risk [11].
+Smoldering is still a bad idea, because the fine particles in the smoke harm the lungs and heart [10], and the creosote it leaves in the chimney is a fire risk [11].
 
 The type of stove makes a bigger difference than the burn rate (Table 1). At 3 lb/h, the model gives 50% for an open fireplace stove and 78% for a catalytic one. The open stove burns its wood well but pulls in several times more air, which takes the heat with it.
 
@@ -98,13 +98,13 @@ On the DOE tests, which it had not seen, the model was off by 3.3 percentage poi
 | Average efficiency of the type, DOE tests | 27 | 3.1 | 3.5 | 74% |
 | Model, noncatalytic stove left out of the fit | 19 | 4.3 | 5.2 | 63% |
 
-The third row of the table uses no model at all, just the average efficiency of each type of stove in the first study, and it does almost as well. For yearly heating costs, then, one number per type of stove is enough. The model earns its keep on questions that an average can't answer, such as the effect of wet wood or the temperature of the flue.
+The third row of the table uses no model at all, just the average efficiency of each type of stove in the first study, and it does almost as well. For yearly heating costs, then, one number per type of stove is enough. The model is more useful for questions that an average can't answer, such as the effect of wet wood or the temperature of the flue.
 
 Flue temperature is one of the things it predicts well. For the 2014 stove, it was off by 17 °F on average over a range of 164 to 437 °F, from burn rate and moisture alone. None of that stove's flue temperatures went into the fit.
 
 ### A modern stove and its certification report
 
-A model fitted to stoves of the 1980s could easily fail on a new one, and the 2019 stove shows where it does. That stove beat the older ones, and its efficiency was just as steady (Table 3). It burned more completely, and in a fast fire it sent about 40% less gas up the flue per pound of wood.
+The 2019 stove shows how far a model fitted to stoves of the 1980s can be trusted on a new one. That stove was more efficient than the older ones, and its efficiency was just as steady (Table 3). It burned more completely, and in a fast fire it sent about 40% less gas up the flue per pound of wood.
 
 *Table 3. Efficiency of the 2019 stove, measured and predicted.*
 
@@ -116,11 +116,11 @@ A model fitted to stoves of the 1980s could easily fail on a new one, and the 20
 
 Because of those improvements, the typical values for the type come out 8 to 13 points low, 10.2 on average, so they suit only older stoves. With the airflow and combustion efficiency from the stove's own report, however, the model landed within 4 points in every run and averaged 2.8. The heat transfer curve therefore still works on a stove more than 30 years newer than those behind it. The model does drop too far at the high burn rate, perhaps because the stove's blower ran at full speed in that run, which the model ignores.
 
-The practical lesson is that anyone who wants a number for a particular stove should start from the report that its manufacturer publishes.
+Anyone who wants a number for a particular stove should therefore start from the report that its manufacturer publishes.
 
 ### Surface temperature as a guide to heat output
 
-Efficiency is only half of what an owner needs. The other half is how much heat the stove is giving, and since that heat has to leave through the surface, a surface thermometer ought to show it. In the 2014 tests it did. Dividing the modeled heat by what each square foot should give off, at the average temperature of the top and sides, yields an area that shouldn't change with the size of the fire. It came to 20 ft², with a scatter of 11%, while the heat varied by a factor of 2.5 (Figure 2).
+An owner may also want to know how much heat the stove is giving. Since that heat has to leave through the surface, a surface thermometer ought to show it. In the 2014 tests it did. Dividing the modeled heat by what each square foot should give off, at the average temperature of the top and sides, yields an area that shouldn't change with the size of the fire. It came to 20 ft², with a scatter of 11%, while the heat varied by a factor of 2.5 (Figure 2).
 
 ![Heat output follows surface temperature in one stove](figures/stove_thermometer.png)
 
@@ -138,11 +138,11 @@ Counting pieces of wood doesn't work either, unless some of them have been weigh
 
 ### From the laboratory to the home
 
-Everything so far describes stoves in a laboratory, and stoves at home do worse. In the monitored homes, four older stoves averaged 54.7% and five certified stoves 66.8% [7]. The model expects 65.3 and 73.0% at the same burn rates, with the certified figure weighted for the two catalytic and three noncatalytic stoves in that group. Homes therefore got 84 and 91% of the modeled efficiency. One reason is that the home averages cover a whole week, including long stretches of dying coals that a laboratory test of a single load mostly misses.
+Stoves do worse at home than in a laboratory. In the monitored homes, four older stoves averaged 54.7% and five certified stoves 66.8% [7]. The model expects 65.3 and 73.0% at the same burn rates, with the certified figure weighted for the two catalytic and three noncatalytic stoves in that group. Homes therefore got 84 and 91% of the modeled efficiency. One reason is that the home averages cover a whole week, including long stretches of dying coals that a laboratory test of a single load mostly misses.
 
 The same correction can be applied to a modern stove. Multiplying the 2019 stove's certified efficiencies by 0.91 gives 67 to 72% at home, lower for a fast fire. That factor comes from five stoves, so the range is rough.
 
-The chimney takes two more bites that efficiency tests don't count. A warm chimney goes on drawing heated air out of the room after the fire dies, and even a cold one draws a little. On three modern stoves in Germany, the first loss cost 9,600 to 19,100 Btu per fire with the air inlet left open and 3,800 to 12,600 Btu with it closed [12]. The second ran as high as 92,000 to 167,000 Btu a month with the inlet open and 41,000 to 65,000 Btu with it closed.
+The chimney also causes two losses that efficiency tests don't count. A warm chimney goes on drawing heated air out of the room after the fire dies, and even a cold one draws a little. On three modern stoves in Germany, the first loss cost 9,600 to 19,100 Btu per fire with the air inlet left open and 3,800 to 12,600 Btu with it closed [12]. The second ran as high as 92,000 to 167,000 Btu a month with the inlet open and 41,000 to 65,000 Btu with it closed.
 
 To put those figures in proportion, take a stove that burns 4 to 8 lb of wood an hour for six hours every evening, which delivers 120,000 to 220,000 Btu. At the midpoints, it gives back 8 to 16% of that heat with the inlet open, and 4 to 8% with it closed. Closing the inlet costs nothing, but it has to wait until the coals are out.
 

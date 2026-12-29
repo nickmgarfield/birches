@@ -72,7 +72,7 @@ The model captures the average improvement well, with a predicted gain of 14.9 p
 
 An error of 7.1 points is small enough to tell leaky ducts from tight ones, but not to rank homes within either group. Assigning every home the average of its group would be off by 7.7 points before the work and 8.8 after it, which is not much worse than the model. Over both groups together, the overall average would be off by 9.3.
 
-Of the two kinds of loss, leaks were the predictable one, because they carried away about the same percentage of the heat as of the air. Conduction through the duct walls was harder to predict, and it didn't improve with the work. It averaged 16% both before and after R-6 insulation was added, partly because sealed ducts carry more air to the registers.
+Of the two kinds of loss, leakage was easier to predict, because leaks carried away about the same percentage of the heat as of the air. Conduction through the duct walls was harder to predict, and it didn't improve with the work. It averaged 16% both before and after R-6 insulation was added, partly because sealed ducts carry more air to the registers.
 
 The fit points the same way, since the duct systems behaved as though they had only 19% of the printed insulation value. Some ducts usually stay bare, such as those inside walls, and insulation can't save the heat stored in the metal each time the furnace stops. The low value may also absorb errors in the assumed duct areas.
 
@@ -80,9 +80,9 @@ The fit points the same way, since the duct systems behaved as though they had o
 
 The model did better on the average of the 22 winter homes. It predicted a delivery efficiency of 59% and a distribution efficiency of 75%, and the measured values were 56 and 71% [5]. Other plausible assumptions about the leaks moved the second prediction only between 73 and 77%.
 
-It undersells sealing in these homes, however. When the ducts of six of them were sealed, the measured distribution efficiency rose from 69 to 83%, a gain of 14 points [5]. The model predicts about 7 points if the six homes otherwise resembled the average. A few of them also received insulation, which explains some of the difference.
+It underestimates the benefit of sealing in these homes, however. When the ducts of six of them were sealed, the measured distribution efficiency rose from 69 to 83%, a gain of 14 points [5]. The model predicts about 7 points if the six homes otherwise resembled the average. A few of them also received insulation, which explains some of the difference.
 
-Two more homes in the study show why the distinction between the two efficiencies matters. All of their ducts were inside the heated space, and although their delivery efficiency was only 67%, their distribution efficiency was 98% [5]. Almost all the heat that leaked out ended up in the rooms anyway.
+In two more homes from the study, all of the ducts were inside the heated space. Although their delivery efficiency was only 67%, their distribution efficiency was 98% [5], because almost all the heat that leaked out ended up in the rooms anyway.
 
 ### Recovery of lost heat
 
@@ -111,7 +111,7 @@ Modern heat pumps save energy by running slowly, but slower air has more time to
 
 ### Furnaces as installed
 
-Turning from the ducts to the furnace itself, the flue gas calculation matched the efficiency reported by the source within 0.3 points for eight of the nine furnaces. Both start from the same flue readings, so this confirms the calculation and not the readings. The ninth has a reported flue temperature of 555 °F, which is impossible for a condensing furnace, and the source marks it as doubtful.
+For the furnace itself, the flue gas calculation matched the efficiency reported by the source within 0.3 points for eight of the nine furnaces. Both start from the same flue readings, so this confirms the calculation and not the readings. The ninth has a reported flue temperature of 555 °F, which is impossible for a condensing furnace, and the source marks it as doubtful.
 
 The same furnaces show how much a poor installation costs. After 15 to 24 years of use, they still reached their label efficiency in the laboratory [7]. In the homes, however, their steady efficiency had read 6.4 points lower on average, and most were moving too little air because of undersized ducts or low fan settings. Low airflow can't explain the whole difference, since the penalty was only 1.2 points when the laboratory reproduced the pressures of the homes. The true cost of a typical installation probably lies between the two, which is why the model uses the midpoint.
 
@@ -131,7 +131,7 @@ Water that warm is common in real buildings. In 11 larger buildings in Minnesota
 
 ### Heat from a gallon
 
-With both models in hand, it is possible to say what a gallon of propane delivers. A gallon contains 91,452 Btu [18]. *System efficiency* is the share of that energy that goes toward heating the rooms: the efficiency of the furnace multiplied by the distribution efficiency of its ducts. The rest leaves through the flue or is lost from the ducts for good (Table 2).
+Together, the two models show how much of the energy in a gallon of propane ends up heating the rooms. A gallon contains 91,452 Btu [18]. *System efficiency* is the share of that energy that goes toward heating the rooms: the efficiency of the furnace multiplied by the distribution efficiency of its ducts. The rest leaves through the flue or is lost from the ducts for good (Table 2).
 
 *Table 2. Modeled system efficiency of propane heating for a load of 17,000 Btu/h at 25 °F, including the installation penalty for furnaces.*
 
@@ -154,9 +154,9 @@ The condensing boiler model rests on one unit and one field reading, and assumes
 
 ## Conclusions
 
-By the model, bare ducts in an unheated basement cost about a fifth of the heat, more than the difference between an 80% and a 95% furnace. Any fair comparison of heating systems has to count that.
+By the model, bare ducts in an unheated basement cost about a fifth of the heat, more than the difference between an 80% and a 95% furnace, so a fair comparison of heating systems has to count them.
 
-It matters most for a choice that many homeowners now face, between a central heat pump on the existing ducts and ductless units. The ducts take their share of a heat pump's heat just as they do of a furnace's, and probably a larger share if the heat pump runs slowly. Unless the ducts run through heated space, sealing and insulating them therefore belongs in the price of a central heat pump.
+They matter especially in the choice between a central heat pump on the existing ducts and ductless units. The ducts take their share of a heat pump's heat just as they do of a furnace's, and probably a larger share if the heat pump runs slowly. Unless the ducts run through heated space, sealing and insulating them therefore belongs in the price of a central heat pump.
 
 A propane boiler has no ducts, but its efficiency depends just as much on what it is connected to, because the baseboards decide how warm the water returns. Before paying for a condensing model, a homeowner should find out how cool the water can run on a cold day and still heat the house.
 
