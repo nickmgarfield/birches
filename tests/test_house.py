@@ -166,6 +166,42 @@ def test_sun_replaces_heat_and_new_year_is_no_obstacle():
     assert 0.6 < heat[0.0] / heat[1.0] < 0.97
 
 
+def test_weather_in_local_time_gives_the_same_heat():
+    hours = _create_winter_weather(4, 0.0)
+    local, unnamed = hours.tz_convert("America/New_York"), hours.tz_localize(None)
+    heat = []
+    for case in (hours, local, unnamed):
+        simulation = ZoneSimulation(ZONE, LEAKAGE, Site.from_weather(case, 44.32, -69.8))
+        heat.append([simulation.run_hour() for _ in simulation.index])
+    assert heat[1] == pytest.approx(heat[0]) and heat[2] == pytest.approx(heat[0])
+
+
+def test_clock_changes_are_no_gap_in_local_time():
+    index = pd.date_range("2025-03-08", periods=72, freq="h", tz="UTC").tz_convert("America/New_York")
+    site = Site.from_weather(_create_winter_weather(3, 0.0).set_index(index), 44.32, -69.8)
+    assert len(site.weather) == 72 and str(site.weather.index.tz) == "UTC"
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda hours: hours.resample("30min").ffill(),
+        lambda hours: hours.drop(hours.index[5:9]),
+        lambda hours: hours.iloc[[0, 1, 1, 2]],
+        lambda hours: hours.iloc[::-1],
+    ],
+    ids=["half hours", "gap", "repeat", "backwards"],
+)
+def test_weather_that_is_not_hourly_is_rejected(spoil):
+    with pytest.raises(ValueError, match="one hour apart"):
+        Site.from_weather(spoil(_create_winter_weather(2, 0.0)), 44.32, -69.8)
+
+
+def test_weather_without_times_is_rejected():
+    with pytest.raises(ValueError, match="DatetimeIndex"):
+        Site.from_weather(_create_winter_weather(2, 0.0).reset_index(drop=True), 44.32, -69.8)
+
+
 def test_small_heat_pump_lets_the_house_cool():
     building = Building((ZONE,), air_changes_at_50_pa=LEAKAGE)
     results = []
