@@ -6,6 +6,7 @@ Run `python -m studies.validate_heat_pump` first. The brand figure is only drawn
 spreadsheet is given; see studies/makers.py for where to get it.
 """
 
+import dataclasses
 import pathlib
 import sys
 
@@ -20,12 +21,10 @@ from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from birches.fuel import NATURAL_GAS, PROPANE
 from birches.furnace import DuctLocation, DuctSystem
 from birches.heat_pump import HeatPump, HeatPumpSystemType, refrigerant
-from birches.house import Site, ZoneSimulation
-from birches.stove import StoveType, WoodStove
-from heating.house import House
-from heating.settings import Settings
+from birches.house import Building, Site, UnlistedWindows, ZoneSimulation
+from birches.house.building import TYPICAL_ZONE
+from birches.stove import InstalledWoodStove, StoveType, WoodStove
 from studies import (
-    EXAMPLE_DIR,
     calibrate_heat_pump,
     fit_refrigerant,
     makers,
@@ -34,7 +33,6 @@ from studies import (
     validate_heat_pump,
     validate_house,
     validate_installed,
-    validate_planner,
     validate_stove,
 )
 
@@ -549,22 +547,21 @@ def draw_whole_houses() -> None:
     _save(figure, "whole_houses.png")
 
 
-def draw_house_response(settings: Settings) -> None:
-    """Draws how the main house cools without heat, and how a fire warms it.
-
-    Args:
-        settings (Settings): Settings of the example house.
-    """
-    house = House(settings)
-    zone = house.building.zones[0]
-    air_changes = house.building.compute_air_changes(zone)
+def draw_house_response() -> None:
+    """Draws how a house cools without heat, and how a fire warms it."""
+    zone = dataclasses.replace(
+        TYPICAL_ZONE, width_ft=28, length_ft=32, ceiling_height_ft=8, shared_wall_ft=16,
+        unlisted_windows=UnlistedWindows(wall_share=1, window_share=0.12),
+    )  # fmt: skip
+    air_changes = Building((zone,), year_built=1930).compute_air_changes(zone)
+    # Two splits of 4 lb an hour, a fifth of which is water.
+    fire = InstalledWoodStove.from_type(StoveType.NONCATALYTIC).run_at_burn_rate(6.4, wood_moisture=0.2).heat_btu_per_h
     figure, (coast_axes, fire_axes) = plt.subplots(1, 2, figsize=(9.5, 3.9), sharey=True)
     for axes, outdoor_temp_f, color in ((coast_axes, 10, _BLUE), (coast_axes, 30, _AQUA), (fire_axes, 30, _ORANGE)):
         simulation = ZoneSimulation(zone, air_changes, Site.from_constant_weather(outdoor_temp_f, hour_count=360))
         for _ in range(300):
             simulation.run_hour()
         temps_f = [simulation.room_temp_f]
-        fire = settings.stove.compute_steady_fire().heat_btu_per_h
         for hour in range(24):
             if axes is coast_axes:
                 simulation.run_hour(0.0)
@@ -581,25 +578,6 @@ def draw_house_response(settings: Settings) -> None:
         axes.set(xticks=range(0, 25, 4), ylim=(15, 85))
     figure.tight_layout()
     _save(figure, "house_response.png")
-
-
-def draw_plan_check(settings: Settings) -> None:
-    """Draws the saving of each plan in the simulator against the saving that the planner expected.
-
-    Args:
-        settings (Settings): Settings of the example house.
-    """
-    plans = validate_planner.check_plans(settings)
-    figure, axes = plt.subplots(figsize=(5.2, 4.8))
-    axes.plot([-5, 3], [-5, 3], color=_GRAY, linewidth=1)
-    for name, color, label in (("setpoints", _BLUE, "Setpoints only"), ("fire", _ORANGE, "With an evening fire")):
-        axes.scatter(plans[f"{name} planned"], plans[f"{name} simulated"], color=color, label=label, **_DOT_STYLE)
-    axes.set(
-        xlabel="Saving expected by the planner, $ per day", ylabel="Saving in the simulator, $ per day",
-        xlim=(-5, 2), ylim=(-5, 2), aspect=1,
-    )  # fmt: skip
-    axes.legend(loc="upper left")
-    _save(figure, "plan_check.png")
 
 
 def main() -> None:
@@ -627,9 +605,7 @@ def main() -> None:
     draw_condensing()
     draw_house_air_leakage()
     draw_whole_houses()
-    settings = Settings.load(EXAMPLE_DIR / "house.toml")
-    draw_house_response(settings)
-    draw_plan_check(settings)
+    draw_house_response()
     if len(sys.argv) > 1:
         draw_brands(sys.argv[1])
 

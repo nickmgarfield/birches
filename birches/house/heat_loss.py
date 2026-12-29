@@ -1,13 +1,11 @@
-"""Steady heat loss of a house, and how its temperature responds to heat.
+"""Steady heat loss of a house.
 
-  compute_zone_loss      The steady heat loss of a zone, by part.
-  compute_buildings_ua   The same per degree, for all zones of one or many buildings.
-  compute_zone_response  The heat loss of a zone, and how its temperature responds to heat.
+  compute_zone_loss     The steady heat loss of a zone, by part.
+  compute_buildings_ua  The same per degree, for all zones of one or many buildings.
 
-All of them simulate the house on a cold day without sun.
+Both simulate the house on a cold day without sun.
 """
 
-import functools
 from typing import NamedTuple
 
 import numpy as np
@@ -42,24 +40,6 @@ class ZoneLoss(NamedTuple):
         return sum(self)
 
 
-class ZoneResponse(NamedTuple):
-    """How a zone behaves around its steady state on a cold day without sun.
-
-    The response functions are changes of the room temperature at the end of each hour, per Btu/h supplied during the
-    first hour alone. The response to heat over many hours is the sum of such responses, because the house is nearly
-    linear.
-
-    Attributes:
-        loss: Heat loss by part.
-        heat_response_f: Response to heat given to the air.
-        stove_response_f: Response to heat from a stove.
-    """
-
-    loss: ZoneLoss
-    heat_response_f: np.ndarray
-    stove_response_f: np.ndarray
-
-
 # Surfaces that make up each part of the heat loss.
 _PARTS = {
     "Exterior Wall": "walls",
@@ -74,14 +54,6 @@ _known_losses: dict[tuple, ZoneLoss] = {}
 _MAX_KNOWN_LOSSES = 4096
 # Fewer zones than this are simulated sooner than another process starts.
 _MANY_ZONES = 20
-# Large enough to rise above rounding, and small enough for the house to stay nearly linear.
-_PULSE_BTU_PER_H = 10_000.0
-RESPONSE_H = 72
-
-
-def _settle(zone: Zone, air_changes_at_50_pa: float, site: Site) -> tuple[ZoneSimulation, float]:
-    simulation = ZoneSimulation(zone, air_changes_at_50_pa, site)
-    return simulation, simulation.run_until_steady()
 
 
 def compute_zone_loss(
@@ -115,11 +87,8 @@ def _remember_loss(case: tuple, loss: ZoneLoss) -> None:
 
 def _simulate_loss(zone: Zone, air_changes_at_50_pa: float, outdoor_temp_f: float, wind_mph: float) -> ZoneLoss:
     site = Site.from_constant_weather(outdoor_temp_f, wind_mph, SETTLING_STEPS + 3)
-    simulation, heat = _settle(zone, air_changes_at_50_pa, site)
-    return _divide_loss(simulation, heat)
-
-
-def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> ZoneLoss:
+    simulation = ZoneSimulation(zone, air_changes_at_50_pa, site)
+    heat_btu_per_h = simulation.run_until_steady()
     losses = dict.fromkeys(PARTS, 0.0) | {"air_leakage": simulation.compute_air_leakage()}
     if simulation.has_heated_basement:
         losses["foundation"] = BASEMENT_HEAT_SHARE * heat_btu_per_h
@@ -129,43 +98,6 @@ def _divide_loss(simulation: ZoneSimulation, heat_btu_per_h: float) -> ZoneLoss:
     # OCHRE's windows have no layers, so theirs is found by difference.
     losses["openings"] = heat_btu_per_h - sum(losses.values())
     return ZoneLoss(**{f"{part}_btu_per_h": float(loss) for part, loss in losses.items()})
-
-
-@functools.lru_cache(maxsize=256)
-def compute_zone_response(zone: Zone, air_changes_at_50_pa: float, radiant_share: float = 0.5) -> ZoneResponse:
-    """Computes the heat loss of a zone and its responses to heat.
-
-    Args:
-        zone (Zone): The zone.
-        air_changes_at_50_pa (float): Its air leakage, such as from Building.compute_air_changes().
-        radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
-
-    Returns:
-        ZoneResponse: The heat loss and the responses, whose arrays cannot be changed because later callers get the same
-        ones.
-
-    Raises:
-        ValueError: Something about the zone is unknown.
-    """
-    site = Site.from_constant_weather(OUTDOOR_TEMP_F, WIND_MPH, SETTLING_STEPS + RESPONSE_H + 3)
-    histories = []
-    for heat_pulse, stove_pulse in ((0.0, 0.0), (_PULSE_BTU_PER_H, 0.0), (0.0, _PULSE_BTU_PER_H)):
-        simulation, heat = _settle(zone, air_changes_at_50_pa, site)
-        loss = _divide_loss(simulation, heat)
-        temps_f = []
-        for hour in range(RESPONSE_H):
-            simulation.run_hour(
-                heat + (heat_pulse if hour == 0 else 0.0),
-                stove_btu_per_h=stove_pulse if hour == 0 else 0.0,
-                radiant_share=radiant_share,
-            )
-            temps_f.append(simulation.room_temp_f)
-        histories.append(np.array(temps_f))
-    undisturbed, *disturbed = histories
-    responses = [(history - undisturbed) / _PULSE_BTU_PER_H for history in disturbed]
-    for response in responses:
-        response.setflags(write=False)
-    return ZoneResponse(loss, *responses)
 
 
 def compute_buildings_ua(buildings: list[Building]) -> np.ndarray:

@@ -50,6 +50,8 @@ __all__ = [
     "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction", "WindowType",
     "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation", "compute_emissions",
 ]  # fmt: skip
+# Left out where OCHRE is missing, as in birches.house.
+__all__ = [name for name in __all__ if name not in _SIMULATOR_NAMES or name in house.__all__]
 
 
 def __getattr__(name: str) -> object:

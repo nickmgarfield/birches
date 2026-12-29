@@ -13,5 +13,5 @@ skip-magic-trailing-comma = true
 
 [lint.per-file-ignores]
 "tests/*" = ["D103", "ANN"]
-# The library is annotated. The programs state the types in their docstrings.
-"{comparison,heating,studies,docs}/*" = ["ANN"]
+# The library is annotated. The rest states the types in its docstrings.
+"{studies,docs}/*" = ["ANN"]

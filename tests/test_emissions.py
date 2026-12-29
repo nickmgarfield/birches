@@ -5,7 +5,6 @@ import pytest
 
 import birches
 from birches import EnergySource, WoodCarbon, compute_emissions, emissions
-from comparison import compare
 
 
 @pytest.mark.parametrize(
@@ -57,11 +56,3 @@ def test_heaters_give_hourly_emissions():
     pump_lb = compute_emissions(pump.energy_source, electric.fuel_btu_per_h, electric.power_kw)
     assert boiler_lb.shape == (3,)
     assert np.all(boiler_lb > 2 * pump_lb)
-
-
-def test_comparison_adds_up_all_the_energy():
-    amounts = {"electricity_kwh": 100.0, "oil_gallon": 1.0}
-    # A gallon of oil makes 10.21 kg of CO2.
-    assert compare.compute_greenhouse_gases(amounts) == pytest.approx(56.5 + 22.6, abs=0.3)
-    cord = {"wood_cord": 1.0}
-    assert compare.compute_greenhouse_gases(cord, WoodCarbon.STACK) > compare.compute_greenhouse_gases(cord)

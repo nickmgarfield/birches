@@ -58,16 +58,21 @@ class Site(NamedTuple):
         diffuse light is that of Erbs. The sky temperature is that of EnergyPlus.
 
         Args:
-            hours (pd.DataFrame): Hourly weather with the columns outdoor_temp_f, wind_mph, relative_humidity_percent
-                and cloud_share, the share of the sky that is covered. The soil temperature follows from the seasons in
-                it, so a year or more is best. If the sun was measured, sun_global_w_per_m2, sun_direct_w_per_m2 and
-                sun_diffuse_w_per_m2 replace the estimate.
+            hours (pd.DataFrame): Hourly weather, indexed by the start of each hour. Times without a time zone are taken
+                as UTC, and others are converted to it. The columns are outdoor_temp_f, wind_mph,
+                relative_humidity_percent and cloud_share, the share of the sky that is covered. The soil temperature
+                follows from the seasons in it, so a year or more is best. If the sun was measured, sun_global_w_per_m2,
+                sun_direct_w_per_m2 and sun_diffuse_w_per_m2 replace the estimate.
             latitude (float): Latitude in degrees.
             longitude (float): Longitude in degrees.
 
         Returns:
             Site: Weather in the form that OCHRE reads.
+
+        Raises:
+            ValueError: The index holds no times, or they are not exactly one hour apart.
         """
+        hours = _convert_to_utc_hours(hours)
         table = hours[list(WEATHER_COLUMNS)].interpolate(limit_direction="both")
         temp_c = fahrenheit_to_celsius(table["outdoor_temp_f"])
         sun = pvlib.solarposition.get_solarposition(table.index + pd.Timedelta(minutes=30), latitude, longitude)
@@ -131,6 +136,22 @@ class Site(NamedTuple):
     def outdoor_temp_f(self) -> pd.Series:
         """Outdoor temperature in each hour."""
         return celsius_to_fahrenheit(self.weather["Ambient Dry Bulb (C)"])
+
+
+def _convert_to_utc_hours(hours: pd.DataFrame) -> pd.DataFrame:
+    """Converts the index to UTC, and refuses one with other steps, which the simulation would take for hours."""
+    if not isinstance(hours.index, pd.DatetimeIndex):
+        raise ValueError("The weather needs the start of each hour as its index, as a pandas DatetimeIndex.")
+    if hours.index.tz is not None:
+        hours = hours.tz_convert("UTC")
+    is_wrong = hours.index[1:] - hours.index[:-1] != pd.Timedelta(hours=1)
+    if is_wrong.any():
+        first = int(np.argmax(is_wrong))
+        raise ValueError(
+            f"The hours of the weather must be one hour apart, without gaps or repeats, but {hours.index[first + 1]} "
+            f"follows {hours.index[first]}."
+        )
+    return hours
 
 
 def _create_location(weather: pd.DataFrame, latitude: float, longitude: float) -> dict:

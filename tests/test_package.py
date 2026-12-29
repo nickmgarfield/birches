@@ -41,6 +41,21 @@ except ModuleNotFoundError as error:
     assert "'house' extra" in message
 
 
+@pytest.mark.parametrize("package", ["birches", "birches.house"])
+def test_all_names_can_be_imported_without_the_simulator(package):
+    program = f"""
+import inspect
+import {package}
+from {package} import *
+inspect.getmembers({package})
+print(Building.__name__, "HouseSimulation" in dir({package}))
+"""
+    assert _run_without(["ochre", "pandas", "pvlib", "pyarrow", "threadpoolctl"], program).split() == [
+        "Building",
+        "False",
+    ]
+
+
 def test_package_holds_its_data():
     assert (pathlib.Path(birches.__file__).parent / "heat_pump" / "r410a.json").exists()
 

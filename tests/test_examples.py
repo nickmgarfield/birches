@@ -1,0 +1,45 @@
+"""Tests of the programs in examples/."""
+
+import pathlib
+import runpy
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from studies import load_table
+
+_PATH = pathlib.Path(__file__).parents[1] / "examples" / "compare_heaters.py"
+_EXAMPLE = runpy.run_path(str(_PATH))
+
+
+def test_comparison_agrees_with_the_paper():
+    # Table 2 of docs/emissions-model.md, in lb of equivalent CO2.
+    published = {
+        "Ductless heat pumps": 3_200, "Central heat pump": 4_300, "Natural gas boiler": 8_800, "Propane boiler": 10_200,
+        "Electric baseboards": 10_300, "Oil boiler": 14_900, "Wood stove": 8_100,
+    }  # fmt: skip
+    bills = _EXAMPLE["compare_heaters"]()
+    assert {name: emissions_lb for name, (_, emissions_lb) in bills.items()} == pytest.approx(published, rel=0.04)
+
+
+def test_baseboards_pay_for_the_heat_and_heat_pumps_for_less():
+    dollars = {name: cost for name, (cost, _) in _EXAMPLE["compare_heaters"]().items()}
+    heat_btu = _EXAMPLE["HOURS"] @ _EXAMPLE["compute_load"]()
+    assert dollars["Electric baseboards"] == pytest.approx(heat_btu / 3412 * 0.303, rel=0.001)
+    assert 2 < dollars["Electric baseboards"] / dollars["Ductless heat pumps"] < 4
+
+
+def test_hours_are_those_of_the_weather():
+    temps_f, middles_f = load_table("augusta_weather.csv")["outdoor_temp_f"], _EXAMPLE["OUTDOOR_TEMPS_F"]
+    edges_f = np.append(middles_f - 2.5, middles_f[-1] + 2.5)
+    assert temps_f.min() > edges_f[0]
+    np.testing.assert_array_equal(np.histogram(temps_f[temps_f < edges_f[-1]], edges_f)[0], _EXAMPLE["HOURS"])
+
+
+def test_program_prints_the_table_of_the_readme():
+    output = subprocess.run([sys.executable, _PATH], capture_output=True, text=True, check=True).stdout.splitlines()
+    assert "\n".join(f"    {line}" for line in output) in (_PATH.parents[1] / "README.md").read_text(encoding="utf-8")
+    dollars = [float(line.split("$")[1].split()[0].replace(",", "")) for line in output[1:]]
+    assert dollars == sorted(dollars)

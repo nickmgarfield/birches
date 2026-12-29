@@ -1,8 +1,8 @@
 """What all heating equipment has in common.
 
-Every heater can say how much heat it can deliver and what it uses to meet a load. Code that compares equipment, such as
-the planner in heating/, therefore works with any kind of heater. Whatever belongs to an installation, such as the ducts
-of a furnace, is an attribute of the heater.
+Every heater can say how much heat it can deliver and what it uses to meet a load. Code that compares equipment,
+such as examples/compare_heaters.py, therefore works with any kind of heater. Whatever belongs to an installation, such
+as the ducts of a furnace, is an attribute of the heater.
 
 Typical usage example:
 

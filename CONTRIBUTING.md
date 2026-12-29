@@ -1,8 +1,8 @@
 # Contributing
 
-`uv sync` installs what the programs and tests need, in the versions of `uv.lock`. Put `uv run` in front of a command to
-use them, as in `uv run ruff check .`. To add a package, run `uv add` for the library itself, `uv add --group apps` for the
-programs, or `uv add --group dev` for tools. A pull request should include the changed `uv.lock`.
+`uv sync` installs what the studies and tests need, in the versions of `uv.lock`. Put `uv run` in front of a command to
+use them, as in `uv run ruff check .`. To add a package, run `uv add` for the library itself, `uv add --group studies` for
+the studies, or `uv add --group dev` for tools. A pull request should include the changed `uv.lock`.
 
 ## Code style
 
