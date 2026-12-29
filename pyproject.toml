@@ -1,7 +1,7 @@
 [project]
 name = "birches"
 version = "0.1.0"
-description = "Compares ways to heat a house, with models tested on published measurements"
+description = "Physics-based models of home heating, tested against published measurements"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

@@ -12,7 +12,7 @@ Calibrate the model with test data for the exact product. Expect an installed sy
 
 A heat pump heats a building by moving heat from the outdoor air to the indoor air. Its efficiency is the coefficient of performance (COP), the heat delivered divided by the electricity consumed, in the same unit. One kWh of electricity equals 3,412 Btu, so a COP of 3 means that it delivers 10,236 Btu of heat.
 
-COP is not a fixed property of the machine. It falls in cold weather because the compressor must raise the heat through a larger temperature difference. It also depends on load, the rate at which the building needs heat. Most modern units vary the speed of their compressor to match the load, and at low speed less heat crosses each heat exchanger. The refrigerant can then operate closer to the air temperatures, which reduces the compressor's work. For a typical unit at 47 °F, our model gives a COP of 5.0 at a quarter of maximum output and 3.7 at full output (Figure 1).
+COP falls in cold weather because the compressor must raise the heat through a larger temperature difference. It also depends on load, the rate at which the building needs heat. Most modern units vary the speed of their compressor to match the load, and at low speed less heat crosses each heat exchanger. The refrigerant can then operate closer to the air temperatures, which reduces the compressor's work. For a typical unit at 47 °F, our model gives a COP of 5.0 at a quarter of maximum output and 3.7 at full output (Figure 1).
 
 ![COP rises with outdoor temperature and falls with load](figures/map.png)
 
@@ -20,7 +20,7 @@ COP is not a fixed property of the machine. It falls in cold weather because the
 
 Maximum heat output also falls in cold weather, just as the building needs the most heat. An engineer who sizes a system, estimates its running cost or decides when to use backup heat therefore needs both COP and maximum output across the whole range of winter conditions. Data sheets rarely provide this. They usually list a few points at 47, 17 and 5 °F, and often omit the performance at part load.
 
-Can a simple physical model fill in the rest, and how much must it know about the particular machine? To find out, we modeled the refrigeration cycle with six adjustable constants and compared it with 218 laboratory tests. Our target was an error of 5%. The model meets that target for heat output on average, and for COP in the median test, but only when the constants are calibrated to the individual unit.
+This paper asks whether a simple physical model can fill in the rest, and how much it must know about the particular machine. We modeled the refrigeration cycle with six adjustable constants and compared it with 218 laboratory tests. Our target was an error of 5%. The model meets that target for heat output on average, and for COP in the median test, but only when the constants are calibrated to the individual unit.
 
 ## Methods
 
@@ -143,19 +143,19 @@ Maximum output varies even more widely than COP. At 5 °F, the middle 80% of the
 
 ### Limits of the model
 
-The model describes a clean, correctly installed unit in steady operation, and a real installation departs from this. Seven monitored homes averaged seasonal COPs of 1.1 to 2.3 [8], well below laboratory values. The authors of that study attribute the shortfall to low airflow, poor siting of the outdoor unit, and recovery from thermostat setbacks. A [companion paper](installed-heat-pumps.md) measures this shortfall in 44 more homes.
+The model describes a clean, correctly installed unit in steady operation, and a real installation departs from this. Seven monitored homes averaged seasonal COPs of 1.1 to 2.3 [8], well below laboratory values. The authors of that study attribute the shortfall to low airflow, poor siting of the outdoor unit, and recovery from thermostat setbacks. A [companion paper](installed-heat-pump-model.md) measures this shortfall in 44 more homes.
 
 Frost and cycling are represented only roughly. Near freezing, the model reduces COP by a fixed 5%, but in tests the change ranged from a 13% loss to a 14% gain. Humidity probably accounts for some of that range and is not an input. When the load is below the unit's minimum output, the compressor cycles on and off, and our estimate of the resulting loss rests on two measurements. Between cycles, and whenever no heat is needed, the model unit draws 40 W, a typical value from the field studies in the companion paper.
 
-The reported errors also have a boundary. We chose the form of the equations using the same laboratory tests that measured their accuracy, so errors for new units may be larger. All of the units use R-410A. Newer equipment with R-32 or R-454B needs its own refrigerant properties and validation.
+We chose the form of the equations using the same laboratory tests that measured their accuracy, so errors for new units may be larger than those reported here. All of the units use R-410A. Newer equipment with R-32 or R-454B needs its own refrigerant properties and validation.
 
 ## Conclusions
 
 A steady-state cycle model with six constants predicts the heat output of a variable-speed heat pump to within 5% on average, and its COP to within 5% in the median test, provided that it is calibrated to the individual unit. One set of constants for all heat pumps roughly doubles the COP error, and a set for each brand is no real improvement.
 
-An engineer who uses the model should therefore supply two things. The first is COP for the exact product, preferably measured in a laboratory. Three such measurements were enough to bring the median error to 3%, whereas three manufacturer-declared ratings barely improved on the typical unit. The second is maximum output at the coldest temperatures on the data sheet, because it varies too much between products to assume.
+An engineer who uses the model should therefore supply the COP of the exact product, preferably measured in a laboratory, and its maximum output at cold temperatures. Three measurements of COP were enough to bring the median error to 3%, whereas three manufacturer-declared ratings barely improved on the typical unit. Maximum output should be given at the coldest temperatures on the data sheet, because it varies too much between products to assume.
 
-With that information, the model turns a few rated points into a complete map of performance, which can support equipment sizing, cost estimates and the scheduling of backup heat. For a unit installed in a home, the result should then be corrected as described in the [companion paper](installed-heat-pumps.md).
+With that information, the model turns a few rated points into a complete map of performance, which can support equipment sizing, cost estimates and the scheduling of backup heat. For a unit installed in a home, the result should then be corrected as described in the [companion paper](installed-heat-pump-model.md).
 
 ## Code and data
 

@@ -6,7 +6,7 @@ Heat pumps are rated in laboratories, and many use far more electricity in homes
 
 Ductless units that serve a single room or zone came close to laboratory efficiency. The typical unit matched it, and a separate study of 160 mostly single-zone heat pumps in Maine agrees. Ducted systems and ductless systems with several indoor units reached only 73 and 72%. In an average Maine home, those shortfalls would raise the electricity used for heating by more than a third.
 
-The spread between homes is wider than the difference between types. The middle half of multi-zone systems ranged from 56 to 101% of laboratory efficiency. An honest estimate for a homeowner is therefore a range, and the model described here produces one. It removes the average error of the laboratory model, but its prediction for a single home is typically still off by 24%.
+The spread between homes is wider than the difference between types. The middle half of multi-zone systems ranged from 56 to 101% of laboratory efficiency. An estimate for a homeowner should therefore be a range, and the model described here gives one. It removes the average error of the laboratory model, but its prediction for a single home is typically still off by 24%.
 
 ## Introduction
 
@@ -14,7 +14,7 @@ A heat pump moves heat from outdoor air into a house. Its efficiency is the coef
 
 COP is measured in a laboratory, with the compressor held at a fixed speed, the air supply controlled and the coils free of frost. A home provides none of these conditions. The unit chooses its own speed, starts and stops, melts frost off its outdoor coil and draws power while it waits. It may also push air through leaky or undersized ducts. Published field studies report average seasonal COPs from about 2.4 [1] to 3.2 [2], but such averages do not show how much of the shortfall is due to cold weather and how much to installation. A COP of 2.4 may be good performance in a cold week and poor performance in a mild one.
 
-How far do installed heat pumps fall below the laboratory under the same weather and load, and what explains the difference? We answer by running a laboratory-based model through the hours that each unit actually experienced. The answer depends mainly on whether the system has one indoor unit, several indoor units or ducts.
+To find how far installed heat pumps fall below the laboratory under the same weather and load, and why, we ran a laboratory-based model through the hours that each unit actually experienced. The difference depends mainly on whether the system has one indoor unit, several indoor units or ducts.
 
 ## Methods
 

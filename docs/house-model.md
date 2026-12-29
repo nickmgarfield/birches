@@ -1,12 +1,12 @@
 # Heating Plans Tested in a National Laboratory's House Simulator
 
-## BLUF
+## Bottom line up front (BLUF)
 
 We use OCHRE, a residential simulator from the National Renewable Energy Laboratory, to represent a house, and heat it with our own models of heat pumps, boilers, furnaces and a wood stove. OCHRE predicted the measured heat loss of four real houses with a mean error of 12%, and the air leakage of ten homes with a mean error of 22%.
 
 A planner needs hundreds of candidate schedules for each day, far more than a simulator can run quickly. We therefore plan with a linear summary of the simulated house and check the result in the full simulation. On 29 winter days of an example house, the two agreed on the cost of holding 68 °F within 1%. On every day they agreed on whether the best thermostat settings save money, and on 27 days they agreed about an evening fire.
 
-One property of the simulated house remains unverified. It cools fast: by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and we have no indoor temperature measurements to confirm it.
+The simulated house cools fast, by 11 °F in the first hour without heat when it is 10 °F outdoors. The saving from a night setback depends on this rate, and we have no indoor temperature measurements to confirm it.
 
 ## Introduction
 
@@ -14,7 +14,7 @@ The cheapest way to heat a house on a given day depends on the house as much as 
 
 A homeowner cannot measure most of these properties. Simulators can compute them from the construction, and OCHRE was built for homes [1]. Its authors compared it with EnergyPlus, the standard program for buildings. For one house, the electricity for heating differed by 8.7% and the total by 0.4% [1]. They listed tests against laboratory and field data as future work.
 
-This paper asks two questions. How well does OCHRE predict measured houses? Does a fast planner based on it choose schedules that work in the full simulation?
+This paper tests how well OCHRE predicts measured houses, and whether a fast planner based on it chooses schedules that work in the full simulation.
 
 ## Methods
 
@@ -50,7 +50,7 @@ To test the planner, we invented a house: two stories of 28 by 32 ft with a wood
 
 ### Measured houses
 
-The mean error over the six measurements was 12%, and the errors ranged from -19 to 17% (Figure 1). OCHRE underestimated all three manufactured houses. It overestimated the improved stages of the wood-frame house, where a furnace warmed the basement, which the simulation leaves out.
+The mean error over the six measurements was 12%, and the errors ranged from −19 to 17% (Figure 1). OCHRE underestimated all three manufactured houses. It overestimated the improved stages of the wood-frame house, where a furnace warmed the basement, which the simulation leaves out.
 
 ![Predicted and measured heat loss of whole houses](figures/whole_houses.png)
 
@@ -83,6 +83,8 @@ The room air follows the heating closely (Figure 4). When the heating stops at 3
 OCHRE is accurate enough to compare heating equipment and improvements, with an error in heat loss of about 12% when the air leakage is known. A planner that summarizes it linearly finds schedules whose savings survive the full simulation.
 
 The agreement between planner and simulator does not show that either matches a real house, because both share the same walls and furniture. The rate of cooling is the least certain part. It is untested, and a house that stores more heat would save less from a night setback. Turning off the heating for three hours on a cold night and reading an indoor thermometer would test it for that house.
+
+## Code and data
 
 The house model is in `birches/house.py`, the link to the planner in `heating/house.py`, and the comparisons in `studies/validate_house.py` and `studies/validate_planner.py`.
 

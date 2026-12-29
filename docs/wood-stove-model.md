@@ -4,17 +4,17 @@
 
 A wood stove's label states an efficiency measured in a laboratory. We built an open-source model that estimates the heat a stove delivers from the wood it burns, and compared it with 73 laboratory tests, the certification report of a modern stove, and stoves monitored in nine homes.
 
-Efficiency varies less than we expected. A slow fire wastes smoke and a fast fire wastes hot gas, and the two losses nearly cancel. For typical noncatalytic stoves of the 1980s, the model predicts 64 to 70% at any burn rate from 1.5 to 9 lb/h. A modern stove measured 73 to 79% over a similar range. A single average for each type of stove predicts efficiency about as well as the full model. What matters more is the type of stove and the way it is used: in homes, certified stoves reached about 91% of the efficiency that the model expects, and older stoves about 84%.
+Efficiency varies less than we expected. A slow fire wastes smoke and a fast fire wastes hot gas, and the two losses nearly cancel. For typical noncatalytic stoves of the 1980s, the model predicts 64 to 70% at any burn rate from 1.5 to 9 lb/h. A modern stove measured 73 to 79% over a similar range. A single average for each type of stove predicts efficiency about as well as the full model. The type of stove and the way it is used matter more. In homes, certified stoves reached about 91% of the efficiency that the model expects, and older stoves about 84%.
 
 For a particular stove, the certification report that its manufacturer publishes is the best source. From the airflow and combustion efficiency in one such report, the model predicted the measured efficiencies with a mean error of 2.8 percentage points, compared with 10.2 points when it knew only the type of stove.
 
-The larger uncertainty for a homeowner is how much wood goes in, because few people weigh it. A thermometer on the stove cannot replace a scale. In the certification tests, the stove's top spent most of a slow fire and most of a fast fire between 300 and 500 °F, although the fast fire delivered almost four times as much heat. The model has not been compared with metered heat in a home.
+The larger uncertainty for a homeowner is how much wood goes in, because few people weigh it, and a thermometer on the stove cannot replace a scale. In the certification tests, the stove's top spent most of a slow fire and most of a fast fire between 300 and 500 °F, although the fast fire delivered almost four times as much heat. The model has not been compared with metered heat in a home.
 
 ## Introduction
 
-A wood stove burns split logs, called cordwood, and heats the room around it by radiation and convection. Comparisons of heating costs usually divide the energy in a cord of wood by one efficiency. For oil boilers and heat pumps, a constant efficiency is a poor assumption, because both lose performance under conditions that are common in homes. Does the same hold for a stove?
+A wood stove burns split logs, called cordwood, and heats the room around it by radiation and convection. Comparisons of heating costs usually divide the energy in a cord of wood by one efficiency. For oil boilers and heat pumps, a constant efficiency is a poor assumption, because both lose performance under conditions that are common in homes.
 
-There are reasons to expect it. Heat escapes up the flue in three ways: as unburned smoke, as water vapor and as hot gas. The share lost to each depends on the size of the fire. A stove damped down for the night smolders, while one with its air inlet open sends hot gas up the chimney. A homeowner also controls the fuel, which may be dry or wet, and usually does not know its weight.
+The same could be true of a stove. Heat escapes up the flue in three ways: as unburned smoke, as water vapor and as hot gas. The share lost to each depends on the size of the fire. A stove damped down for the night smolders, while one with its air inlet open sends hot gas up the chimney. A homeowner also controls the fuel, which may be dry or wet, and usually does not know its weight.
 
 We therefore asked how efficiency depends on burn rate, moisture and type of stove, how far homes fall short of the laboratory, and whether a homeowner can estimate heat output without a laboratory. Published tests answer most of these questions. We fitted a physical model to one study and compared it with others that it had not seen.
 
@@ -30,7 +30,7 @@ The model follows the energy in the wood, using its higher heating value of 8,51
 
 The chemical loss, $L_{chem}$, is the energy in unburned gases and particles. In noncatalytic and older stoves it falls as the fire burns faster, and the model represents it as a constant plus a term that decays exponentially with burn rate. In catalytic stoves, which burn smoke in a coated honeycomb at lower temperature, it showed no consistent trend and is a constant.
 
-The latent loss, $L_{latent}$, is the heat of vaporization of the water that leaves as vapor. It follows from chemistry. Burning 1 lb of dry wood forms 0.54 lb of water, and the moisture in the wood adds more. For wood with 20% moisture, measured as a share of total weight, the loss is 10%.
+The latent loss, $L_{latent}$, is the heat of vaporization of the water that leaves as vapor. Burning 1 lb of dry wood forms 0.54 lb of water, and the moisture in the wood adds more. For wood with 20% moisture, measured as a share of total weight, the loss is 10%.
 
 The flue loss, $L_{flue}$, is the heat in gas that leaves warmer than the room. The model treats the stove and its exposed flue pipe as a heat exchanger between the hot gas and a room at constant temperature:
 
@@ -68,7 +68,7 @@ In a noncatalytic stove, the two controllable losses nearly balance (Figure 1). 
 
 *Figure 1. As a noncatalytic stove burns faster, it loses less energy to smoke and more to hot flue gas. Curves are the model, for wood with 18% moisture.*
 
-The balance does not make smoldering harmless, because the unburned share leaves as smoke and creosote, which pollute the air and can ignite in the chimney.
+Smoldering still does harm, because the unburned share leaves as smoke and creosote, which pollute the air and can ignite in the chimney.
 
 The type of stove has a larger effect (Table 1). At 3 lb/h, the model gives 50% for an open fireplace stove and 78% for a catalytic stove. The open stove burns its fuel well but draws several times more air, which carries the heat away.
 
@@ -98,7 +98,7 @@ In the DOE tests, which were not used in the fit, the model's mean error was 3.3
 | Average efficiency of the type, DOE tests | 27 | 3.1 | 3.5 | 74% |
 | Model, noncatalytic stove left out of the fit | 19 | 4.3 | 5.2 | 63% |
 
-The third row is a caution. Assigning each type its average efficiency from the first study did almost as well as the model. A comparison of annual heating costs can use one efficiency for each type of stove without much harm. The model is needed for other questions, such as the effect of wet wood and the flue temperature.
+Assigning each type its average efficiency from the first study did almost as well as the model, as the third row shows. A comparison of annual heating costs can use one efficiency for each type of stove without much harm. The model is needed for other questions, such as the effect of wet wood and the flue temperature.
 
 The flue temperatures of the 2014 stove test the physics more directly. The model predicted them from burn rate and moisture alone, with a mean error of 17 °F over a range from 164 to 437 °F. Nothing in the model was fitted to that stove's flue temperatures.
 
@@ -130,9 +130,9 @@ A thermometer on top of the stove, where owners usually place it, is less inform
 
 ![Slow and fast fires overlap in griddle temperature](figures/stove_griddle.png)
 
-*Figure 3. A slow and a fast fire both spend most of their time between 300 and 500 °F. Curves are measurements from the certification runs, starting when a load is placed on hot coals. The shaded band is the range reported by one owner.*
+*Figure 3. A slow and a fast fire both spend most of their time between 300 and 500 °F. Curves are measurements from the certification runs, starting when a load is placed on hot coals. The shaded band marks 300 to 500 °F.*
 
-Consider the owner of such a stove, who adds three pieces of hardwood every hour and a half and sees 300 to 500 °F. That report fits either fire. The pieces in the certification tests averaged 4.1 lb. At that weight, the owner would burn about 6.6 lb/h of dry wood. At half that weight, the burn rate and the heat would be about half as large. Only weighing the wood can tell the two apart.
+Counting the pieces of wood does not settle the matter either, because pieces differ in weight. Those in the certification tests averaged 4.1 lb. Pieces of half that weight, added at the same pace, give about half the burn rate and half the heat, so the wood has to be weighed.
 
 ### From the laboratory to the home
 
@@ -140,13 +140,13 @@ In the monitored homes, four older stoves averaged 54.7% and five certified stov
 
 For the 2019 stove, the certified efficiencies multiplied by the factor of 0.91 give 67 to 72% at home, with the lower value for a fast fire. The factor rests on only five stoves, so the range is indicative.
 
-The chimney adds two losses that efficiency tests leave out. After the fire dies, the warm chimney keeps drawing heated air from the room, and it draws a smaller flow even when cold. Measurements on three modern stoves in Germany put the first loss at 9,600 to 19,100 Btu per fire with the air inlet left open and 3,800 to 12,600 Btu with it closed [6]. The second was up to 92,000 to 167,000 Btu per month with the inlet open and 41,000 to 65,000 Btu with it closed. For a stove lit for six hours every evening with three pieces of 2 to 4 lb each hour and a half, which delivers 120,000 to 220,000 Btu, the midpoints amount to 8 to 16% of the heat with the inlet open and 4 to 8% with it closed. Closing the inlet is free, but it must wait until the coals are out.
+The chimney adds two losses that efficiency tests leave out. After the fire dies, the warm chimney keeps drawing heated air from the room, and it draws a smaller flow even when cold. Measurements on three modern stoves in Germany put the first loss at 9,600 to 19,100 Btu per fire with the air inlet left open and 3,800 to 12,600 Btu with it closed [6]. The second was up to 92,000 to 167,000 Btu per month with the inlet open and 41,000 to 65,000 Btu with it closed. For a stove that burns 4 to 8 lb of wood an hour for six hours every evening, which delivers 120,000 to 220,000 Btu, the midpoints amount to 8 to 16% of the heat with the inlet open and 4 to 8% with it closed. Closing the inlet is free, but it must wait until the coals are out.
 
-By contrast, the air that the fire itself consumes is a small matter. Outdoor air must replace it, and warming that air by 50 °F takes 2% of the energy in the wood for a noncatalytic stove. For the open fireplace stove, at the faster rates at which it was tested, it takes about 7%.
+The air that the fire itself consumes costs less. Outdoor air must replace it, and warming that air by 50 °F takes 2% of the energy in the wood for a noncatalytic stove. For the open fireplace stove, at the faster rates at which it was tested, it takes about 7%.
 
 ### Cost of heat
 
-A cord of mixed hardwood is commonly taken to hold 22 million Btu. At $300 a cord, heat from the evening fires described above costs $21 to $23 per million Btu, including the chimney losses. Electricity at 24 cents per kWh costs $70 per million Btu, so a heat pump matches that cost when its coefficient of performance is between 3.1 and 3.4. The [measured performance of installed heat pumps](installed-heat-pumps.md) spans that range, so neither system is always cheaper. The calculation gives no value to the labor of handling wood.
+A cord of mixed hardwood is commonly taken to hold 22 million Btu. At $300 a cord, heat from the evening fires described above costs $21 to $23 per million Btu, including the chimney losses. Electricity at 24 cents per kWh costs $70 per million Btu, so a heat pump matches that cost when its coefficient of performance is between 3.1 and 3.4. The [measured performance of installed heat pumps](installed-heat-pump-model.md) spans that range, so neither system is always cheaper. The labor of handling wood is not counted.
 
 ### Limits of the model
 
@@ -154,13 +154,13 @@ The fitted stoves date from the 1980s, and only five were used. The results for 
 
 Laboratory stoves were connected to about 15 ft of flue, and the heat from the exposed pipe is counted as useful. A stove that vents directly into a chimney will deliver less. The model gives averages over a load and does not predict how heat output changes from hour to hour.
 
-Finally, a stove heats the room that it is in. The model predicts heat delivered to that room and does not estimate how much of it reaches the rest of the house.
+The model predicts the heat delivered to the room with the stove and does not estimate how much of it reaches the rest of the house.
 
 ## Conclusions
 
 For a wood stove, unlike an oil boiler or a heat pump, a constant efficiency is a reasonable assumption, provided that it is the efficiency achieved in homes. Smoldering and overfiring lose heat in different ways and in similar amounts. In fair comparisons, a modern noncatalytic stove should be credited with roughly 70%, somewhat below its label, and an older airtight stove with about 55%.
 
-The wood itself is the larger unknown. A homeowner who weighs ten pieces will know more about the stove's output than a thermometer can tell, because the top of the stove spends most of its time in the same range in fires that differ almost fourfold in heat.
+The amount of wood is the larger unknown. A homeowner who weighs ten pieces will know more about the stove's output than a thermometer can tell, because the top of the stove spends most of its time in the same range in fires that differ almost fourfold in heat.
 
 The most useful next test would be a stove in a home with weighed wood and heat pumps on a meter. On cold evenings, the drop in the heat pumps' output when the stove is lit would measure the heat that reaches the rooms they serve.
 

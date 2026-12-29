@@ -36,6 +36,12 @@ functions of `birches/checks.py`, which name the attribute and its value. A cali
 an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
 gives a missing result. Add the bad values to `tests/test_checks.py`.
 
+**Docstrings say how to call the code.** They follow the Google style and give the type of each argument and result:
+`outdoor_temp_f (float | np.ndarray): Outdoor temperature.` They also name the errors that the function raises on purpose.
+Dataclasses list `Attributes:`, whose types are in the code. The main classes have an `Example:`, which
+`tests/test_docstrings.py` runs. The skills `python-docstrings` and `humanizer` in `.claude/skills/` check docstrings and
+prose.
+
 ## Commits and issues
 
 GitHub runs `ruff check .`, `ruff format --check .` and all tests on every push, on each version of Python that OCHRE
@@ -43,4 +49,7 @@ supports. It also installs the library alone on the newest version. The steps ar
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
 
-Papers in `docs/` follow [docs/STYLE.md](docs/STYLE.md).
+## Papers
+
+Papers in `docs/` follow [docs/style-guide.md](docs/style-guide.md). After changing one, run `python docs/pdfs/make_pdfs.py`
+to print its PDF again. `python -m docs.figures.make_figures` redraws the figures.

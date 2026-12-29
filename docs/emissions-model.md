@@ -10,9 +10,9 @@ The answer for wood depends on a choice that measurements cannot settle. The sam
 
 Heating a house releases greenhouse gases in the house, at a power plant or both. For fossil fuels and electricity, the accounting is settled: multiply the energy used by a published emission factor. The comparison then rests mainly on how efficient the equipment is.
 
-Wood is different. A stove releases more CO₂ for each unit of energy than an oil boiler does. But the carbon came out of the air while the tree grew, and it will be taken up again if another tree replaces it. National inventories therefore leave this CO₂ out of the energy sector [1]. Searchinger and colleagues argue that applying the same rule to a single user is an error, because burning wood reduces emissions only if the wood is additional growth [2]. Cherubini and colleagues take a third path and calculate how much warming the CO₂ causes before regrowth has removed it [3].
+A wood stove releases more CO₂ for each unit of energy than an oil boiler does, but the carbon came out of the air while the tree grew, and it will be taken up again if another tree replaces it. National inventories therefore leave this CO₂ out of the energy sector [1]. Searchinger and colleagues argue that applying the same rule to a single user is an error, because burning wood reduces emissions only if the wood is additional growth [2]. Cherubini and colleagues take a third path and calculate how much warming the CO₂ causes before regrowth has removed it [3].
 
-How do heating systems compare, and does the choice among these methods change the ranking? We applied all three to one house.
+To see how heating systems compare, and whether the choice among these methods changes the ranking, we applied all three to one house.
 
 ## Methods
 
@@ -41,7 +41,7 @@ The *stack* method counts all of the CO₂, as for a fossil fuel. It follows the
 
 ### Example house
 
-The example is a house with the average heat loss of the homes in a Maine field study, 25,700 Btu/h at 5 °F, in the weather of Augusta over one year. It needs 62 million Btu of heat. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pumps.md), [oil boilers](oil-boiler-model.md), [propane and gas](ducts-and-propane.md) and [wood stoves](wood-stove-model.md).
+The example is a house with the average heat loss of the homes in a Maine field study, 25,700 Btu/h at 5 °F, in the weather of Augusta over one year. It needs 62 million Btu of heat. The efficiency of each system comes from the companion papers on [installed heat pumps](installed-heat-pump-model.md), [oil boilers](oil-boiler-model.md), [propane and gas](duct-propane-model.md) and [wood stoves](wood-stove-model.md).
 
 ## Results
 
@@ -83,7 +83,7 @@ The regrowth method assumes that the forest is cut and then grows back completel
 
 A household in New England that wants to cut the emissions of its heating has a dependable option in a heat pump, whose advantage over oil holds for every assumption tested here. The advantage over gas is large on average electricity but shrinks to a fifth for a central system on the plants that follow demand, so it depends on how fast the grid adds clean power.
 
-For a household that burns wood, the useful question is where the wood comes from. Trees that had to be cleared, or a woodlot that is thinned and kept growing, belong toward the neutral end of the range. Wood from newly cut mature forest belongs toward the other. A comparison that states one number for wood without naming its method has made that choice for its reader.
+For a household that burns wood, the useful question is where the wood comes from. Trees that had to be cleared, or a woodlot that is thinned and kept growing, belong toward the neutral end of the range. Wood from newly cut mature forest belongs toward the other. A comparison that states one number for wood should name its method, because the method decides where wood ranks.
 
 ## Code and data
 

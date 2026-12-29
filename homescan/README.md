@@ -52,7 +52,7 @@ Its zones must be the parts of the house, largest first. Their width and length 
 
 Under "Add photos", choose a photo of the house and drag at least three circles onto the corners of its roof. The page
 works out where you stood, because the laser scan knows where those corners are. It then shows each wall in the photo
-straight on, and you draw boxes around the windows and doors to measure them. On one house, the marked corners fitted
+straight on, and you draw boxes around the windows and doors to measure them. In one test, the marked corners fitted
 the scan within 2 in. Anything that stands out from the wall, such as a bay window, measures several percent too large.
 All windows of a marked wall count as known, so mark every one, also those that a bush hides. For a wall that you
 cannot photograph, choose "No windows", "Same windows as the opposite wall", or a number of windows of one size.

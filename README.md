@@ -65,13 +65,17 @@ Prices are in `data/fuel_prices.csv`, and `studies/create_fuel_prices.py` update
 
 ## The papers
 
-- [Heat pumps in the laboratory](docs/heat-pump-model.md)
-- [Heat pumps installed in homes](docs/installed-heat-pumps.md)
-- [Oil boilers](docs/oil-boiler-model.md)
-- [Wood stoves](docs/wood-stove-model.md)
-- [Ducts and propane](docs/ducts-and-propane.md)
-- [The house and the planner](docs/house-model.md)
-- [Greenhouse gases, and three ways to count wood](docs/emissions.md)
+Each begins with a summary in plain words. The PDFs are for reading and printing.
+
+| Subject | On GitHub | To print |
+|---|---|---|
+| Heat pumps in the laboratory | [heat-pump-model](docs/heat-pump-model.md) | [PDF](docs/pdfs/heat-pump-model.pdf) |
+| Heat pumps installed in homes | [installed-heat-pump-model](docs/installed-heat-pump-model.md) | [PDF](docs/pdfs/installed-heat-pump-model.pdf) |
+| Oil boilers | [oil-boiler-model](docs/oil-boiler-model.md) | [PDF](docs/pdfs/oil-boiler-model.pdf) |
+| Wood stoves | [wood-stove-model](docs/wood-stove-model.md) | [PDF](docs/pdfs/wood-stove-model.pdf) |
+| Ducts and propane | [duct-propane-model](docs/duct-propane-model.md) | [PDF](docs/pdfs/duct-propane-model.pdf) |
+| The house and the planner | [house-model](docs/house-model.md) | [PDF](docs/pdfs/house-model.pdf) |
+| Greenhouse gases, and three ways to count wood | [emissions-model](docs/emissions-model.md) | [PDF](docs/pdfs/emissions-model.pdf) |
 
 ## License
 

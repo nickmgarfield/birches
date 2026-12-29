@@ -1,6 +1,6 @@
-"""Draws the figures in the papers in this folder.
+"""Draws the figures of the papers in docs/.
 
-Usage: python -m docs.make_figures [path/to/neep.xlsx]
+Usage: python -m docs.figures.make_figures [path/to/neep.xlsx]
 
 Run `python -m studies.validate_heat_pump` first. The brand figure is only drawn if the NEEP
 spreadsheet is given; see studies/makers.py for where to get it.
@@ -38,7 +38,7 @@ from studies import (
     validate_stove,
 )
 
-_FIGURES_DIR = pathlib.Path(__file__).parent / "figures"
+_FIGURES_DIR = pathlib.Path(__file__).parent
 
 _BLUE = "#257de0"
 _ORANGE = "#f47230"
@@ -137,7 +137,11 @@ def draw_flow_per_revolution() -> None:
 
 
 def draw_heat_predictions(results: pd.DataFrame) -> None:
-    """Draws predicted against measured heat output."""
+    """Draws predicted against measured heat output.
+
+    Args:
+        results (pd.DataFrame): Predictions for the tests at known speed.
+    """
     results = results[results["calibrated_heat"].notna()]
     measured_btu_per_h = results["heat_btu_per_h"]
     predicted_btu_per_h = measured_btu_per_h * np.exp(results["calibrated_heat"])
@@ -162,7 +166,11 @@ def draw_heat_predictions(results: pd.DataFrame) -> None:
 
 
 def draw_error_by_unit(results: pd.DataFrame) -> None:
-    """Draws the mean COP error of each calibrated unit."""
+    """Draws the mean COP error of each calibrated unit.
+
+    Args:
+        results (pd.DataFrame): Predictions for all tests.
+    """
     errors_by_unit = results["calibrated_cop"].abs().groupby(results["unit"])
     mean_errors = 100 * errors_by_unit.mean().sort_values(ascending=False)
     test_counts = errors_by_unit.size()
@@ -198,7 +206,11 @@ def draw_operating_map() -> None:
 
 
 def draw_brands(neep_path: str) -> None:
-    """Draws the declared COP of ductless units by brand."""
+    """Draws the declared COP of ductless units by brand.
+
+    Args:
+        neep_path (str): Spreadsheet of the NEEP list.
+    """
     cops_by_maker = makers.group_cold_cop_by_maker(makers.load_products(neep_path))
     sorted_makers = sorted(cops_by_maker, key=lambda maker: np.median(cops_by_maker[maker]))
     random = np.random.default_rng(0)
@@ -306,7 +318,11 @@ def draw_boiler_size() -> None:
 
 
 def draw_field_factors(summary: pd.DataFrame) -> None:
-    """Draws the field factor of every unit by type of system."""
+    """Draws the field factor of every unit by type of system.
+
+    Args:
+        summary (pd.DataFrame): Result of validate_installed.summarize_units.
+    """
     system_types = {
         HeatPumpSystemType.DUCTED: "Ducted",
         HeatPumpSystemType.DUCTLESS_MULTI_ZONE: "Ductless, multi-zone",
@@ -350,7 +366,11 @@ def draw_maine_curve() -> None:
 
 
 def draw_losses(summary: pd.DataFrame) -> None:
-    """Draws the COP of each ducted home with and without its losses."""
+    """Draws the COP of each ducted home with and without its losses.
+
+    Args:
+        summary (pd.DataFrame): Result of validate_installed.summarize_units.
+    """
     steps = validate_installed.split_shortfall(summary).sort_values("with_auxiliary")
     positions = np.arange(len(steps))
     figure, axes = plt.subplots(figsize=(7, 4.2))
@@ -423,7 +443,7 @@ def draw_stove_griddle() -> None:
     temps = validate_stove.load_certification_temps()
     figure, axes = plt.subplots(figsize=(7, 4.2))
     axes.axhspan(300, 500, color=_LIGHT_GRAY, alpha=0.6, linewidth=0)
-    axes.text(7.95, 492, "Range reported by an owner", color=_GRAY, ha="right", va="top")
+    axes.text(7.95, 492, "300 to 500 °F", color=_GRAY, ha="right", va="top")
     for run, color, label in ((1, _ORANGE, "Fast fire, 49,400 Btu/h"), (2, _BLUE, "Slow fire, 12,900 Btu/h")):
         rows = temps[temps["run"] == run]
         axes.plot(rows["minutes"] / 60, rows["griddle_f"], color=color, label=label)
@@ -502,7 +522,11 @@ def draw_whole_houses() -> None:
 
 
 def draw_house_response(settings: Settings) -> None:
-    """Draws how the main house cools without heat, and how a fire warms it."""
+    """Draws how the main house cools without heat, and how a fire warms it.
+
+    Args:
+        settings (Settings): Settings of the example house.
+    """
     house = House(settings)
     zone = house.building.zones[0]
     air_changes = house.building.compute_air_changes(zone)
@@ -532,7 +556,11 @@ def draw_house_response(settings: Settings) -> None:
 
 
 def draw_plan_check(settings: Settings) -> None:
-    """Draws the saving of each plan in the simulator against the saving that the planner expected."""
+    """Draws the saving of each plan in the simulator against the saving that the planner expected.
+
+    Args:
+        settings (Settings): Settings of the example house.
+    """
     plans = validate_planner.check_plans(settings)
     figure, axes = plt.subplots(figsize=(5.2, 4.8))
     axes.plot([-5, 3], [-5, 3], color=_GRAY, linewidth=1)
@@ -550,7 +578,6 @@ def main() -> None:
     """Draws all the figures."""
     matplotlib.use("Agg")
     plt.rcParams.update(_STYLE)
-    _FIGURES_DIR.mkdir(exist_ok=True)
     results = pd.read_csv(validate_heat_pump.RESULTS_PATH)
     draw_flow_per_revolution()
     draw_error_by_unit(results)

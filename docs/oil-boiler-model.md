@@ -12,7 +12,7 @@ A homeowner can get most of the way to a calibrated estimate from the boiler's s
 
 An oil boiler heats water, which a pump circulates through baseboards or radiators. In many homes it also makes the domestic hot water. In the United States its label states an annual fuel utilization efficiency (AFUE), typically near 85%. Comparisons of heating costs usually divide the heat a house needs by this number.
 
-That calculation treats efficiency as constant, and it is not. A boiler is sized for more than the coldest day of the year, so its burner is off most of the time. While the burner is off, the hot boiler loses heat to the chimney and the surrounding room. The loss is roughly the same whether the house needs much heat or little, so its share of the fuel grows as the load falls. One boiler with a label rating of 84% measured 84% with its burner on continuously but 42% while supplying only hot water (Figure 1).
+That calculation treats efficiency as constant, but it falls with the load. A boiler is sized for more than the coldest day of the year, so its burner is off most of the time. While the burner is off, the hot boiler loses heat to the chimney and the surrounding room. The loss is roughly the same whether the house needs much heat or little, so its share of the fuel grows as the load falls. One boiler with a label rating of 84% measured 84% with its burner on continuously but 42% while supplying only hot water (Figure 1).
 
 ![Boiler efficiency collapses at low load](figures/boiler_load.png)
 
@@ -20,7 +20,7 @@ That calculation treats efficiency as constant, and it is not. A boiler is sized
 
 The AFUE rating accounts for some off-cycle loss, but under favorable assumptions. It excludes hot water, assumes that the boiler is 1.7 times larger than needed and supplies water at only 140 °F, and counts heat lost through the jacket as useful [1]. A house that departs from those assumptions will burn more oil.
 
-How much more, and can a homeowner estimate it without testing the boiler? We fitted a model with two constants to laboratory tests and compared its predictions with those of the label. The model is accurate when calibrated to the boiler. Without test data, knowing how the boiler is controlled recovers most of that accuracy.
+To learn how much more, and whether a homeowner can estimate it without testing the boiler, we fitted a model with two constants to laboratory tests and compared its predictions with those of the label. The model is accurate when calibrated to the boiler. Without test data, knowing how the boiler is controlled recovers most of that accuracy.
 
 ## Methods
 
@@ -70,7 +70,7 @@ The mean exceeds the median because of a few tests at very low load. Six tests a
 
 Hot water is harder to predict than heating. The median errors were 4.5 and 1.9%, and the model underestimated fuel use for hot water by 5% on average. A plausible reason is that a call for hot water heats the boiler to its upper temperature limit, and the added heat is then lost. The model has no term for that effect.
 
-Leaving out the unusual tests did not produce these results. Adding the six part load tests that we had set aside changed the median error from 2.5 to 3.0%.
+Leaving out the unusual tests made little difference. Adding the six part load tests that we had set aside changed the median error from 2.5 to 3.0%.
 
 ### Label efficiency against annual efficiency
 
@@ -116,7 +116,7 @@ The model stops at the boiler. It does not include heat lost from pipes and base
 
 The tested sample is small and dates from 2006 and 2007. Only one unit was an old boiler taken from a home, so the results say little about how performance declines with age or poor maintenance. All tests were run in a laboratory. The model does not represent the gain that a condensing boiler obtains from cool return water.
 
-The evaluation has a boundary as well. The straight-line form was proposed by the authors of the tests [1], who chose it with the same data that we used to measure its accuracy.
+The straight-line form was proposed by the authors of the tests [1], who chose it with the same data that we used to measure its accuracy.
 
 ## Conclusions
 

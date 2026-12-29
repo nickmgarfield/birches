@@ -1,8 +1,8 @@
 # Heat Losses of Ducts and the Efficiency of Propane Heating
 
-## BLUF
+## Bottom line up front (BLUF)
 
-The efficiency on a furnace label ends where the ducts begin. We modeled the heat that forced-air ducts lose and the efficiency of propane furnaces and condensing boilers, and compared both models with measurements in homes and laboratories.
+The efficiency on a furnace label leaves out the heat that the ducts lose. We modeled that loss for forced-air ducts, and the efficiency of propane furnaces and condensing boilers, and compared both models with measurements in homes and laboratories.
 
 In a house of 1,600 ft² at 25 °F, a 95% propane furnace with bare, unsealed ducts in an unheated basement delivers about 74% of its fuel energy as useful heat. A room heater with the same rating and no ducts delivers about 94%. Sealing the ducts and adding R-8 insulation recovers about half of the difference.
 
@@ -14,11 +14,11 @@ A condensing propane boiler exceeds 90% only when water returns from the house b
 
 Homeowners compare furnaces and heat pumps by the efficiency on the label. The label describes the equipment alone. If ducts carry the heat, some leaks out or passes through the duct walls before it reaches a room. The same losses apply to a furnace and to a central heat pump, but not to a ductless heat pump, a room heater or a stove.
 
-Not all of the lost heat is wasted. Heat that escapes in a basement warms the basement, and the floor above then loses less. A useful model must therefore answer two questions. How much heat fails to come out of the registers, and how much of it helps the house anyway?
+Not all of the lost heat is wasted. Heat that escapes in a basement warms the basement, and the floor above then loses less. A useful model must therefore tell how much heat fails to come out of the registers, and how much of it helps the house anyway.
 
-Propane adds a third question. Most tests of gas equipment use natural gas, whose flue gas holds more water vapor for the same energy. Results for natural gas thus need a correction before they apply to propane.
+Propane needs separate treatment. Most tests of gas equipment use natural gas, whose flue gas holds more water vapor for the same energy, so their results need a correction before they apply to propane.
 
-This paper presents a model for each part. The duct model starts from the size, leakage, insulation and location of the ducts. The propane model starts from the chemistry of the flue gas.
+We present a model for each part. The duct model starts from the size, leakage, insulation and location of the ducts. The propane model starts from the chemistry of the flue gas.
 
 All efficiencies use the higher heating value, which counts the heat in the water vapor of the flue gas, as US ratings do.
 
@@ -78,7 +78,7 @@ The model understates the benefit of sealing. Sealing the ducts of six of these 
 
 Two more homes in the study had all their ducts inside the heated space. Only 67% of the heat came out of their registers, yet 98% benefited the house.
 
-### The heat that comes back
+### Recovery of lost heat
 
 In the eight manufactured homes, 71% of the furnace's heat came out of the registers, yet 82.5% benefited the house. On average, 39% of the missing heat was recovered. When we predicted each home from the recovery in the other seven, the mean error was 3.7 points. The 22 winter homes recovered 34%.
 

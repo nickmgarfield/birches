@@ -1,9 +1,10 @@
 # Style sheet for this project's papers
 
-Write and edit papers in this folder with the `write-science-well` skill in `.claude/skills/`. The rules below take precedence over it.
+Write papers in this folder with the `write-science-well` skill in `.claude/skills/`, and edit them with the `humanizer` skill. The rules below take precedence over both.
 
 - **Reader:** an engineer with a technical background who has never seen this project. Assume thermodynamics. Define heat pump terms.
-- **Sections:** BLUF, Introduction, Methods, Results, Conclusions, then references.
+- **File names:** what is modeled, then `model`, such as `oil-boiler-model.md`.
+- **Sections:** Bottom line up front (BLUF), Introduction, Methods, Results, Conclusions, then references.
 - **Format:** Markdown with numbered figures and tables. Headings are allowed; bullet lists are not.
 - **Units:** US units only, without metric equivalents: °F, ft², cfm, lb and gallons. Heat and fuel energy in Btu and Btu/h, never kWh. Electricity in kWh and kW. Prices of heat in dollars per million Btu.
 - **Spelling:** American.
