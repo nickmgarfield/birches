@@ -1,13 +1,15 @@
 """Houses: their description, their heat loss and their simulation. See docs/house-model.md.
 
-  building      Building and its parts, which describe a house whether or not everything about it is known.
-  weather       Site, the weather around it.
-  simulation    HouseSimulation and ZoneSimulation, which step it through the hours.
-  heat_loss     Its steady heat loss, and how it responds to heat.
-  ochre_model   Translation of a zone into the terms of OCHRE, which simulates it.
-  ochre_loader  Import of OCHRE.
+  building         Building and its parts, which describe a house whether or not everything about it is known.
+  geometry         Areas of its walls, windows, roof and foundation.
+  weather          Site, the weather around it.
+  simulation       HouseSimulation, which steps a house and its heaters through the hours.
+  zone_simulation  ZoneSimulation, which does so for one zone.
+  heat_loss        Its steady heat loss, and how it responds to heat.
+  ochre_model      Translation of a zone into the terms of OCHRE, which simulates it.
+  ochre_loader     Import of OCHRE.
 
-All but the first need the extra "house". They are loaded when first used, because OCHRE takes a second to import.
+All but the first two need the extra "house". They are loaded when first used, because OCHRE takes a second to import.
 """
 
 import importlib
@@ -24,8 +26,8 @@ from birches.house.building import (
     WallConstruction,
     WindowType,
     Zone,
-    ZoneHeating,
 )
+from birches.house.geometry import SurfaceAreas, compute_surface_areas
 
 _SIMULATOR_MODULES = {
     "ZoneLoss": "heat_loss",
@@ -35,7 +37,7 @@ _SIMULATOR_MODULES = {
     "compute_zone_response": "heat_loss",
     "HouseResult": "simulation",
     "HouseSimulation": "simulation",
-    "ZoneSimulation": "simulation",
+    "ZoneSimulation": "zone_simulation",
     "Site": "weather",
 }
 
@@ -50,21 +52,22 @@ __all__ = [
     "OpeningType",
     "Side",
     "Site",
+    "SurfaceAreas",
     "UnlistedWindows",
     "WallConstruction",
     "WindowType",
     "Zone",
-    "ZoneHeating",
     "ZoneLoss",
     "ZoneResponse",
     "ZoneSimulation",
     "compute_buildings_ua",
+    "compute_surface_areas",
     "compute_zone_loss",
     "compute_zone_response",
 ]
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> object:
     if name not in _SIMULATOR_MODULES:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     importlib.import_module("birches.house.ochre_loader")  # Explains what to install if OCHRE is missing.

@@ -24,11 +24,11 @@ from typing import NamedTuple
 import numpy as np
 from scipy.optimize import linprog
 
+from birches.common.units import BTU_PER_MMBTU
 from heating.costs import CostTable, build_cost_tables
 from heating.house import Day, House
 from heating.settings import Settings, Stove
 
-BTU_PER_MMBTU = 1e6
 # Heat below which a heat pump counts as off.
 OFF_BTU_PER_H = 170.0
 # The solver works in thousands of Btu, because its tolerances suit numbers near 1.
@@ -118,7 +118,6 @@ class Planner:
         """Creates a planner. The tables can be passed in if they are already known, which saves time."""
         self.settings, self.day = settings, day
         self.tables = tables or build_cost_tables(settings, day.outdoor_temp_f)
-        zones = settings.building.zones
         hour_count = len(day.hours)
         lag = np.arange(hour_count)[:, None] - np.arange(hour_count)
         # For each zone, a matrix that turns the heat of all hours into a rise in temperature at the end of each hour.
@@ -126,7 +125,7 @@ class Planner:
             np.where(lag >= 0, response[:, np.clip(lag, 0, None)], 0.0)
             for response in (day.heat_response_f, day.stove_response_f)
         )
-        self._has_stove = np.array([zone.heating.has_stove for zone in zones])
+        self._has_stove = settings.has_stove
 
     def light_fire(self, start: int, duration_h: int) -> Fire:
         """Computes a fire that is lit during the plan.

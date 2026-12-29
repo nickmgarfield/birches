@@ -17,20 +17,20 @@ def comparison():
 
 
 def test_factor_scales_cop_at_reference_temperature():
-    laboratory = HEAT_PUMP.run_at_load(10_000, REFERENCE_TEMP_F)
-    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(10_000, REFERENCE_TEMP_F)
+    laboratory = HEAT_PUMP.run_at_load(10_000, outdoor_temp_f=REFERENCE_TEMP_F)
+    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(10_000, outdoor_temp_f=REFERENCE_TEMP_F)
     assert result.cop == pytest.approx(0.8 * laboratory.cop)
     assert result.heat_btu_per_h / (result.power_kw * BTU_PER_KWH) == pytest.approx(result.cop)
 
 
 def test_heat_output_is_unchanged():
-    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.5).run_at_load(300_000, 14.0)
+    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.5).run_at_load(300_000, outdoor_temp_f=14.0)
     assert result.heat_btu_per_h == pytest.approx(HEAT_PUMP.compute_max_heat(14.0))
     assert result.unmet_load_btu_per_h == pytest.approx(300_000 - result.heat_btu_per_h)
 
 
 def test_idle_power_is_corrected_like_the_rest():
-    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(0.0, 25.4)
+    result = InstalledHeatPump(HEAT_PUMP, field_factor=0.8).run_at_load(0.0, outdoor_temp_f=25.4)
     assert result.power_kw == pytest.approx(HEAT_PUMP.idle_power_kw / 0.8)
     assert result.cop == 0
 
@@ -38,7 +38,9 @@ def test_idle_power_is_corrected_like_the_rest():
 @pytest.mark.parametrize("system_type", HeatPumpSystemType)
 def test_better_percentile_uses_less_power(system_type):
     power_kw = [
-        InstalledHeatPump.from_system_type(HEAT_PUMP, system_type, percentile).run_at_load(10_000, 32.0).power_kw
+        InstalledHeatPump.from_system_type(HEAT_PUMP, system_type, percentile)
+        .run_at_load(10_000, outdoor_temp_f=32.0)
+        .power_kw
         for percentile in (25, 40, 50, 75)
     ]
     assert np.all(np.diff(power_kw) < 0)

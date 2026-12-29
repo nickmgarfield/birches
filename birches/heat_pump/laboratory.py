@@ -23,6 +23,7 @@ import warnings
 import numpy as np
 from scipy import optimize
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import (
     CalibrationWarning,
     check_convergence,
@@ -31,7 +32,7 @@ from birches.common.checks import (
     check_positive,
     warn_of_poor_fit,
 )
-from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH
+from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import cycle
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
@@ -93,7 +94,6 @@ _MAX_FIT_EVALUATIONS = 100
 # The most heat that is considered, over nominal heat. Typical units reach 1.6 in hot weather.
 _MAX_HEAT_FRACTION = 3.0
 _HEAT_BISECTION_STEPS = 22
-_FAHRENHEIT_TO_RANKINE = 459.67
 
 
 @dataclasses.dataclass(frozen=True)
@@ -134,7 +134,7 @@ class HeatPump:
     has_frost_losses: bool = True
     idle_power_kw: float = TYPICAL_IDLE_POWER_KW
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(
             nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
             full_airflow_cfm=self.full_airflow_cfm,
@@ -164,7 +164,12 @@ class HeatPump:
         return EnergySource.ELECTRICITY
 
     def run_at_load(
-        self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
+        self,
+        load_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
     ) -> OperatingPoint:
         """Computes performance while meeting a heating load.
 
@@ -182,23 +187,28 @@ class HeatPump:
         Raises:
             ValueError: A load is negative.
         """
-        load_btu_per_h, outdoor_temp_f, room_temp_f = _broadcast(load_btu_per_h, outdoor_temp_f, room_temp_f)
+        load_btu_per_h, outdoor_temp_f, room_temp_f = broadcast_floats(load_btu_per_h, outdoor_temp_f, room_temp_f)
         if np.any(load_btu_per_h < 0):
             raise ValueError("load_btu_per_h must not be negative.")
 
-        max_heat_btu_per_h = self.compute_max_heat(outdoor_temp_f, room_temp_f)
+        max_heat_btu_per_h = self.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
         heat_btu_per_h = np.minimum(load_btu_per_h, max_heat_btu_per_h)
 
         # Below its minimum output the unit runs at that minimum part of the
         # time.
-        min_heat_btu_per_h = self.min_heat_fraction * self.nominal_heat_btu_per_h
+        lowest_heat_btu_per_h = self.min_heat_fraction * self.nominal_heat_btu_per_h
         min_heat_btu_per_h = np.where(
-            max_heat_btu_per_h == 0, min_heat_btu_per_h, np.minimum(min_heat_btu_per_h, max_heat_btu_per_h)
+            max_heat_btu_per_h == 0, lowest_heat_btu_per_h, np.minimum(lowest_heat_btu_per_h, max_heat_btu_per_h)
         )
         running_heat_btu_per_h = np.maximum(heat_btu_per_h, min_heat_btu_per_h)
         running_time_fraction = np.minimum(heat_btu_per_h / min_heat_btu_per_h, 1.0)
 
-        cop = self.compute_steady_cop(running_heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
+        cop = self.compute_steady_cop(
+            running_heat_btu_per_h,
+            outdoor_temp_f=outdoor_temp_f,
+            room_temp_f=room_temp_f,
+            airflow_fraction=airflow_fraction,
+        )
         if self.has_frost_losses:
             cop *= np.interp(outdoor_temp_f, _FROST_TEMPS_F, _FROST_COP_FACTORS)
         running_power_kw = np.where(heat_btu_per_h == 0, 0.0, heat_btu_per_h / (cop * BTU_PER_KWH))
@@ -208,7 +218,7 @@ class HeatPump:
             running_power_kw / (1 - _CYCLING_LOSS * idle_time_fraction),
             running_power_kw + self.idle_power_kw * idle_time_fraction,
         )
-        return OperatingPoint(
+        return OperatingPoint.from_values(
             heat_btu_per_h=heat_btu_per_h,
             power_kw=power_kw,
             fuel_btu_per_h=np.zeros_like(heat_btu_per_h),
@@ -216,7 +226,12 @@ class HeatPump:
         )
 
     def run_at_speed(
-        self, speed, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
+        self,
+        speed: Numbers,
+        *,
+        outdoor_temp_f: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
     ) -> OperatingPoint:
         """Computes performance at a fixed compressor speed.
 
@@ -233,7 +248,7 @@ class HeatPump:
         Raises:
             ValueError: A speed is not positive, or would take more than three times the nominal heat.
         """
-        speed, outdoor_temp_f, room_temp_f = _broadcast(speed, outdoor_temp_f, room_temp_f)
+        speed, outdoor_temp_f, room_temp_f = broadcast_floats(speed, outdoor_temp_f, room_temp_f)
         if np.any(speed <= 0):
             raise ValueError("speed must be positive.")
 
@@ -249,7 +264,10 @@ class HeatPump:
         for _ in range(_HEAT_BISECTION_STEPS):
             middle = (lower_heat_fraction + upper_heat_fraction) / 2
             speed_needed = self.compute_required_speed(
-                middle * self.nominal_heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction
+                middle * self.nominal_heat_btu_per_h,
+                outdoor_temp_f=outdoor_temp_f,
+                room_temp_f=room_temp_f,
+                airflow_fraction=airflow_fraction,
             )
             is_too_slow = speed_needed < speed
             lower_heat_fraction = np.where(is_too_slow, middle, lower_heat_fraction)
@@ -259,14 +277,14 @@ class HeatPump:
             np.isnan(speed_needed + speed), np.nan, (lower_heat_fraction + upper_heat_fraction) / 2
         )
         power_fraction = self._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction).power_fraction
-        return OperatingPoint(
+        return OperatingPoint.from_values(
             heat_btu_per_h=heat_fraction * self.nominal_heat_btu_per_h,
             power_kw=power_fraction * self.nominal_heat_btu_per_h / BTU_PER_KWH,
             fuel_btu_per_h=np.zeros_like(heat_fraction),
             unmet_load_btu_per_h=np.zeros_like(heat_fraction),
         )
 
-    def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(self, outdoor_temp_f: Numbers, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
         """Computes the most heat the unit can deliver.
 
         Args:
@@ -280,35 +298,25 @@ class HeatPump:
         outdoor_temp_f = np.asarray(outdoor_temp_f, dtype=float)
         top_speed = self.nominal_speed * np.interp(outdoor_temp_f, self.top_speed_temps_f, self.top_speed_fractions)
         top_speed = np.minimum(top_speed, self._compute_highest_speed(outdoor_temp_f, room_temp_f))
-        max_heat_btu_per_h = self.run_at_speed(top_speed, outdoor_temp_f, room_temp_f).heat_btu_per_h
+        max_heat_btu_per_h = self.run_at_speed(
+            top_speed, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
+        ).heat_btu_per_h
         if self.has_frost_losses:
             max_heat_btu_per_h = max_heat_btu_per_h * np.interp(outdoor_temp_f, _FROST_TEMPS_F, _FROST_HEAT_FACTORS)
         return np.where(outdoor_temp_f < self.shutoff_temp_f, 0.0, max_heat_btu_per_h)
 
-    def compute_cop(
-        self, outdoor_temp_f, load_btu_per_h=np.inf, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
-    ) -> np.ndarray:
-        """Computes COP at a load, or at maximum output if none is given.
-
-        Args:
-            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-            load_btu_per_h (float | np.ndarray | None): Heat needed by the building. None asks for the maximum output.
-            room_temp_f (float | np.ndarray): Temperature of the rooms.
-            airflow_fraction (float | np.ndarray | None): Indoor airflow as a fraction of full airflow. None lets the
-                fan follow the heat output.
-
-        Returns:
-            np.ndarray: COP including frost, cycling losses and idle draw. Zero when off.
-        """
-        return self.run_at_load(load_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction).cop
-
     def compute_steady_cop(
-        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
+        self,
+        heat_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
     ) -> np.ndarray:
         """Computes COP for continuous running with a clean coil.
 
-        This is what laboratories measure. Unlike compute_cop() it has no frost or cycling losses, and does not limit
-        the heat output.
+        This is what laboratories measure. Unlike the COP of run_at_load() it has no frost or cycling losses, and does
+        not limit the heat output.
 
         Args:
             heat_btu_per_h (float | np.ndarray): Heat output.
@@ -327,7 +335,12 @@ class HeatPump:
         )
 
     def compute_required_speed(
-        self, heat_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
+        self,
+        heat_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
     ) -> np.ndarray:
         """Computes the compressor speed needed for a steady heat output.
 
@@ -345,7 +358,9 @@ class HeatPump:
         displacement = self._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction).displacement
         return displacement / self._compute_nominal_displacement() * self.nominal_speed
 
-    def calibrate_max_heat(self, outdoor_temp_f, max_heat_btu_per_h, room_temp_f=RATING_ROOM_TEMP_F) -> "HeatPump":
+    def calibrate_max_heat(
+        self, *, outdoor_temp_f: Numbers, max_heat_btu_per_h: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> "HeatPump":
         """Sets the top compressor speed from maximum heat outputs.
 
         Each output is converted to the compressor speed it implies. Speed is interpolated between the temperatures
@@ -377,7 +392,9 @@ class HeatPump:
         order = np.argsort(outdoor_temps_f)
         outdoor_temps_f = outdoor_temps_f[order]
         room_temps_f = np.broadcast_to(np.asarray(room_temp_f, dtype=float), order.shape)[order]
-        top_speeds = self.compute_required_speed(max_heats_btu_per_h[order], outdoor_temps_f, room_temps_f)
+        top_speeds = self.compute_required_speed(
+            max_heats_btu_per_h[order], outdoor_temp_f=outdoor_temps_f, room_temp_f=room_temps_f
+        )
         return dataclasses.replace(
             self,
             top_speed_temps_f=tuple(outdoor_temps_f.tolist()),
@@ -385,7 +402,13 @@ class HeatPump:
         )
 
     def compute_test_errors(
-        self, outdoor_temp_f, heat_btu_per_h, cop, room_temp_f=RATING_ROOM_TEMP_F, airflow_fraction=None
+        self,
+        *,
+        outdoor_temp_f: Numbers,
+        heat_btu_per_h: Numbers,
+        cop: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
     ) -> np.ndarray:
         """Computes how far the model is from tests: predicted over measured COP, less 1.
 
@@ -402,21 +425,24 @@ class HeatPump:
         Returns:
             np.ndarray: Error of each test, as a fraction. Positive where the model is too optimistic.
         """
-        predicted_cop = self.compute_steady_cop(heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
+        predicted_cop = self.compute_steady_cop(
+            heat_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f, airflow_fraction=airflow_fraction
+        )
         return predicted_cop / np.asarray(cop, dtype=float) - 1
 
     def calibrate_to_tests(
         self,
-        outdoor_temp_f,
-        heat_btu_per_h,
-        cop,
-        room_temp_f=RATING_ROOM_TEMP_F,
-        airflow_fraction=None,
-        speed=None,
-        prior_constants=GENERIC_CONSTANTS,
-        prior_log_spread=GENERIC_LOG_SPREAD,
-        max_heat_outdoor_temp_f=None,
-        max_heat_btu_per_h=None,
+        *,
+        outdoor_temp_f: Numbers,
+        heat_btu_per_h: Numbers,
+        cop: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+        airflow_fraction: Numbers | None = None,
+        speed: Numbers | None = None,
+        prior_constants: cycle.HeatPumpConstants = GENERIC_CONSTANTS,
+        prior_log_spread: Numbers = GENERIC_LOG_SPREAD,
+        max_heat_outdoor_temp_f: Numbers | None = None,
+        max_heat_btu_per_h: Numbers | None = None,
     ) -> "HeatPump":
         """Fits the physical constants to measured performance.
 
@@ -454,14 +480,14 @@ class HeatPump:
         """
         if (max_heat_outdoor_temp_f is None) != (max_heat_btu_per_h is None):
             raise ValueError("Give max_heat_outdoor_temp_f and max_heat_btu_per_h together.")
-        outdoor_temp_f, heat_btu_per_h, cop, room_temp_f = _broadcast(
+        outdoor_temp_f, heat_btu_per_h, cop, room_temp_f = broadcast_floats(
             np.atleast_1d(outdoor_temp_f), heat_btu_per_h, cop, room_temp_f
         )
         check_finite(outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
         check_positive(cop=cop)
         self._check_heat(heat_btu_per_h=heat_btu_per_h)
         # Carnot's limit between the two air temperatures, which no machine can pass.
-        if np.any(cop * (room_temp_f - outdoor_temp_f) >= room_temp_f + _FAHRENHEIT_TO_RANKINE):
+        if np.any(cop * (room_temp_f - outdoor_temp_f) >= room_temp_f + FAHRENHEIT_TO_RANKINE):
             raise ValueError(
                 "A COP is higher than physics allows at its temperatures. Check that it is not a percentage."
             )
@@ -473,7 +499,7 @@ class HeatPump:
         prior_log_constants = np.log(prior_constants)
         prior_log_spread = np.asarray(prior_log_spread)
 
-        def compute_errors(log_constants):
+        def compute_errors(log_constants: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
             """Returns the log errors in COP and speed, and the nominal speed."""
             candidate = dataclasses.replace(self, constants=cycle.HeatPumpConstants(*np.exp(log_constants)))
             result = candidate._solve_cycle(heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction)
@@ -486,7 +512,7 @@ class HeatPump:
             typical_log_ratio = np.median(log_speed_ratios)
             return (cop_errors, log_speed_ratios - typical_log_ratio, float(np.exp(-typical_log_ratio)))
 
-        def compute_residuals(log_constants):
+        def compute_residuals(log_constants: np.ndarray) -> np.ndarray:
             cop_errors, speed_errors, _ = compute_errors(log_constants)
             scaled_errors = np.concatenate([cop_errors / _COP_ERROR_SCALE, speed_errors / _SPEED_ERROR_SCALE])
             prior_errors = (log_constants - prior_log_constants) / prior_log_spread
@@ -506,7 +532,13 @@ class HeatPump:
             self, constants=cycle.HeatPumpConstants(*np.exp(solution.x).tolist()), nominal_speed=nominal_speed
         )
         warn_of_poor_fit(
-            calibrated.compute_test_errors(outdoor_temp_f, heat_btu_per_h, cop, room_temp_f, airflow_fraction)
+            calibrated.compute_test_errors(
+                outdoor_temp_f=outdoor_temp_f,
+                heat_btu_per_h=heat_btu_per_h,
+                cop=cop,
+                room_temp_f=room_temp_f,
+                airflow_fraction=airflow_fraction,
+            )
         )
         if calibrated.constants.work_factor < 1:
             warnings.warn(
@@ -515,8 +547,10 @@ class HeatPump:
                 CalibrationWarning,
                 stacklevel=2,
             )
-        if max_heat_btu_per_h is not None:
-            return calibrated.calibrate_max_heat(max_heat_outdoor_temp_f, max_heat_btu_per_h)
+        if max_heat_outdoor_temp_f is not None and max_heat_btu_per_h is not None:
+            return calibrated.calibrate_max_heat(
+                outdoor_temp_f=max_heat_outdoor_temp_f, max_heat_btu_per_h=max_heat_btu_per_h
+            )
         if self.top_speed_fractions != _TYPICAL_TOP_SPEED_FRACTIONS:
             warnings.warn(
                 "The maximum heat of this heat pump was set before its constants, which have now changed it. Give the "
@@ -526,12 +560,19 @@ class HeatPump:
             )
         return calibrated
 
-    def _compute_highest_speed(self, outdoor_temp_f, room_temp_f, airflow_fraction=None) -> np.ndarray:
+    def _compute_highest_speed(
+        self, outdoor_temp_f: Numbers, room_temp_f: Numbers, airflow_fraction: Numbers | None = None
+    ) -> np.ndarray:
         """Computes the compressor speed at the highest heat output that the model covers."""
         highest_heat_btu_per_h = _MAX_HEAT_FRACTION * self.nominal_heat_btu_per_h
-        return self.compute_required_speed(highest_heat_btu_per_h, outdoor_temp_f, room_temp_f, airflow_fraction)
+        return self.compute_required_speed(
+            highest_heat_btu_per_h,
+            outdoor_temp_f=outdoor_temp_f,
+            room_temp_f=room_temp_f,
+            airflow_fraction=airflow_fraction,
+        )
 
-    def _check_heat(self, **heats_btu_per_h) -> None:
+    def _check_heat(self, **heats_btu_per_h: np.ndarray) -> None:
         """Checks measured heat outputs, whose usual mistakes are other units and a nominal heat that is too low."""
         check_positive(**heats_btu_per_h)
         for name, heat_btu_per_h in heats_btu_per_h.items():
@@ -541,7 +582,9 @@ class HeatPump:
                     f"{self.nominal_heat_btu_per_h:,.0f} Btu/h. Check nominal_heat_btu_per_h and the units."
                 )
 
-    def _solve_cycle(self, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction) -> cycle.CycleResult:
+    def _solve_cycle(
+        self, heat_fraction: Numbers, outdoor_temp_f: Numbers, room_temp_f: Numbers, airflow_fraction: Numbers | None
+    ) -> cycle.CycleResult:
         """Solves the cycle for heat given as a fraction of nominal heat."""
         if airflow_fraction is None:
             airflow_fraction = np.interp(heat_fraction, _AUTO_FAN_HEAT_FRACTIONS, _AUTO_FAN_AIRFLOW_FRACTIONS)
@@ -552,10 +595,10 @@ class HeatPump:
             airflow_per_btu_per_h = self.full_airflow_cfm / self.nominal_heat_btu_per_h
         return cycle.solve_cycle(
             self.constants,
-            heat_fraction,
-            np.asarray(outdoor_temp_f, dtype=float),
-            room_temp_f,
-            airflow_fraction,
+            heat_fraction=np.asarray(heat_fraction, dtype=float),
+            outdoor_temp_f=np.asarray(outdoor_temp_f, dtype=float),
+            room_temp_f=np.asarray(room_temp_f, dtype=float),
+            airflow_fraction=airflow_fraction,
             air_capacity_rate=(AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM * airflow_per_btu_per_h * airflow_fraction),
         )
 
@@ -566,12 +609,7 @@ class HeatPump:
         ).displacement
 
 
-def _broadcast(*values):
-    """Converts values to float arrays of one common shape."""
-    return np.broadcast_arrays(*(np.asarray(value, dtype=float) for value in values))
-
-
-def _reduce_outliers(scaled_errors):
+def _reduce_outliers(scaled_errors: np.ndarray) -> np.ndarray:
     """Shrinks large errors, so their squares sum to a Student's t likelihood."""
     return np.sign(scaled_errors) * np.sqrt(
         _ERROR_DEGREES_OF_FREEDOM * np.log1p(scaled_errors**2 / _ERROR_DEGREES_OF_FREEDOM)

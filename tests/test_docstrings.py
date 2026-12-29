@@ -17,7 +17,9 @@ _MODULES = sorted(
 )
 # These need the extra "house", which the library alone does not install.
 _HOUSE_MODULES = {"birches.common.parallel"} | {
-    name for name in _MODULES if name.startswith("birches.house.") and name != "birches.house.building"
+    name
+    for name in _MODULES
+    if name.startswith("birches.house.") and name not in ("birches.house.building", "birches.house.geometry")
 }
 
 

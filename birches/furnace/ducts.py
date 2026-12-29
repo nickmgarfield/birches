@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_not_negative, check_positive, check_share
 from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM
 from birches.heater import RATING_ROOM_TEMP_F
@@ -119,7 +120,7 @@ class DuctSystem:
     bare_duct_r: float = _BARE_DUCT_R
     insulation_effectiveness: float = _INSULATION_EFFECTIVENESS
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(
             supply_area_ft2=self.supply_area_ft2, return_area_ft2=self.return_area_ft2, insulation_r=self.insulation_r
         )
@@ -159,7 +160,12 @@ class DuctSystem:
         )
 
     def run_at_heat(
-        self, heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F
+        self,
+        heat_btu_per_h: Numbers,
+        *,
+        airflow_cfm: Numbers,
+        outdoor_temp_f: Numbers,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
     ) -> DuctOperatingPoint:
         """Computes the losses while the fan runs steadily.
 
@@ -179,8 +185,8 @@ class DuctSystem:
         Raises:
             ValueError: The heat or airflow is not positive.
         """
-        heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f = np.broadcast_arrays(
-            *(np.asarray(value, dtype=float) for value in (heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f))
+        heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f = broadcast_floats(
+            heat_btu_per_h, airflow_cfm, outdoor_temp_f, room_temp_f
         )
         if np.any(heat_btu_per_h <= 0) or np.any(airflow_cfm <= 0):
             raise ValueError("heat_btu_per_h and airflow_cfm must be positive.")

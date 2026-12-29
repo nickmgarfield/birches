@@ -28,7 +28,7 @@ from birches.house import (
     compute_buildings_ua,
 )
 from birches.house.building import WINDOW_U_VALUES
-from birches.house.simulation import HELD_ROOM_TEMP_F
+from birches.house.zone_simulation import HELD_ROOM_TEMP_F
 from studies import load_table
 
 _NBS_VOLUME_FT3 = 18_100.0

@@ -129,7 +129,7 @@ def predict_efficiency(model_stove: WoodStove, tests: pd.DataFrame) -> np.ndarra
     """
     return np.array(
         [
-            float(model_stove.run_at_burn_rate(rate, moisture).efficiency)
+            float(model_stove.run_at_burn_rate(rate, wood_moisture=moisture).efficiency)
             for rate, moisture in zip(tests["burn_rate_lb_per_h"], tests["moisture"], strict=True)
         ]
     )
@@ -174,7 +174,8 @@ def evaluate_surface_tests(tests: pd.DataFrame) -> pd.DataFrame:
     results = tests.copy()
     noncatalytic = WoodStove.from_type(StoveType.NONCATALYTIC)
     points = [
-        noncatalytic.run_at_burn_rate(row.burn_rate_lb_per_h, row.moisture, row.room_f) for row in tests.itertuples()
+        noncatalytic.run_at_burn_rate(row.burn_rate_lb_per_h, wood_moisture=row.moisture, room_temp_f=row.room_f)
+        for row in tests.itertuples()
     ]
     results["heat_btu_per_h"] = [float(point.heat_btu_per_h) for point in points]
     results["predicted_flue_f"] = [float(point.flue_temp_f) for point in points]
@@ -271,7 +272,12 @@ def evaluate_homes(wood_moisture: float = 0.18) -> pd.DataFrame:
     homes["laboratory_pct"] = [
         100
         * sum(
-            share * float(WoodStove.from_type(kind).run_at_burn_rate(row.burn_rate_lb_per_h, wood_moisture).efficiency)
+            share
+            * float(
+                WoodStove.from_type(kind)
+                .run_at_burn_rate(row.burn_rate_lb_per_h, wood_moisture=wood_moisture)
+                .efficiency
+            )
             for kind, share in HOME_STOVE_SHARES[row.stove_type].items()
         )
         for row in homes.itertuples()
@@ -345,7 +351,8 @@ def main() -> None:
     print(pd.DataFrame(by_type, index=burn_rates).round(3))
     noncatalytic = WoodStove.from_type(StoveType.NONCATALYTIC)
     by_moisture = {
-        share: float(noncatalytic.run_at_burn_rate(3.0, share).efficiency) for share in (0.15, 0.2, 0.3, 0.4)
+        share: float(noncatalytic.run_at_burn_rate(3.0, wood_moisture=share).efficiency)
+        for share in (0.15, 0.2, 0.3, 0.4)
     }
     print("By moisture at 3 lb/h:", {share: round(value, 3) for share, value in by_moisture.items()})
 

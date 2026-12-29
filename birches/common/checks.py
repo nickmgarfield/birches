@@ -4,19 +4,26 @@ A value that is not a number fails every check, because comparisons with NaN are
 """
 
 import warnings
+from collections.abc import Callable
+from typing import TypeVar
 
 import numpy as np
+from scipy import optimize
+
+from birches.common.arrays import Numbers
 
 # Fits to laboratory tests are off by up to 15% for 13 heat pumps and 16% for 10 boilers with more than three tests, as
 # the root of the mean squared error. See studies/calibrate_heat_pump.py and studies/validate_boiler.py.
 _POOR_FIT_ERROR = 0.25
+
+Known = TypeVar("Known")
 
 
 class CalibrationWarning(UserWarning):
     """A model was calibrated, but its result should not be trusted without a look at the measurements."""
 
 
-def check_positive(**values) -> None:
+def check_positive(**values: Numbers | None) -> None:
     """Checks that every value is a finite number above zero. None passes, because it means unknown.
 
     Args:
@@ -28,7 +35,7 @@ def check_positive(**values) -> None:
     _check(values, lambda value: (value > 0) & (value < np.inf), "must be positive")
 
 
-def check_not_negative(**values) -> None:
+def check_not_negative(**values: Numbers | None) -> None:
     """Checks that every value is a finite number of zero or more. None passes.
 
     Args:
@@ -40,7 +47,7 @@ def check_not_negative(**values) -> None:
     _check(values, lambda value: (value >= 0) & (value < np.inf), "must not be negative or missing")
 
 
-def check_share(**values) -> None:
+def check_share(**values: Numbers | None) -> None:
     """Checks that every value lies between 0 and 1. None passes.
 
     Args:
@@ -52,7 +59,7 @@ def check_share(**values) -> None:
     _check(values, lambda value: (value >= 0) & (value <= 1), "must be between 0 and 1")
 
 
-def check_finite(**values) -> None:
+def check_finite(**values: Numbers | None) -> None:
     """Checks that every value is a finite number. None passes.
 
     Args:
@@ -64,7 +71,25 @@ def check_finite(**values) -> None:
     _check(values, np.isfinite, "must be a number")
 
 
-def check_convergence(solution) -> None:
+def get_known(value: Known | None, name: str) -> Known:
+    """Returns a value that may be None, for code that cannot do without it.
+
+    Args:
+        value (object | None): The value, or None if it is unknown.
+        name (str): What to call it in the message.
+
+    Returns:
+        object: The value.
+
+    Raises:
+        ValueError: It is unknown.
+    """
+    if value is None:
+        raise ValueError(f"{name} is unknown.")
+    return value
+
+
+def check_convergence(solution: optimize.OptimizeResult) -> None:
     """Checks that an optimization of SciPy found the best fit.
 
     Args:
@@ -77,7 +102,7 @@ def check_convergence(solution) -> None:
         raise RuntimeError(f"The calibration found no best fit: {solution.message} Check the measurements.")
 
 
-def warn_of_poor_fit(errors) -> None:
+def warn_of_poor_fit(errors: Numbers) -> None:
     """Warns if a calibrated model is further from its tests than real equipment usually is.
 
     Args:
@@ -95,7 +120,7 @@ def warn_of_poor_fit(errors) -> None:
         )
 
 
-def _check(values: dict, is_valid, rule: str) -> None:
+def _check(values: dict[str, Numbers | None], is_valid: Callable[[np.ndarray], np.ndarray], rule: str) -> None:
     for name, value in values.items():
         if value is None:
             continue

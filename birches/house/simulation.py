@@ -1,273 +1,36 @@
-"""Simulates a house with OCHRE, the residential model of the National Renewable Energy Laboratory.
+"""Simulates a house and the equipment that heats it, hour by hour.
 
-OCHRE (https://doi.org/10.1016/j.apenergy.2021.116732) divides every wall, floor and ceiling into layers that store
-heat. It traces the sun through each window to the surfaces it strikes, exchanges radiation among the surfaces, and
-models the attic and the basement or crawlspace as spaces of their own. This module builds such a model from each zone
-of a Building, and heats it with the equipment models of this package or with a stove.
+Each zone of a Building becomes a ZoneSimulation, which runs in OCHRE, the residential model of the National Renewable
+Energy Laboratory. This module shares the heat of the equipment, or of a stove, among them.
 
 Typical usage example:
 
   site = Site.from_weather(hours, latitude=44.32, longitude=-69.8)
-  house = HouseSimulation(building, site, start, end, heaters=[(HeatPump(24_000), [0])])
+  house = HouseSimulation(building, site, start, end, heaters=[ZoneHeater(HeatPump(24_000), [0])])
   result = house.run_hours(setting_f=np.full((1, 24), 68.0))
 
 Zones exchange no heat with each other.
 """
 
-import datetime
-import pathlib
-import tempfile
+from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 
+from birches.common.arrays import Numbers
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
-from birches.heater import Heater, OperatingPoint
-from birches.house.building import Building, FoundationType, Zone
-from birches.house.ochre_loader import Envelope, envelope_utils
-from birches.house.ochre_model import (
-    BASEMENT_HEAT_SHARE,
-    OUTDOOR_SURFACES,
-    create_boundaries,
-    create_spaces,
-    write_library,
-)
-from birches.house.weather import SUN_COLUMNS, Site
-
-# Room temperature at which the heat loss is computed, and at which simulations begin.
-HELD_ROOM_TEMP_F = 68.0
+from birches.heater import OperatingPoint, ZoneHeater
+from birches.house.building import Building
+from birches.house.weather import Site
+from birches.house.zone_simulation import HELD_ROOM_TEMP_F, ZoneSimulation
 
 # Hours that the heat of the season needs to settle in the walls, before a simulation can be trusted.
 WARMUP_H = 21 * 24
 
-_W_PER_BTU_PER_H = 0.293071
-# Hours in which run_until_steady steps toward the balance.
-SETTLING_STEPS = 12
-
 # Room temperatures at which the most heat of each heater is computed. Interpolating between them is off by about
 # 0.1% and much faster than asking the heater anew in every hour.
 _INLET_TEMPS_F = np.arange(40.0, 91.0, 10.0)
-
-
-class ZoneSimulation:
-    """A zone that is stepped through the weather hour by hour.
-
-    Each hour has two halves. begin_hour() takes the gains and says how much heat the thermostat asks for. end_hour()
-    takes the heat that the equipment delivers. A single run_hour() does both for equipment of any size.
-
-    Attributes:
-        index: Start of each hour.
-        room_temp_f: Current temperature of the rooms.
-    """
-
-    def __init__(self, zone: Zone, air_changes_at_50_pa: float, site: Site, start=None, end=None):
-        """Creates the zone in balance with the weather at the start, at the usual room temperature.
-
-        Args:
-            zone: The zone.
-            air_changes_at_50_pa: Its air leakage, such as from Building.compute_air_changes().
-            site: Its weather.
-            start: First hour, or None for that of the weather.
-            end: Last hour, or None for that of the weather.
-
-        Raises:
-            ValueError: Something about the zone is unknown, or the weather has no hours or lacks values.
-        """
-        if unknowns := zone.list_unknowns():
-            raise ValueError(f"These attributes of the {zone.name} are unknown: " + ", ".join(unknowns))
-        boundaries = create_boundaries(zone)
-        weather = site.weather.loc[start:end]
-        self.index = weather.index
-        if self.index.empty:
-            raise ValueError("The weather has no hours between the start and the end.")
-        check_finite(weather=weather)
-        self._hours_left = len(self.index)
-        weather = weather.tz_localize(None)
-        if (weather[list(SUN_COLUMNS)] > 0).any(axis=None):
-            weather = envelope_utils.calculate_solar_irradiance(weather, "UTC", site.location, boundaries, verbosity=1)
-        else:
-            dark = {f"{name} Irradiance (W)": 0.0 for name in boundaries if name in OUTDOOR_SURFACES}
-            weather = weather.assign(**dark)
-        # People are part of the gains given to begin_hour.
-        weather["Occupancy (Persons)"] = 0.0
-        # OCHRE leaves out the last hour that it is given.
-        weather = pd.concat([weather, weather.iloc[-1:]])
-        # OCHRE cannot simulate across New Year's Day, and once the sun is known, the date no longer matters.
-        weather.index = pd.date_range("2001-01-01", periods=len(weather), freq="h")
-        with tempfile.TemporaryDirectory() as folder:
-            self._envelope = Envelope(
-                zones=create_spaces(zone, air_changes_at_50_pa),
-                boundaries=boundaries,
-                location=site.location,
-                schedule=weather,
-                initial_schedule=weather.iloc[0].to_dict(),
-                initial_temp_setpoint=(HELD_ROOM_TEMP_F - 32) / 1.8,
-                start_time=weather.index[0].to_pydatetime(),
-                time_res=datetime.timedelta(hours=1),
-                duration=datetime.timedelta(hours=len(weather) - 1),
-                save_results=False,
-                main_sim_name="house",
-                verbosity=0,
-                **write_library(boundaries, pathlib.Path(folder)),
-            )
-        self._rooms = self._envelope.indoor_zone
-        self._rooms.open_window_area = None  # Nobody opens a window.
-        self._basement = (
-            self._envelope.zones.get("Foundation") if (zone.foundation.kind is FoundationType.HEATED_BASEMENT) else None
-        )
-        self.room_temp_f = HELD_ROOM_TEMP_F
-
-    @property
-    def has_heated_basement(self) -> bool:
-        """Whether part of the heat goes to a basement."""
-        return self._basement is not None
-
-    def begin_hour(
-        self,
-        setting_f: float = HELD_ROOM_TEMP_F,
-        gain_btu_per_h: float = 0.0,
-        stove_btu_per_h: float = 0.0,
-        radiant_share: float = 0.5,
-    ) -> float:
-        """Starts an hour, and computes the heat that a perfect thermostat asks for during it.
-
-        Args:
-            setting_f (float): Setting of the thermostat.
-            gain_btu_per_h (float): Heat from people and appliances, given to the air.
-            stove_btu_per_h (float): Heat from a stove.
-            radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
-
-        Returns:
-            float: Heat in Btu/h that brings the rooms to the setting by the end of the hour. Zero if they need none.
-
-        Raises:
-            ValueError: The weather has no more hours.
-        """
-        if not self._hours_left:
-            raise ValueError(f"The weather ends after {len(self.index)} hours.")
-        self._hours_left -= 1
-        envelope, rooms = self._envelope, self._rooms
-        envelope.update_inputs()
-        inputs = envelope.inputs_init
-        radiant_w = stove_btu_per_h * radiant_share * _W_PER_BTU_PER_H
-        inputs[rooms.h_idx] += (gain_btu_per_h + stove_btu_per_h) * _W_PER_BTU_PER_H - radiant_w
-        if radiant_w:
-            # As OCHRE does for sunlight: each surface absorbs its share, and passes part of it on to the air.
-            for surface in rooms.surfaces:
-                absorbed_w = radiant_w * surface.window_view_factor
-                if surface.h_idx is not None and surface.t_idx is not None:
-                    inputs[surface.h_idx] += absorbed_w * surface.radiation_frac
-                    absorbed_w *= 1 - surface.radiation_frac
-                inputs[rooms.h_idx] += absorbed_w
-        target_c = (setting_f - 32) / 1.8
-        if self._basement:
-            shares = {rooms.h_idx: 1 - BASEMENT_HEAT_SHARE, self._basement.h_idx: BASEMENT_HEAT_SHARE}
-            needed_w = envelope.solve_for_inputs(rooms.t_idx, list(shares), target_c, u_ratios=list(shares.values()))
-        else:
-            needed_w = envelope.solve_for_inputs(rooms.t_idx, [rooms.h_idx], target_c)
-        return max(0.0, float(needed_w) / _W_PER_BTU_PER_H)
-
-    def end_hour(self, heat_btu_per_h: float) -> float:
-        """Ends the hour with the given heat.
-
-        Args:
-            heat_btu_per_h (float): Average heat from the equipment during the hour.
-
-        Returns:
-            float: Temperature of the rooms at the end of the hour, in F.
-        """
-        heat_w = heat_btu_per_h * _W_PER_BTU_PER_H
-        if self._basement:
-            self._basement.hvac_sens_gain = BASEMENT_HEAT_SHARE * heat_w
-            heat_w *= 1 - BASEMENT_HEAT_SHARE
-        self._rooms.hvac_sens_gain = heat_w
-        self._envelope.update_model()
-        self._envelope.update_results()
-        self.room_temp_f = float(self._rooms.temperature) * 1.8 + 32
-        return self.room_temp_f
-
-    def run_hour(
-        self,
-        heat_btu_per_h: float | None = None,
-        *,
-        setting_f: float = HELD_ROOM_TEMP_F,
-        gain_btu_per_h: float = 0.0,
-        stove_btu_per_h: float = 0.0,
-        radiant_share: float = 0.5,
-    ) -> float:
-        """Advances one hour.
-
-        Args:
-            heat_btu_per_h (float | None): Heat to supply. None supplies all that the thermostat asks for.
-            setting_f (float): Setting of the thermostat.
-            gain_btu_per_h (float): Heat from people and appliances, given to the air.
-            stove_btu_per_h (float): Heat from a stove.
-            radiant_share (float): Share of the stove heat that is radiated to the walls, floor and furniture.
-
-        Returns:
-            float: Heat supplied, in Btu/h.
-        """
-        needed = self.begin_hour(setting_f, gain_btu_per_h, stove_btu_per_h, radiant_share)
-        heat = needed if heat_btu_per_h is None else heat_btu_per_h
-        self.end_hour(heat)
-        return heat
-
-    def run_until_steady(self) -> float:
-        """Brings the zone at 68 F in balance with the current weather.
-
-        Within an hour OCHRE's equations are linear, so its steady state can be solved for. Radiation and air leakage
-        depend on that state, so the hour is repeated until nothing changes.
-
-        Returns:
-            float: Heat in Btu/h that holds the zone there.
-        """
-        envelope, rooms = self._envelope, self._rooms
-        heat_share = np.zeros(envelope.nu)
-        heat_share[rooms.h_idx] = 1.0
-        if self._basement:
-            heat_share[rooms.h_idx], heat_share[self._basement.h_idx] = 1 - BASEMENT_HEAT_SHARE, BASEMENT_HEAT_SHARE
-        # states = A states + B (inputs + extra heat), with the room at 68 F
-        count = len(envelope.states)
-        system = np.zeros((count + 1, count + 1))
-        system[:count, :count] = np.eye(count) - envelope.A
-        system[:count, count] = -envelope.B @ heat_share
-        system[count, :count] = envelope.C[rooms.t_idx]
-        heat = 0.0
-        for _ in range(SETTLING_STEPS):
-            heat = self.run_hour()
-            target = np.append(envelope.B @ envelope.inputs, (HELD_ROOM_TEMP_F - 32) / 1.8)
-            # Halfway, because the attic of a wide house without insulation would otherwise swing ever more.
-            envelope.next_states = (envelope.states + np.linalg.solve(system, target)[:count]) / 2
-            envelope.next_outputs = envelope.C @ envelope.next_states + envelope.D @ envelope.inputs
-            envelope.update_results()
-        for _ in range(2):
-            heat = self.run_hour()
-        return heat
-
-    def compute_air_leakage(self) -> float:
-        """Computes the heat lost with leaking air in the last hour.
-
-        Returns:
-            float: Heat loss in Btu/h.
-        """
-        return -float(self._rooms.inf_heat) / _W_PER_BTU_PER_H
-
-    def compute_conduction(self) -> dict[str, float]:
-        """Computes the heat that flows from the rooms into the inner layers of each surface.
-
-        Returns:
-            dict[str, float]: Heat flow in Btu/h, by OCHRE's name of the surface.
-        """
-        states = self._envelope.get_states()
-        flows = {}
-        for surface in self._envelope.boundaries:
-            if surface.int_zone_label == self._rooms.label and len(surface.all_nodes) > 1:
-                inner, outer = surface.all_nodes[-1], surface.all_nodes[-2]
-                if (outer, inner) in surface.resistors:
-                    heat_w = (states[f"T_{inner}"] - states[f"T_{outer}"]) / surface.resistors[(outer, inner)]
-                    flows[surface.name] = float(heat_w) / _W_PER_BTU_PER_H
-        return flows
 
 
 class HouseResult(NamedTuple):
@@ -297,12 +60,12 @@ class HouseSimulation:
         self,
         building: Building,
         site: Site,
-        start=None,
-        end=None,
-        heaters: list[tuple[Heater, list[int]]] | None = None,
-        gains_btu_per_h: list[float] | None = None,
-        sizes: list[float] | None = None,
-    ):
+        start: pd.Timestamp | str | None = None,
+        end: pd.Timestamp | str | None = None,
+        heaters: Sequence[ZoneHeater] | None = None,
+        gains_btu_per_h: Numbers | None = None,
+        sizes: Numbers | None = None,
+    ) -> None:
         """Creates the house. Every attribute of the building must be known.
 
         Args:
@@ -310,7 +73,7 @@ class HouseSimulation:
             site: Its weather.
             start: First hour, or None for that of the weather.
             end: Last hour, or None for that of the weather.
-            heaters: Heaters, each with the indices of the zones it heats. Where several heat the same zone, the first
+            heaters: Heaters, each with the zones it heats. Where several heat the same zone, the first
                 in the list supplies what it can and the next ones the rest, as a heat pump and its backup do. A zone
                 without a heater gets no heat. None delivers all the heat that the thermostats ask for.
             gains_btu_per_h: Heat from people and appliances in each zone.
@@ -332,14 +95,14 @@ class HouseSimulation:
             raise ValueError(f"gains_btu_per_h and sizes need one value for each of the {count} zones.")
         check_not_negative(gains_btu_per_h=self._gains)
         check_positive(sizes=self._sizes)
-        if any(not 0 <= zone < count for _, zones in heaters or [] for zone in zones):
+        self._heaters = None if heaters is None else [ZoneHeater(*heater) for heater in heaters]
+        if any(not 0 <= zone < count for _, zones in self._heaters or [] for zone in zones):
             raise ValueError(f"Heaters must name zones from 0 to {count - 1}.")
         self._zones = [
             ZoneSimulation(zone, building.compute_air_changes(zone), site, start, end) for zone in building.zones
         ]
         self.index = self._zones[0].index
-        self._outdoor_temp_f = site.weather.loc[start:end, "Ambient Dry Bulb (C)"].to_numpy() * 1.8 + 32
-        self._heaters = heaters
+        self._outdoor_temp_f = site.outdoor_temp_f.loc[start:end].to_numpy()
         self._hour = 0
 
     def warm_up(self, hour_count: int, setting_f: float = HELD_ROOM_TEMP_F) -> None:
@@ -394,7 +157,9 @@ class HouseSimulation:
         heaters = self._heaters or []
         supplied, inlet_temps_f = np.zeros((2, len(heaters), setting_f.shape[1]))
         outdoor_temp_f = self._outdoor_temp_f[self._hour : self._hour + setting_f.shape[1]]
-        max_heats = [heater.compute_max_heat(outdoor_temp_f[:, None], _INLET_TEMPS_F) for heater, _ in heaters]
+        max_heats = [
+            heater.compute_max_heat(outdoor_temp_f[:, None], room_temp_f=_INLET_TEMPS_F) for heater, _ in heaters
+        ]
         for hour in range(setting_f.shape[1]):
             start_temps_f = np.array([zone.room_temp_f for zone in self._zones])
             wanted = np.array(
@@ -422,7 +187,7 @@ class HouseSimulation:
                 temps_f[i, hour] = zone.end_hour(heat[i, hour] / self._sizes[i])
         self._hour += setting_f.shape[1]
         points = [
-            heater.run_at_load(load, outdoor_temp_f, inlet_temp_f)
+            heater.run_at_load(load, outdoor_temp_f=outdoor_temp_f, room_temp_f=inlet_temp_f)
             for (heater, _), load, inlet_temp_f in zip(heaters, supplied, inlet_temps_f, strict=True)
         ]
         stacked = np.array(points).reshape(len(points), len(OperatingPoint._fields), setting_f.shape[1])

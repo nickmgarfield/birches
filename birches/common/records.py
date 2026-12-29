@@ -11,11 +11,16 @@ import enum
 import types
 import typing
 
+if typing.TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
 # Most quantities cannot be negative, so a number may be only if its attribute has this type.
 Signed = typing.Annotated[float, "may be negative"]
+# Any of the dataclasses.
+Record = typing.TypeVar("Record", bound="DataclassInstance")
 
 
-def find_unknowns(part) -> list[str]:
+def find_unknowns(part: typing.Any) -> list[str]:
     """Lists the paths of the attributes that are None, such as "walls.cavity_r". Tuples are not searched.
 
     Args:
@@ -34,7 +39,7 @@ def find_unknowns(part) -> list[str]:
     return found
 
 
-def fill_unknowns(known, guess):
+def fill_unknowns(known: Record, guess: Record) -> Record:
     """Fills the attributes of an object that are None.
 
     Args:
@@ -49,12 +54,12 @@ def fill_unknowns(known, guess):
         mine, theirs = getattr(known, field.name), getattr(guess, field.name)
         if mine is None:
             changes[field.name] = theirs
-        elif dataclasses.is_dataclass(mine):
+        elif dataclasses.is_dataclass(mine) and not isinstance(mine, type):
             changes[field.name] = fill_unknowns(mine, theirs)
     return dataclasses.replace(known, **changes)
 
 
-def to_dict(value):
+def to_dict(value: object) -> typing.Any:
     """Creates nested dictionaries, without the attributes that are unknown or have their default value.
 
     Args:
@@ -74,7 +79,7 @@ def to_dict(value):
     return [to_dict(item) for item in value] if isinstance(value, tuple) else value
 
 
-def from_dict(cls, values, path: str):
+def from_dict(cls: type[Record], values: object, path: str) -> Record:
     """Creates a dataclass from a dictionary.
 
     Args:
@@ -102,13 +107,13 @@ def from_dict(cls, values, path: str):
         raise ValueError(f"{path}: {error}") from error
 
 
-def _parse(hint, value, path: str):
+def _parse(hint: typing.Any, value: typing.Any, path: str) -> typing.Any:
     """Converts one value to the type of its attribute."""
     options = typing.get_args(hint) if typing.get_origin(hint) in (types.UnionType, typing.Union) else (hint,)
     if value is None and type(None) in options:
         return None
     for option in options:
-        if dataclasses.is_dataclass(option):
+        if isinstance(option, type) and dataclasses.is_dataclass(option):
             return from_dict(option, value, path)
         if typing.get_origin(option) is tuple:
             if not isinstance(value, list):

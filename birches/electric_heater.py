@@ -4,6 +4,7 @@ import dataclasses
 
 import numpy as np
 
+from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_positive
 from birches.common.units import BTU_PER_KWH
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
@@ -24,7 +25,7 @@ class ElectricHeater:
 
     max_heat_btu_per_h: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(max_heat_btu_per_h=self.max_heat_btu_per_h)
 
     @property
@@ -32,7 +33,9 @@ class ElectricHeater:
         """Main source of energy."""
         return EnergySource.ELECTRICITY
 
-    def compute_max_heat(self, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
+    def compute_max_heat(
+        self, outdoor_temp_f: Numbers | None = None, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
         """Computes the most heat the heaters can deliver. The temperatures do not matter.
 
         Args:
@@ -43,10 +46,17 @@ class ElectricHeater:
             np.ndarray: The most heat in Btu/h, in the shape of the temperatures.
         """
         return np.full(
-            np.broadcast_shapes(np.shape(outdoor_temp_f), np.shape(room_temp_f)), float(self.max_heat_btu_per_h)
+            np.broadcast_shapes(np.shape(0.0 if outdoor_temp_f is None else outdoor_temp_f), np.shape(room_temp_f)),
+            float(self.max_heat_btu_per_h),
         )
 
-    def run_at_load(self, load_btu_per_h, outdoor_temp_f=None, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
+    def run_at_load(
+        self,
+        load_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers | None = None,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+    ) -> OperatingPoint:
         """Computes performance while meeting a load.
 
         Args:
@@ -60,8 +70,11 @@ class ElectricHeater:
         Raises:
             ValueError: A load is negative.
         """
-        load, *_ = np.broadcast_arrays(np.asarray(load_btu_per_h, dtype=float), outdoor_temp_f, room_temp_f)
+        # The temperatures only give the result its shape.
+        load, *_ = broadcast_floats(load_btu_per_h, 0.0 if outdoor_temp_f is None else outdoor_temp_f, room_temp_f)
         if np.any(load < 0):
             raise ValueError("Loads must not be negative.")
         heat = np.minimum(load, self.max_heat_btu_per_h)
-        return OperatingPoint(heat, heat / BTU_PER_KWH, np.zeros(load.shape), load - heat)
+        return OperatingPoint.from_values(
+            heat_btu_per_h=heat, power_kw=heat / BTU_PER_KWH, fuel_btu_per_h=0.0, unmet_load_btu_per_h=load - heat
+        )

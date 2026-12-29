@@ -15,7 +15,7 @@ import pandas as pd
 from birches.emissions import WoodCarbon, compute_emissions
 from birches.heater import EnergySource
 from comparison.demand import Demand
-from comparison.systems import FUEL_UNITS, SYSTEMS
+from comparison.systems import FUELS, SYSTEMS
 from heating.data import load_weather
 from heating.house import House
 from heating.settings import Settings
@@ -23,7 +23,7 @@ from studies import DATA_DIR
 
 # The survey has no price for wood. This is a usual one for a cord of seasoned hardwood in New England.
 _WOOD_CORD = 350.0
-FUELS = ("electricity_kwh", "gas_therm", "oil_gallon", "propane_gallon", "wood_cord")
+ENERGY_NAMES = ("electricity_kwh", *FUELS)
 _REGIONS = (
     "United States", "New England", "Central Atlantic", "Lower Atlantic", "Midwest", "Gulf Coast", "Rocky Mountain",
 )  # fmt: skip
@@ -33,7 +33,7 @@ class LocalPrices(NamedTuple):
     """Average prices for homes in a state.
 
     Attributes:
-        dollars: Price of each unit of the bill, by the names in FUELS.
+        dollars: Price of each unit of the bill, by the names in ENERGY_NAMES.
         areas: The larger region that a price comes from, where the state itself is not surveyed.
         notes: Origin and date of the prices.
     """
@@ -66,7 +66,7 @@ def load_prices(state: str) -> LocalPrices:
         for fuel, area in (("oil_gallon", "oil_area"), ("propane_gallon", "propane_area"), ("gas_therm", "gas_area"))
         if row[area] in _REGIONS
     }
-    dollars = {fuel: float(row[fuel]) for fuel in FUELS if fuel in row} | {"wood_cord": _WOOD_CORD}
+    dollars = {fuel: float(row[fuel]) for fuel in ENERGY_NAMES if fuel in row} | {"wood_cord": _WOOD_CORD}
     return LocalPrices(dollars, areas, notes)
 
 
@@ -74,7 +74,7 @@ def compute_cost(amounts: dict[str, float], dollars: dict[str, float]) -> float:
     """Computes the cost of energy.
 
     Args:
-        amounts (dict[str, float]): Energy used, by the names in FUELS.
+        amounts (dict[str, float]): Energy used, by the names in ENERGY_NAMES.
         dollars (dict[str, float]): Price of one unit of each.
 
     Returns:
@@ -87,15 +87,16 @@ def compute_greenhouse_gases(amounts: dict[str, float], wood_carbon: WoodCarbon 
     """Computes the greenhouse gases from energy used in New England.
 
     Args:
-        amounts (dict[str, float]): Energy used, by the names in FUELS.
+        amounts (dict[str, float]): Energy used, by the names in ENERGY_NAMES.
         wood_carbon (WoodCarbon): How to count the CO2 from wood.
 
     Returns:
         float: Emissions in lb of equivalent CO2.
     """
     total = compute_emissions(EnergySource.ELECTRICITY, 0.0, amounts.get("electricity_kwh", 0.0))
-    for source, (unit, btu) in FUEL_UNITS.items():
-        total += compute_emissions(source, amounts.get(unit, 0.0) * btu, wood_carbon=wood_carbon)
+    for name, fuel in FUELS.items():
+        fuel_btu = amounts.get(name, 0.0) * fuel.btu_per_unit
+        total += compute_emissions(fuel.source, fuel_btu, wood_carbon=wood_carbon)
     return float(total)
 
 
@@ -106,7 +107,7 @@ class SystemYear(NamedTuple):
         name: Name of the system.
         size: Description of the equipment.
         backup_share: Share of the heat that electric baseboards have to deliver.
-        amounts: Energy used, by the names in FUELS, with an average installation.
+        amounts: Energy used, by the names in ENERGY_NAMES, with an average installation.
         good_install: The same with a good installation, at the 75th percentile. None where no spread was measured.
         poor_install: The same with a poor one, at the 25th percentile.
     """

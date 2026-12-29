@@ -27,6 +27,7 @@ from heating.settings import Settings
 from studies import (
     EXAMPLE_DIR,
     calibrate_heat_pump,
+    fit_refrigerant,
     makers,
     validate_boiler,
     validate_ducts,
@@ -100,7 +101,7 @@ def _infer_flow_per_revolution(tests: pd.DataFrame, heat_pump: HeatPump) -> pd.D
 
     evaporating_pressure = pd.Series(refrigerant.compute_saturation_pressure(evaporating_temp_f), index=tests.index)
     pressure_ratio = refrigerant.compute_saturation_pressure(condensing_temp_f) / evaporating_pressure
-    suction_density = refrigerant.compute_exact_density(
+    suction_density = fit_refrigerant.compute_exact_density(
         evaporating_temp_f + refrigerant.SUPERHEAT_F, evaporating_pressure
     )
     refrigerant_flow = outdoor_heat / (
@@ -198,7 +199,12 @@ def draw_operating_map() -> None:
         (10_000, "10,000 Btu/h", _ORANGE),
         (np.inf, "Maximum", _AQUA),
     ):
-        axes.plot(outdoor_temps_f, heat_pump.compute_cop(outdoor_temps_f, load_btu_per_h), color=color, label=label)
+        axes.plot(
+            outdoor_temps_f,
+            heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temps_f).cop,
+            color=color,
+            label=label,
+        )
     axes.set(xlabel="Outdoor temperature, °F", ylabel="COP", ylim=(0, None))
     axes.legend(title="Heat delivered", loc="upper left")
     _save(figure, "map.png")
@@ -250,7 +256,7 @@ def draw_boiler_part_load() -> None:
         unit_tests = tests[(tests["unit"] == unit) & (tests["heat_btu_per_h"] > 0)]
         nominal_heat_btu_per_h = unit_tests.loc[unit_tests["mode"] == "steady", "heat_btu_per_h"].mean()
         boiler = validate_boiler.calibrate_boiler(tests[tests["unit"] == unit], nominal_heat_btu_per_h)
-        efficiency = boiler.run_at_load(heat_fractions * nominal_heat_btu_per_h).efficiency
+        efficiency = boiler.run_at_load(heat_fractions * nominal_heat_btu_per_h).fuel_efficiency
         axes.plot(100 * heat_fractions, 100 * efficiency, color=color, label=label)
         axes.scatter(
             100 * unit_tests["heat_btu_per_h"] / nominal_heat_btu_per_h,
@@ -304,7 +310,7 @@ def draw_boiler_size() -> None:
         (BoilerControl.KEPT_WARM, _BLUE, "Kept warm"),
     ):
         boiler = OilBoiler.from_inspection(nominal_heat_btu_per_h=1.0, combustion_efficiency=0.84, control=control)
-        efficiency = boiler.run_at_load(hours_at_right_size / size_ratios / 8760).efficiency
+        efficiency = boiler.run_at_load(hours_at_right_size / size_ratios / 8760).fuel_efficiency
         axes.plot(size_ratios, 100 * efficiency, color=color, label=label)
     axes.set(
         xlabel="Boiler output divided by the most heat the house needs",

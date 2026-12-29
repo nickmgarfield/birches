@@ -20,7 +20,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from birches.common.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from studies import DATA_DIR
 
 _WINTER_MONTHS = (12, 1, 2, 3)
@@ -53,7 +53,6 @@ _AUXILIARY_ON_KW = 0.5
 _AIR_DENSITY_LB_PER_FT3 = 0.0749
 _AIR_HEAT_BTU_PER_LB_F = 0.2405
 _AIR_SCALE_HEIGHT_FT = 27_560
-_FAHRENHEIT_TO_RANKINE = 459.67
 
 
 def _group_hours(hours: pd.DataFrame) -> pd.DataFrame:
@@ -160,8 +159,8 @@ def _read_nrel_file(path: pathlib.Path) -> tuple[pd.DataFrame, dict] | None:
     air_density_lb_per_ft3 = (
         _AIR_DENSITY_LB_PER_FT3
         * np.exp(-_NREL_ELEVATIONS_FT[site] / _AIR_SCALE_HEIGHT_FT)
-        * (68 + _FAHRENHEIT_TO_RANKINE)
-        / (supply_temp_f + _FAHRENHEIT_TO_RANKINE)
+        * (68 + FAHRENHEIT_TO_RANKINE)
+        / (supply_temp_f + FAHRENHEIT_TO_RANKINE)
     )
     airflow_cfm = _NREL_FAN_COEFFICIENTS[site] * np.cbrt(minutes["fan_pwr_kW"].clip(lower=0))
     air_flow_lb_per_h = 60 * airflow_cfm * air_density_lb_per_ft3

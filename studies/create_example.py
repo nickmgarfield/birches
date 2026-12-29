@@ -18,6 +18,8 @@ import numpy as np
 import pandas as pd
 
 from birches.common.parallel import run_in_parallel
+from birches.common.psychrometrics import compute_saturation_pressure
+from birches.common.units import celsius_to_fahrenheit
 from heating.data import TZ, features, load_weather
 from heating.house import House
 from heating.planner import Fire
@@ -53,14 +55,13 @@ def convert_weather(folder: pathlib.Path) -> pd.DataFrame:
     table = pd.concat([pd.read_csv(folder / f"{year}.csv", usecols=columns, low_memory=False) for year in _YEARS])
     table = table[table["REPORT_TYPE"].str.strip() == "FM-15"]
     temp, dew_point = (_read_scaled(table, name, 0, 9999) / 10 for name in ("TMP", "DEW"))
-    # Vapor pressure by the Magnus formula.
-    ratio = np.exp(17.625 * dew_point / (243.04 + dew_point) - 17.625 * temp / (243.04 + temp))
+    vapor, saturation = (compute_saturation_pressure(celsius_to_fahrenheit(values)) for values in (dew_point, temp))
     cloud = _read_scaled(table, "GF1", 0, 99).fillna(_read_scaled(table, "GA1", 0, 99))
     weather = pd.DataFrame(
         {
             "time": pd.to_datetime(table["DATE"], format="ISO8601").dt.round("h"),
             "temp": temp.round(1),
-            "rhum": (100 * ratio).round(),
+            "rhum": (100 * vapor / saturation).round(),
             "wspd": (_read_scaled(table, "WND", 3, 9999) / 10 * 3.6).round(1),
             "cldc": cloud.clip(upper=8),
         }
@@ -96,8 +97,7 @@ def simulate_meter(settings: Settings) -> pd.Series:
     for start in np.flatnonzero(is_cold & (local["hour"] == _FIRE_HOUR)):
         if random.random() < _FIRE_CHANCE:
             stove_btu_per_h[start : start + 24] += fire
-    has_stove = [zone.heating.has_stove for zone in settings.building.zones]
-    stove = np.outer(has_stove, stove_btu_per_h[: len(index)])
+    stove = np.outer(settings.has_stove, stove_btu_per_h[: len(index)])
     pieces = np.array_split(np.arange(len(index)), 2 * (len(_YEARS) - 1))
     heating_kw = np.concatenate(
         run_in_parallel(_simulate_heating, [(settings, hours, index[piece[0]], stove[:, piece]) for piece in pieces])

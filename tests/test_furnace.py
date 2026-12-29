@@ -6,11 +6,12 @@ import numpy as np
 import pytest
 
 from birches.common.units import BTU_PER_KWH
-from birches.fuel import NATURAL_GAS, PROPANE, compute_dew_point, compute_flue_loss
-from birches.furnace import DuctLocation, DuctSystem, PropaneFurnace
+from birches.fuel import NATURAL_GAS, OIL, PROPANE, compute_dew_point, compute_flue_loss
+from birches.furnace import DuctLocation, DuctSystem, Furnace
+from birches.heater import EnergySource
 from studies import validate_ducts
 
-FURNACE = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)
+FURNACE = Furnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)
 
 
 def test_cold_flue_gas_loses_almost_nothing():
@@ -24,7 +25,7 @@ def test_flue_loss_grows_with_temperature_and_excess_air():
 
 def test_uncondensed_water_accounts_for_the_latent_loss():
     # Dry room air at room temperature leaves only the latent heat of the fuel's own water.
-    latent_loss = NATURAL_GAS.hydrogen / 2 * 18_917 / NATURAL_GAS.heating_value_btu_per_lb_mol
+    latent_loss = NATURAL_GAS.gas.hydrogen / 2 * 18_917 / NATURAL_GAS.gas.heating_value_btu_per_lb_mol
     just_above_dew_point_f = float(compute_dew_point(NATURAL_GAS, 0.0, room_humidity=0.0)) + 0.01
     loss = compute_flue_loss(NATURAL_GAS, just_above_dew_point_f, 0.0, just_above_dew_point_f, room_humidity=0.0)
     assert float(loss) == pytest.approx(latent_loss, rel=1e-3)
@@ -48,16 +49,16 @@ def test_flue_formula_reproduces_field_efficiencies():
 @pytest.mark.parametrize("nominal_heat_btu_per_h", [30_000, 60_000, 100_000])
 def test_furnace_never_gives_negative_results(location, nominal_heat_btu_per_h):
     ducts = DuctSystem.from_house(2_400, location)
-    furnace = PropaneFurnace(nominal_heat_btu_per_h, 0.95, ducts=ducts)
+    furnace = Furnace(nominal_heat_btu_per_h, 0.95, ducts=ducts)
     loads_btu_per_h = np.array([0.0, 5_000.0, 40_000.0])
-    result = furnace.run_at_load(loads_btu_per_h, np.arange(-20.0, 61.0, 10.0)[:, np.newaxis])
+    result = furnace.run_at_load(loads_btu_per_h, outdoor_temp_f=np.arange(-20.0, 61.0, 10.0)[:, np.newaxis])
     assert np.all(np.array(result) >= 0)
     np.testing.assert_allclose(result.heat_btu_per_h + result.unmet_load_btu_per_h - loads_btu_per_h, 0, atol=1e-6)
 
 
 def test_furnace_runs_nonstop_when_its_ducts_lose_everything():
-    furnace = PropaneFurnace(40_000, 0.95, ducts=DuctSystem.from_house(2_000, DuctLocation.ATTIC))
-    result = furnace.run_at_load([0.0, 10_000.0], -10.0)
+    furnace = Furnace(40_000, 0.95, ducts=DuctSystem.from_house(2_000, DuctLocation.ATTIC))
+    result = furnace.run_at_load([0.0, 10_000.0], outdoor_temp_f=-10.0)
     assert furnace.compute_max_heat(-10.0) == 0
     np.testing.assert_array_equal(result.heat_btu_per_h, 0)
     np.testing.assert_array_equal(result.unmet_load_btu_per_h, [0, 10_000])
@@ -65,7 +66,7 @@ def test_furnace_runs_nonstop_when_its_ducts_lose_everything():
 
 
 def test_furnace_energy_balance():
-    point = FURNACE.run_at_load(17_000, 32.0)
+    point = FURNACE.run_at_load(17_000, outdoor_temp_f=32.0)
     assert float(point.fuel_btu_per_h) * (0.95 - FURNACE.installed_loss) + float(
         point.power_kw
     ) * BTU_PER_KWH == pytest.approx(17_000)
@@ -73,19 +74,37 @@ def test_furnace_energy_balance():
 
 def test_ducts_raise_fuel_use():
     ducted = dataclasses.replace(FURNACE, ducts=DuctSystem.from_house(1600.0))
-    assert ducted.run_at_load(17_000, 23.0).fuel_btu_per_h > 1.15 * FURNACE.run_at_load(17_000, 23.0).fuel_btu_per_h
+    assert (
+        ducted.run_at_load(17_000, outdoor_temp_f=23.0).fuel_btu_per_h
+        > 1.15 * FURNACE.run_at_load(17_000, outdoor_temp_f=23.0).fuel_btu_per_h
+    )
     assert ducted.compute_max_heat(23.0) < 0.9 * FURNACE.compute_max_heat(23.0)
 
 
 def test_unmet_load_is_reported():
-    assert float(FURNACE.run_at_load(70_000, 32.0).unmet_load_btu_per_h) == pytest.approx(10_000)
+    assert float(FURNACE.run_at_load(70_000, outdoor_temp_f=32.0).unmet_load_btu_per_h) == pytest.approx(10_000)
 
 
 def test_no_load_uses_no_fuel():
-    point = FURNACE.run_at_load(0.0, 32.0)
-    assert point.fuel_btu_per_h == 0 and point.efficiency == 0
+    point = FURNACE.run_at_load(0.0, outdoor_temp_f=32.0)
+    assert point.fuel_btu_per_h == 0 and np.isnan(point.fuel_efficiency)
 
 
 def test_negative_load_is_rejected():
     with pytest.raises(ValueError, match="negative"):
-        FURNACE.run_at_load(-1.0, 32.0)
+        FURNACE.run_at_load(-1.0, outdoor_temp_f=32.0)
+
+
+def test_furnace_burns_what_it_is_given():
+    gas = Furnace(60_000, 0.95, fuel=NATURAL_GAS)
+    assert (FURNACE.energy_source, gas.energy_source) == (EnergySource.PROPANE, EnergySource.NATURAL_GAS)
+    # The label is all that sets the efficiency.
+    assert (
+        gas.run_at_load(20_000, outdoor_temp_f=25).fuel_btu_per_h
+        == FURNACE.run_at_load(20_000, outdoor_temp_f=25).fuel_btu_per_h
+    )
+
+
+def test_flue_loss_needs_a_gas():
+    with pytest.raises(ValueError, match="flue gas of oil is not modeled"):
+        compute_flue_loss(OIL, 400, 0.05)

@@ -25,6 +25,10 @@ an object is, is called `kind`.
 | `from_` | Class method that creates an object from what the user knows | `WoodStove.from_type`, `Site.from_weather` |
 | `create_`, `load_`, `list_`, `replace_` | Does what it says | `load_field_units` |
 
+**What a method is about comes first, and conditions are keywords**: `heat_pump.run_at_load(12_000, outdoor_temp_f=17)`.
+Loads and temperatures are all bare numbers, so nobody would notice if two of them changed places. All equipment names them
+alike, and `efficiency` always means heat over all energy used at the house.
+
 **Modules live in the package of what they describe**, so that their paths explain them: `birches.heat_pump.cycle`, not
 `birches.cycle`. Each package offers its classes by name, so other code imports `from birches.heat_pump import HeatPump`.
 Constants stay in the module that defines them. What several models share goes in `birches.common`.
@@ -46,6 +50,9 @@ functions of `birches/common/checks.py`, which name the attribute and its value.
 an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
 gives a missing result. Add the bad values to `tests/test_checks.py`.
 
+**The library is annotated**, and `mypy` checks it. An argument that may be one number or many is of type `Numbers`, from
+`birches/common/arrays.py`, and results are NumPy arrays even for a single number.
+
 **Docstrings say how to call the code.** They follow the Google style and give the type of each argument and result:
 `outdoor_temp_f (float | np.ndarray): Outdoor temperature.` They also name the errors that the function raises on purpose.
 Dataclasses list `Attributes:`, whose types are in the code. The main classes have an `Example:`, which
@@ -54,10 +61,23 @@ prose.
 
 ## Commits and issues
 
-GitHub runs `ruff check .`, `ruff format --check .` and all tests on every push, on each version of Python that OCHRE
-supports. It also installs the library alone on the newest version. The steps are in `.github/workflows/checks.yml`.
+GitHub runs `ruff check .`, `ruff format --check .`, `mypy` and all tests on every push, on each version of Python that
+OCHRE supports. It also installs the library alone on the newest version. The steps are in
+`.github/workflows/checks.yml`.
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
+
+## Releases
+
+1. Run `uv version --bump minor`, or `patch` if nothing changes for those who use the library. This edits
+   `pyproject.toml` and `uv.lock`. Merge both into `main`.
+2. On GitHub, publish a release whose new tag is `v` and that version, such as `v0.2.0`.
+
+`.github/workflows/release.yml` then runs all checks, builds the library and uploads it to
+[PyPI](https://pypi.org/project/birches/). It stops if the tag and the version differ. PyPI never accepts the same version
+twice, so a mistake needs a new one.
+
+PyPI shows `README.md` too, where relative links lead nowhere. Its links are therefore whole addresses.
 
 ## Papers
 

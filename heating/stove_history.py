@@ -112,7 +112,7 @@ def simulate_loads(hours: pd.DataFrame, settings: Settings) -> pd.DataFrame:
     winter_of = winters["date"].dt.year - (winters["date"].dt.month < 7)
     periods = [(winter.index[0], winter.index[-1]) for _, winter in winters.groupby(winter_of)]
     heat = pd.concat([heat for heat, _ in house.hold(hours, periods)])
-    has_stove = np.array([zone.heating.has_stove for zone in settings.building.zones])
+    has_stove = settings.has_stove
     loads = {
         name: heat.loc[:, chosen].sum(axis=1) / max(house.ua_btu_per_h_per_f[chosen].sum(), 1e-9)
         for name, chosen in (("stove_load_f", has_stove), ("other_load_f", ~has_stove))
@@ -140,16 +140,15 @@ class MeterModel:
         self.hours = hours
         self._usual_temp_f = settings.comfort.usual
         self._internal_gain = settings.internal_gain_btu_per_h
-        heating = [zone.heating for zone in settings.building.zones]
-        self._stove_units = sum(zone.outdoor_units for zone in heating if zone.has_stove)
-        self._other_units = sum(zone.outdoor_units for zone in heating if not zone.has_stove)
+        self._stove_units = settings.outdoor_units[settings.has_stove].sum()
+        self._other_units = settings.outdoor_units[~settings.has_stove].sum()
         self._is_new_run = (hours.index.to_series().diff() != pd.Timedelta(hours=1)).to_numpy()
 
         # The power of one unit, tabulated because the fit evaluates it many times.
         unit = settings.heat_pumps.create_heater()
         temps_f, heats = np.arange(-40.0, 90.0, 2.5), np.linspace(0, 40_000, 100)
-        limited = np.minimum(heats, unit.compute_max_heat(temps_f, self._usual_temp_f)[:, None])
-        power_kw = unit.run_at_load(limited, temps_f[:, None], self._usual_temp_f).power_kw
+        limited = np.minimum(heats, unit.compute_max_heat(temps_f, room_temp_f=self._usual_temp_f)[:, None])
+        power_kw = unit.run_at_load(limited, outdoor_temp_f=temps_f[:, None], room_temp_f=self._usual_temp_f).power_kw
         self._power_kw = RegularGridInterpolator((temps_f, heats), power_kw)
 
     def predict_kw(self, fit: HouseFit) -> tuple[np.ndarray, np.ndarray]:
@@ -273,7 +272,7 @@ def find_off_periods(hours: pd.DataFrame, off_chance: pd.Series, fit: HouseFit, 
         pd.DataFrame: One row for each period, with its times, the cooling in F and whether a fire is likely.
     """
     house = House(settings)
-    has_stove = [zone.heating.has_stove for zone in settings.building.zones]
+    has_stove = settings.has_stove
     uas = house.ua_btu_per_h_per_f[has_stove]
     # Response per F of load, averaged over the zones with a stove.
     response = np.average(house.heat_response_f[has_stove] * uas[:, None], axis=0, weights=uas)
@@ -303,12 +302,10 @@ def _find_overloads(hours: pd.DataFrame, fit: HouseFit, settings: Settings) -> s
     """Finds zones that would lose more heat in the coldest tenth of the hours than their heat pumps can supply."""
     coldest = hours[hours["temp"] <= hours["temp"].quantile(0.1)]
     unit = settings.heat_pumps.create_heater()
-    most = unit.compute_max_heat(coldest["temp"].to_numpy(), settings.comfort.usual).mean()
+    most = unit.compute_max_heat(coldest["temp"].to_numpy(), room_temp_f=settings.comfort.usual).mean()
     found = []
     for name, has_stove, column in (("stove zone", True, "stove_load_f"), ("other zone", False, "other_load_f")):
-        units = sum(
-            zone.heating.outdoor_units for zone in settings.building.zones if zone.heating.has_stove == has_stove
-        )
+        units = settings.outdoor_units[settings.has_stove == has_stove].sum()
         share = fit.stove_share if has_stove else 1 - fit.stove_share
         load = share * (fit.ua_btu_per_h_per_f * coldest[column].mean() - settings.internal_gain_btu_per_h)
         if units and load > 1.1 * units * most:

@@ -28,25 +28,23 @@ from birches import (
     DuctLocation,
     DuctSystem,
     EnergySource,
-    Heater,
+    Furnace,
     HeaterGroup,
     HeatPump,
     HeatPumpSystemType,
     InstalledHeatPump,
+    InstalledWoodStove,
     OilBoiler,
     OperatingPoint,
-    PropaneFurnace,
     StoveType,
     WoodStove,
+    ZoneHeater,
 )
 from birches.common import records
-from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
-from birches.stove import (
-    CERTIFIED_HOME_FACTOR,
-    CHIMNEY_LOSS_AIR_CLOSED_BTU,
-    CHIMNEY_LOSS_AIR_OPEN_BTU,
-    CONVENTIONAL_HOME_FACTOR,
-)
+from birches.common.checks import check_not_negative
+from birches.common.units import BTU_PER_MMBTU
+from birches.fuel import OIL, PROPANE
+from birches.stove import CHIMNEY_LOSS_AIR_CLOSED_BTU, CHIMNEY_LOSS_AIR_OPEN_BTU
 
 
 def _find_house_dir() -> pathlib.Path:
@@ -60,7 +58,6 @@ def _find_house_dir() -> pathlib.Path:
 HOUSE_DIR = _find_house_dir()
 DEFAULT_PATH = HOUSE_DIR / "house.toml"
 WINTER_MONTHS = (11, 12, 1, 2, 3, 4)
-_BTU_PER_MMBTU = 1e6
 
 
 class System(enum.Enum):
@@ -171,7 +168,7 @@ class Prices:
         Returns:
             float: Cost in dollars.
         """
-        return wood_btu / _BTU_PER_MMBTU / self.wood_mmbtu * self.wood_cord
+        return wood_btu / BTU_PER_MMBTU / self.wood_mmbtu * self.wood_cord
 
     def compute_running_cost(self, source: EnergySource, point: OperatingPoint, month: int) -> np.ndarray:
         """Computes the cost of running a heater.
@@ -186,8 +183,8 @@ class Prices:
         """
         fuel_price_per_btu = {
             EnergySource.ELECTRICITY: 0.0,
-            EnergySource.OIL: self.oil_gallon / BTU_PER_GALLON_OIL,
-            EnergySource.PROPANE: self.propane_gallon / BTU_PER_GALLON_PROPANE,
+            EnergySource.OIL: self.oil_gallon / OIL.btu_per_unit,
+            EnergySource.PROPANE: self.propane_gallon / PROPANE.btu_per_unit,
         }[source]
         return point.power_kw * self.electricity.compute_price(month) + point.fuel_btu_per_h * fuel_price_per_btu
 
@@ -262,9 +259,9 @@ class HeatPumpRatings:
             for heats in (self.max_heat_btu_per_h, self.min_heat_btu_per_h)
         )
         return HeatPump(nominal, min_heat_fraction=min_heat / nominal).calibrate_to_tests(
-            np.tile(self.outdoor_temps_f, 2),
-            [*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
-            [*self.max_cop, *self.min_cop],
+            outdoor_temp_f=np.tile(self.outdoor_temps_f, 2),
+            heat_btu_per_h=[*self.max_heat_btu_per_h, *self.min_heat_btu_per_h],
+            cop=[*self.max_cop, *self.min_cop],
             max_heat_outdoor_temp_f=self.outdoor_temps_f,
             max_heat_btu_per_h=self.max_heat_btu_per_h,
         )
@@ -272,7 +269,7 @@ class HeatPumpRatings:
 
 @dataclasses.dataclass(frozen=True)
 class HeatPumps:
-    """The heat pumps, all of one kind. Their number is an attribute of each zone.
+    """The heat pumps, all of one kind. ZoneHeating holds how many each zone has.
 
     Attributes:
         system_type: How they deliver heat to the rooms.
@@ -328,14 +325,14 @@ class PropaneFurnaceSettings:
     label_efficiency: float
     ducts: DuctSettings | None = None
 
-    def create_heater(self) -> PropaneFurnace:
+    def create_heater(self) -> Furnace:
         """Creates the furnace and its ducts.
 
         Returns:
-            PropaneFurnace: The furnace.
+            Furnace: The furnace.
         """
         ducts = DuctSystem.from_house(**vars(self.ducts)) if self.ducts else None
-        return PropaneFurnace(self.max_heat_btu_per_h, self.label_efficiency, ducts=ducts)
+        return Furnace(self.max_heat_btu_per_h, self.label_efficiency, fuel=PROPANE, ducts=ducts)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -351,7 +348,7 @@ class PropaneBoilerSettings:
         Returns:
             CondensingBoiler: The boiler.
         """
-        return CondensingBoiler(self.max_heat_btu_per_h, self.return_water_temp_f)
+        return CondensingBoiler(self.max_heat_btu_per_h, fuel=PROPANE, return_water_temp_f=self.return_water_temp_f)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -416,15 +413,27 @@ class Stove:
         Returns:
             SteadyFire: Heat given to the room and energy in the wood burned.
         """
-        if self.certification:
-            stove = WoodStove.from_certification(*vars(self.certification).values())
-        else:
-            stove = WoodStove.from_type(self.type)
+        certified = WoodStove.from_certification(*vars(self.certification).values()) if self.certification else None
+        stove = InstalledWoodStove.from_type(self.type, certified)
         wood_lb_per_h = self.pieces * self.lb_per_piece / self.interval_h
-        result = stove.run_at_burn_rate(wood_lb_per_h * (1 - self.moisture), self.moisture)
-        is_certified = self.type in (StoveType.NONCATALYTIC, StoveType.CATALYTIC)
-        home_factor = CERTIFIED_HOME_FACTOR if is_certified else CONVENTIONAL_HOME_FACTOR
-        return SteadyFire(home_factor * float(result.heat_btu_per_h), float(result.fuel_btu_per_h))
+        result = stove.run_at_burn_rate(wood_lb_per_h * (1 - self.moisture), wood_moisture=self.moisture)
+        return SteadyFire(float(result.heat_btu_per_h), float(result.fuel_btu_per_h))
+
+
+@dataclasses.dataclass(frozen=True)
+class ZoneHeating:
+    """Heating equipment that serves one zone only. A boiler or furnace serves the whole house.
+
+    Attributes:
+        outdoor_units: Number of heat pumps.
+        has_stove: Whether the wood stove stands here.
+    """
+
+    outdoor_units: float = 0.0
+    has_stove: bool = False
+
+    def __post_init__(self):
+        check_not_negative(outdoor_units=self.outdoor_units)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -437,8 +446,9 @@ class Settings:
         location: Where the house is.
         comfort: Indoor temperatures that people accept.
         internal_gain_btu_per_h: Heat from people and appliances. Zones share it in proportion to their heat loss.
-        building: The house itself, with the heat pumps and stove in each zone.
+        building: The house itself.
         stove: The wood stove.
+        zone_heating: Heat pumps and stove in each zone, by the name of the zone. Others have neither.
         heat_pumps: The heat pumps, if any.
         oil_boiler: The oil boiler, if any.
         propane_furnace: The propane furnace, if any.
@@ -453,11 +463,17 @@ class Settings:
     internal_gain_btu_per_h: float
     building: Building
     stove: Stove
+    zone_heating: dict[str, ZoneHeating] = dataclasses.field(default_factory=dict)
     heat_pumps: HeatPumps | None = None
     oil_boiler: OilBoilerSettings | None = None
     propane_furnace: PropaneFurnaceSettings | None = None
     propane_boiler: PropaneBoilerSettings | None = None
     month: int = 1
+
+    def __post_init__(self):
+        names = [zone.name for zone in self.building.zones]
+        if extra := set(self.zone_heating) - set(names):
+            raise ValueError(f"zone_heating names {', '.join(sorted(extra))}, but the zones are {', '.join(names)}.")
 
     @classmethod
     def load(cls, path: pathlib.Path | str | None = None, month: int = 1) -> "Settings":
@@ -478,12 +494,25 @@ class Settings:
         """What one more kWh costs this month, in dollars."""
         return self.prices.electricity.compute_price(self.month)
 
-    def create_heaters(self) -> list[tuple[Heater, list[int]]]:
+    @property
+    def outdoor_units(self) -> np.ndarray:
+        """Number of heat pumps in each zone, in the order of the zones."""
+        return np.array([self._get_zone_heating(zone.name).outdoor_units for zone in self.building.zones])
+
+    @property
+    def has_stove(self) -> np.ndarray:
+        """Whether the wood stove stands in each zone, in the order of the zones."""
+        return np.array([self._get_zone_heating(zone.name).has_stove for zone in self.building.zones])
+
+    def _get_zone_heating(self, name: str) -> ZoneHeating:
+        return self.zone_heating.get(name, ZoneHeating())
+
+    def create_heaters(self) -> list[ZoneHeater]:
         """Creates the equipment that heats the house.
 
         Returns:
-            list[tuple[Heater, list[int]]]: Each heater with the indices of the zones that it heats. Every zone has its
-            own heat pumps, whereas a boiler or furnace heats them all.
+            list[ZoneHeater]: Each heater with the zones that it heats. Every zone has its own heat pumps, whereas a
+            boiler or furnace heats them all.
 
         Raises:
             ValueError: The settings lack the table of the chosen system, or a zone has no heat pump.
@@ -493,8 +522,9 @@ class Settings:
             raise ValueError(f"The settings do not describe the {self.system.value}.")
         heater = equipment.create_heater()
         if self.system is not System.HEAT_PUMPS:
-            return [(heater, list(range(len(self.building.zones))))]
-        for zone in self.building.zones:
-            if not zone.heating.outdoor_units:
-                raise ValueError(f"The {zone.name} has no heat pump. Set outdoor_units.")
-        return [(HeaterGroup(heater, zone.heating.outdoor_units), [i]) for i, zone in enumerate(self.building.zones)]
+            return [ZoneHeater(heater, list(range(len(self.building.zones))))]
+        for zone, count in zip(self.building.zones, self.outdoor_units, strict=True):
+            if not count:
+                raise ValueError(f"The {zone.name} has no heat pump. Set outdoor_units for it under zone_heating.")
+        groups = [HeaterGroup(heater, float(count)) for count in self.outdoor_units]
+        return [ZoneHeater(group, [index]) for index, group in enumerate(groups)]

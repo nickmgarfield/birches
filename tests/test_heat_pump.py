@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from birches.common.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import HeatPump, cycle, refrigerant
 from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
-from studies import calibrate_heat_pump, validate_heat_pump
+from studies import calibrate_heat_pump, fit_refrigerant, validate_heat_pump
 
 HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000)
 FROST_FREE_HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000, has_frost_losses=False)
@@ -60,8 +60,7 @@ def test_lab_tests_are_complete_and_plausible():
 
 
 def test_refrigerant_polynomials_match_coolprop():
-    pytest.importorskip("CoolProp")
-    exact = refrigerant.compute_exact_properties()
+    exact = fit_refrigerant.compute_exact_properties()
     evaporating_temps_f, condensing_temps_f = exact.evaporating_temps_f, exact.condensing_temps_f
     # Only enthalpy differences have physical meaning.
     reference_enthalpy = refrigerant.compute_liquid_enthalpy(86.0)
@@ -87,7 +86,14 @@ def test_refrigerant_polynomials_match_coolprop():
 
 def test_solution_satisfies_the_cycle_equations():
     heat_fraction, outdoor_temp_f, room_temp_f, air_capacity_rate = 0.5, 14.0, 70.0, 0.028
-    result = cycle.solve_cycle(GENERIC_CONSTANTS, heat_fraction, outdoor_temp_f, room_temp_f, 1.0, air_capacity_rate)
+    result = cycle.solve_cycle(
+        GENERIC_CONSTANTS,
+        heat_fraction=heat_fraction,
+        outdoor_temp_f=outdoor_temp_f,
+        room_temp_f=room_temp_f,
+        airflow_fraction=1.0,
+        air_capacity_rate=air_capacity_rate,
+    )
     work = result.power_fraction - GENERIC_CONSTANTS.standby_power
 
     # Repeat the calculation by hand, starting from the solution.
@@ -115,7 +121,14 @@ def test_solver_converges_for_unusual_units_and_weather():
         variation = 2 * GENERIC_LOG_SPREAD * random.normal(size=6)
         constants = cycle.HeatPumpConstants(*np.exp(np.log(GENERIC_CONSTANTS) + variation))
         varied_weather, fixed_weather = (
-            cycle.solve_cycle(constants, heat_fractions, temp_f, 70.0, 1.0, TYPICAL_AIR_CAPACITY_RATE)
+            cycle.solve_cycle(
+                constants,
+                heat_fraction=heat_fractions,
+                outdoor_temp_f=temp_f,
+                room_temp_f=70.0,
+                airflow_fraction=1.0,
+                air_capacity_rate=TYPICAL_AIR_CAPACITY_RATE,
+            )
             for temp_f in (outdoor_temps_f, -4.0)
         )
         assert np.all(np.isfinite(varied_weather.power_fraction))
@@ -128,22 +141,26 @@ def test_solver_converges_for_unusual_units_and_weather():
 @pytest.mark.parametrize("load_btu_per_h", [2_700, 6_800, np.inf])
 def test_cop_stays_below_the_carnot_limit(load_btu_per_h):
     outdoor_temps_f = np.linspace(-13, 59, 81)
-    carnot_cop = (70 + 459.67) / (70 - outdoor_temps_f)
-    assert np.all(FROST_FREE_HEAT_PUMP.compute_cop(outdoor_temps_f, load_btu_per_h) < carnot_cop)
+    carnot_cop = (70 + FAHRENHEIT_TO_RANKINE) / (70 - outdoor_temps_f)
+    assert np.all(FROST_FREE_HEAT_PUMP.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temps_f).cop < carnot_cop)
 
 
 @pytest.mark.parametrize("load_btu_per_h", [2_700, 6_800])
 def test_cop_rises_with_outdoor_temperature(load_btu_per_h):
     outdoor_temps_f = np.linspace(-13, 59, 81)
-    assert np.all(np.diff(FROST_FREE_HEAT_PUMP.compute_cop(outdoor_temps_f, load_btu_per_h)) > 0)
+    assert np.all(np.diff(FROST_FREE_HEAT_PUMP.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temps_f).cop) > 0)
 
 
 def test_cop_improves_with_cooler_room_more_airflow_and_part_load():
-    assert HEAT_PUMP.compute_cop(23, 7_000, room_temp_f=64) > HEAT_PUMP.compute_cop(23, 7_000, room_temp_f=73)
-    assert HEAT_PUMP.compute_cop(23, 10_000, airflow_fraction=1.0) > HEAT_PUMP.compute_cop(
-        23, 10_000, airflow_fraction=0.5
+    assert (
+        HEAT_PUMP.run_at_load(7_000, outdoor_temp_f=23, room_temp_f=64).cop
+        > HEAT_PUMP.run_at_load(7_000, outdoor_temp_f=23, room_temp_f=73).cop
     )
-    assert HEAT_PUMP.compute_cop(32, load_btu_per_h=10_000) > HEAT_PUMP.compute_cop(32)
+    assert (
+        HEAT_PUMP.run_at_load(10_000, outdoor_temp_f=23, airflow_fraction=1.0).cop
+        > HEAT_PUMP.run_at_load(10_000, outdoor_temp_f=23, airflow_fraction=0.5).cop
+    )
+    assert HEAT_PUMP.run_at_load(10_000, outdoor_temp_f=32).cop > HEAT_PUMP.run_at_load(np.inf, outdoor_temp_f=32).cop
 
 
 def test_calibration_recovers_a_known_unit():
@@ -152,11 +169,18 @@ def test_calibration_recovers_a_known_unit():
     outdoor_temps_f = np.array([47, 47, 17, 17, -4])
     heats_btu_per_h = np.array([20_000, 6_000, 13_000, 6_800, 10_000])
     calibrated = HEAT_PUMP.calibrate_to_tests(
-        outdoor_temps_f, heats_btu_per_h, true_unit.compute_steady_cop(heats_btu_per_h, outdoor_temps_f)
+        outdoor_temp_f=outdoor_temps_f,
+        heat_btu_per_h=heats_btu_per_h,
+        cop=true_unit.compute_steady_cop(heats_btu_per_h, outdoor_temp_f=outdoor_temps_f),
     )
 
     def compute_error(heat_pump):
-        return abs(np.log(heat_pump.compute_steady_cop(8_500, 10) / true_unit.compute_steady_cop(8_500, 10)))
+        return abs(
+            np.log(
+                heat_pump.compute_steady_cop(8_500, outdoor_temp_f=10)
+                / true_unit.compute_steady_cop(8_500, outdoor_temp_f=10)
+            )
+        )
 
     assert compute_error(calibrated) < 0.03 < compute_error(HEAT_PUMP)
 
@@ -164,9 +188,13 @@ def test_calibration_recovers_a_known_unit():
 def test_speed_and_heat_are_consistent():
     outdoor_temps_f = np.array([-4.0, 17.0, 47.0])
     speeds = [0.4, 0.9, 1.0]
-    result = HEAT_PUMP.run_at_speed(speeds, outdoor_temps_f)
-    assert HEAT_PUMP.compute_required_speed(result.heat_btu_per_h, outdoor_temps_f) == pytest.approx(speeds, rel=1e-3)
-    assert result.cop == pytest.approx(HEAT_PUMP.compute_steady_cop(result.heat_btu_per_h, outdoor_temps_f), rel=1e-6)
+    result = HEAT_PUMP.run_at_speed(speeds, outdoor_temp_f=outdoor_temps_f)
+    assert HEAT_PUMP.compute_required_speed(result.heat_btu_per_h, outdoor_temp_f=outdoor_temps_f) == pytest.approx(
+        speeds, rel=1e-3
+    )
+    assert result.cop == pytest.approx(
+        HEAT_PUMP.compute_steady_cop(result.heat_btu_per_h, outdoor_temp_f=outdoor_temps_f), rel=1e-6
+    )
 
 
 def test_max_heat_equals_nominal_heat_at_the_nominal_temperature():
@@ -197,20 +225,25 @@ def test_idle_unit_draws_its_idle_power():
 
 def test_power_rises_smoothly_from_idle_to_continuous_running():
     min_heat_btu_per_h = HEAT_PUMP.min_heat_fraction * HEAT_PUMP.nominal_heat_btu_per_h
-    power_kw = HEAT_PUMP.run_at_load(np.linspace(0, 1.2, 200) * min_heat_btu_per_h, 32).power_kw
+    power_kw = HEAT_PUMP.run_at_load(np.linspace(0, 1.2, 200) * min_heat_btu_per_h, outdoor_temp_f=32).power_kw
     assert np.all(np.diff(power_kw) > 0) and np.diff(power_kw).max() < 0.01
     without_idle = dataclasses.replace(HEAT_PUMP, idle_power_kw=0.0)
     # The measured cycling loss covers the idle draw except at the smallest loads.
-    assert without_idle.compute_cop(32, 0.6 * min_heat_btu_per_h) == HEAT_PUMP.compute_cop(32, 0.6 * min_heat_btu_per_h)
-    assert without_idle.compute_cop(32, 0.05 * min_heat_btu_per_h) > HEAT_PUMP.compute_cop(
-        32, 0.05 * min_heat_btu_per_h
+    assert (
+        without_idle.run_at_load(0.6 * min_heat_btu_per_h, outdoor_temp_f=32).cop
+        == HEAT_PUMP.run_at_load(0.6 * min_heat_btu_per_h, outdoor_temp_f=32).cop
+    )
+    assert (
+        without_idle.run_at_load(0.05 * min_heat_btu_per_h, outdoor_temp_f=32).cop
+        > HEAT_PUMP.run_at_load(0.05 * min_heat_btu_per_h, outdoor_temp_f=32).cop
     )
 
 
 def test_cycling_lowers_cop():
     min_heat_btu_per_h = HEAT_PUMP.min_heat_fraction * HEAT_PUMP.nominal_heat_btu_per_h
-    assert HEAT_PUMP.compute_cop(32, load_btu_per_h=1_000) < HEAT_PUMP.compute_cop(
-        32, load_btu_per_h=min_heat_btu_per_h
+    assert (
+        HEAT_PUMP.run_at_load(1_000, outdoor_temp_f=32).cop
+        < HEAT_PUMP.run_at_load(min_heat_btu_per_h, outdoor_temp_f=32).cop
     )
 
 

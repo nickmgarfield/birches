@@ -1,6 +1,7 @@
 """Tests that the models work as an installed library, where only the model folder and its dependencies exist."""
 
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -22,9 +23,9 @@ def _run_without(modules: list[str], program: str) -> str:
 
 
 def test_equipment_needs_only_numpy_and_scipy():
-    program = "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, 17).power_kw)"
+    program = "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17).power_kw)"
     power_kw = float(_run_without(["ochre", "pandas", "pvlib", "pyarrow", "threadpoolctl", "sklearn"], program))
-    assert power_kw == float(birches.HeatPump(24_000).run_at_load(12_000, 17).power_kw)
+    assert power_kw == float(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17).power_kw)
 
 
 def test_missing_simulator_is_explained():
@@ -54,3 +55,12 @@ def test_every_public_name_can_be_used(package):
 def test_unknown_names_are_rejected():
     with pytest.raises(AttributeError, match="Boilr"):
         birches.Boilr  # noqa: B018
+
+
+def test_readme_works_on_pypi():
+    # PyPI shows the README, where a relative link leads nowhere.
+    root = "https://github.com/nickmgarfield/birches/blob/main/"
+    links = re.findall(r"\]\(([^)]+)\)", (_REPO_DIR / "README.md").read_text())
+    assert all(link.startswith("https://") for link in links)
+    paths = [link.removeprefix(root) for link in links if link.startswith(root)]
+    assert paths and all((_REPO_DIR / path).exists() for path in paths)

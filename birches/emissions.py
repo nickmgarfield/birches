@@ -15,11 +15,11 @@ from typing import NamedTuple
 
 import numpy as np
 
+from birches.common.arrays import Numbers
 from birches.common.checks import check_not_negative
-from birches.common.units import LB_PER_KG
+from birches.common.units import BTU_PER_MMBTU, LB_PER_KG
 from birches.heater import EnergySource
 
-_BTU_PER_MMBTU = 1e6
 _G_PER_KG = 1000
 
 # Warming by a gas over 100 years, relative to the same mass of CO2. From the Fifth Assessment Report of the IPCC, as
@@ -106,8 +106,8 @@ def compute_wood_carbon_share(wood_carbon: WoodCarbon, regrowth_years: float = T
 
 def compute_emissions(
     energy_source: EnergySource,
-    fuel_btu,
-    electricity_kwh=0.0,
+    fuel_btu: Numbers,
+    electricity_kwh: Numbers = 0.0,
     *,
     grid_lb_per_kwh: float = NEW_ENGLAND_GRID_LB_PER_KWH,
     wood_carbon: WoodCarbon = WoodCarbon.REGROWTH,
@@ -149,4 +149,4 @@ def compute_emissions(
     carbon_share = compute_wood_carbon_share(wood_carbon, regrowth_years) if is_wood else 1.0
     other_gases_kg = (gases.methane_g * _METHANE_WARMING + gases.nitrous_oxide_g * _NITROUS_OXIDE_WARMING) / _G_PER_KG
     lb_per_mmbtu = (gases.carbon_dioxide_kg * carbon_share + other_gases_kg) * LB_PER_KG
-    return fuel_btu / _BTU_PER_MMBTU * lb_per_mmbtu + from_electricity
+    return fuel_btu / BTU_PER_MMBTU * lb_per_mmbtu + from_electricity

@@ -11,16 +11,16 @@ from birches import (
     DuctSystem,
     ElectricHeater,
     EnergySource,
+    Furnace,
     HeaterGroup,
     HeatPump,
     InstalledHeatPump,
     OilBoiler,
-    PropaneFurnace,
     WoodStove,
     compute_emissions,
 )
 from birches.common import checks, records
-from birches.fuel import Fuel
+from birches.fuel import OIL, Fuel, GasComposition
 from birches.house import (
     AtticConstruction,
     Building,
@@ -31,7 +31,6 @@ from birches.house import (
     UnlistedWindows,
     WallConstruction,
     Zone,
-    ZoneHeating,
 )
 
 HEAT_PUMP = HeatPump(20_000)
@@ -64,8 +63,8 @@ BURN_RUNS = {
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "jacket_loss": 0.99}),
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "idle_loss_fraction": 1}),
         (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "return_water_temp_f": 400}),
-        (PropaneFurnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 95}),
-        (PropaneFurnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 0.95, "fan_power_kw_per_cfm": -1}),
+        (Furnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 95}),
+        (Furnace, {"nominal_heat_btu_per_h": 60_000, "rated_efficiency": 0.95, "fan_power_kw_per_cfm": -1}),
         (
             WoodStove,
             dict(zip(("flue_leak_lb_per_h", "flue_gas_lb_per_lb"), (-1, -2), strict=True))
@@ -83,7 +82,9 @@ BURN_RUNS = {
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "bare_duct_r": 0}),
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "insulation_effectiveness": 2}),
         (DuctSystem.from_house, {"floor_area_ft2": -1600}),
-        (Fuel, {"source": EnergySource.PROPANE, "carbon": -3, "hydrogen": 8, "heating_value_btu_per_lb_mol": 954_100}),
+        (Fuel, {"source": EnergySource.OIL, "unit": "gallon", "btu_per_unit": -1}),
+        (GasComposition, {"carbon": -3, "hydrogen": 8, "heating_value_btu_per_lb_mol": 954_100}),
+        (CondensingBoiler, {"nominal_heat_btu_per_h": 60_000, "fuel": OIL}),
         (Zone, {"name": "a", "width_ft": -10, "length_ft": 5}),
         (Zone, {"name": "a", "width_ft": 20, "length_ft": 30, "shared_wall_ft": 101}),
         (Zone, {"name": "a", "stories": 0}),
@@ -95,7 +96,6 @@ BURN_RUNS = {
         (Opening, {"kind": OpeningType.WINDOW, "width_ft": -3, "height_ft": 4}),
         (Opening, {"kind": OpeningType.WINDOW, "width_ft": 3, "height_ft": 4, "count": 0}),
         (UnlistedWindows, {"window_share": 12}),
-        (ZoneHeating, {"outdoor_units": -1}),
         (Building, {"zones": (), "sealed_leak_share": 1.5}),
         (Building, {"zones": (), "air_changes_at_50_pa": -1}),
         (Building, {"zones": (), "year_built": 19}),
@@ -134,7 +134,7 @@ def test_missing_speed_gives_a_missing_result():
 
 
 def test_max_heat_stops_at_the_limit_of_the_model():
-    heat_pump = HEAT_PUMP.calibrate_max_heat([47], [58_000])
+    heat_pump = HEAT_PUMP.calibrate_max_heat(outdoor_temp_f=[47], max_heat_btu_per_h=[58_000])
     assert heat_pump.compute_max_heat([47, 70]) == pytest.approx([58_000, 60_000], rel=1e-4)
 
 
@@ -184,7 +184,9 @@ def test_one_call_calibrates_constants_and_max_heat():
 
 def test_wrong_order_of_calibrations_is_reported():
     with pytest.warns(CalibrationWarning, match="before its constants"):
-        HEAT_PUMP.calibrate_max_heat([47, 5], [20_000, 14_000]).calibrate_to_tests(**RATINGS)
+        HEAT_PUMP.calibrate_max_heat(outdoor_temp_f=[47, 5], max_heat_btu_per_h=[20_000, 14_000]).calibrate_to_tests(
+            **RATINGS
+        )
 
 
 @pytest.mark.parametrize(
@@ -199,7 +201,7 @@ def test_wrong_order_of_calibrations_is_reported():
 )
 def test_unsuitable_boiler_tests_are_rejected(heat_btu_per_h, fuel_btu_per_h, message):
     with pytest.raises(ValueError, match=message):
-        OilBoiler(100_000).calibrate_to_tests(heat_btu_per_h, fuel_btu_per_h)
+        OilBoiler(100_000).calibrate_to_tests(heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=fuel_btu_per_h)
 
 
 @pytest.mark.parametrize(
@@ -210,14 +212,18 @@ def test_unsuitable_boiler_tests_are_rejected(heat_btu_per_h, fuel_btu_per_h, me
 def test_boiler_calibration_does_not_depend_on_the_start(start):
     true = OilBoiler(105_000, steady_efficiency=0.8, idle_loss_fraction=0.01)
     heat_btu_per_h = [0, 30_000, 105_000]  # The burner gives 5% more than its nominal heat.
-    fitted = start.calibrate_to_tests(heat_btu_per_h, true.run_at_load(heat_btu_per_h).fuel_btu_per_h)
+    fitted = start.calibrate_to_tests(
+        heat_btu_per_h=heat_btu_per_h, fuel_btu_per_h=true.run_at_load(heat_btu_per_h).fuel_btu_per_h
+    )
     assert fitted.steady_efficiency == pytest.approx(0.8, abs=2e-3)
     assert fitted.hot_water_load_btu_per_h == start.hot_water_load_btu_per_h
 
 
 def test_poor_boiler_fit_is_reported():
     with pytest.warns(CalibrationWarning, match="test 2"):
-        OilBoiler(100_000).calibrate_to_tests([0, 20_000, 60_000, 100_000], [1_500, 260_000, 75_000, 125_000])
+        OilBoiler(100_000).calibrate_to_tests(
+            heat_btu_per_h=[0, 20_000, 60_000, 100_000], fuel_btu_per_h=[1_500, 260_000, 75_000, 125_000]
+        )
 
 
 @pytest.mark.parametrize(

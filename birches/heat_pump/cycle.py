@@ -7,6 +7,7 @@ Everything is expressed per unit of nominal heat, which is the unit's maximum ou
 covers every size of unit. docs/heat-pump-model.md derives the equations and gives the evidence for them.
 """
 
+from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
@@ -61,17 +62,23 @@ class CycleResult(NamedTuple):
 
 
 def solve_cycle(
-    constants: HeatPumpConstants, heat_fraction, outdoor_temp_f, room_temp_f, airflow_fraction, air_capacity_rate
+    constants: HeatPumpConstants,
+    *,
+    heat_fraction: np.ndarray,
+    outdoor_temp_f: np.ndarray,
+    room_temp_f: np.ndarray,
+    airflow_fraction: np.ndarray,
+    air_capacity_rate: np.ndarray,
 ) -> CycleResult:
     """Finds the electricity and displacement needed to deliver heat.
 
     Args:
         constants (HeatPumpConstants): Constants of the heat pump.
-        heat_fraction (float | np.ndarray): Heat to deliver, as a fraction of nominal heat.
-        outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
-        room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
-        airflow_fraction (float | np.ndarray | None): Indoor airflow, as a fraction of full airflow.
-        air_capacity_rate (float | np.ndarray): Mass flow times specific heat of the indoor air, per unit of nominal
+        heat_fraction (np.ndarray): Heat to deliver, as a fraction of nominal heat.
+        outdoor_temp_f (np.ndarray): Outdoor air temperature.
+        room_temp_f (np.ndarray): Temperature of the air entering the indoor unit.
+        airflow_fraction (np.ndarray): Indoor airflow, as a fraction of full airflow.
+        air_capacity_rate (np.ndarray): Mass flow times specific heat of the indoor air, per unit of nominal
             heat, per F.
 
     Returns:
@@ -84,7 +91,7 @@ def solve_cycle(
     effectiveness = 1 - np.exp(-conductance / air_capacity_rate)
     ideal_condensing_temp_f = room_temp_f + heat_fraction / (effectiveness * air_capacity_rate)
 
-    def run_compressor(assumed_work):
+    def run_compressor(assumed_work: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Returns the work and displacement needed if work were as assumed."""
         outdoor_heat = np.maximum(heat_fraction - assumed_work, _MIN_OUTDOOR_HEAT_SHARE * heat_fraction)
         evaporating_temp_f = np.clip(
@@ -120,7 +127,9 @@ def solve_cycle(
     return CycleResult(power_fraction=compressor_work + constants.standby_power, displacement=displacement)
 
 
-def _solve_compressor_work(run_compressor, shape):
+def _solve_compressor_work(
+    run_compressor: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]], shape: tuple[int, ...]
+) -> tuple[np.ndarray, np.ndarray]:
     """Finds the compressor work that is consistent with itself.
 
     The work depends on the evaporating temperature, which depends on the heat drawn from outdoors, which depends on the

@@ -12,7 +12,7 @@ from heating.costs import build_cost_tables
 from heating.house import House
 from heating.planner import Fire, Planner, compute_wood_heat_price, find_breakeven_temp
 from heating.sensitivity import evaluate
-from heating.settings import DEFAULT_PATH, Settings, System
+from heating.settings import DEFAULT_PATH, Settings, System, ZoneHeating
 
 
 @pytest.fixture(scope="module")
@@ -55,9 +55,15 @@ def test_mistakes_in_the_settings_are_explained():
 def test_missing_equipment_is_explained(settings):
     with pytest.raises(ValueError, match="oil boiler"):
         change(settings, system=System.OIL_BOILER, oil_boiler=None).create_heaters()
-    unheated = settings.building.replace_zones(lambda zone: change(zone, heating__outdoor_units=0))
-    with pytest.raises(ValueError, match="no heat pump"):
-        change(settings, building=unheated).create_heaters()
+    with pytest.raises(ValueError, match="addition has no heat pump"):
+        change(settings, zone_heating={"main house": ZoneHeating(outdoor_units=2)}).create_heaters()
+
+
+def test_heating_of_zones_that_do_not_exist_is_refused(settings):
+    with pytest.raises(ValueError, match="names attic, but the zones are main house, addition"):
+        change(settings, zone_heating={"attic": ZoneHeating(outdoor_units=1)})
+    with pytest.raises(ValueError, match="outdoor_units"):
+        ZoneHeating(outdoor_units=-1)
 
 
 def test_every_system_can_heat_the_house(any_system):
@@ -91,7 +97,7 @@ def test_cost_table_matches_the_heat_pump_model(settings):
     heat, temps_f = np.array([17_000.0, 31_000.0]), np.array([25.0, 5.0])
     table, _ = build_cost_tables(settings, temps_f)[0]
     heater, _ = settings.create_heaters()[0]
-    power_kw = heater.run_at_load(heat, temps_f, settings.comfort.usual).power_kw
+    power_kw = heater.run_at_load(heat, outdoor_temp_f=temps_f, room_temp_f=settings.comfort.usual).power_kw
     assert table.interpolate("energy_btu_per_h", heat) == pytest.approx(power_kw * BTU_PER_KWH, rel=0.01)
     assert table.interpolate("cost", heat) == pytest.approx(power_kw * settings.electricity_price, rel=0.01)
 

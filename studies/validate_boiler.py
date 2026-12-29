@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from birches.boiler import BoilerControl, OilBoiler
-from birches.fuel import BTU_PER_GALLON_OIL
+from birches.fuel import OIL
 from studies import load_table
 from studies.validate_heat_pump import format_error_table
 
@@ -55,7 +55,9 @@ def calibrate_boiler(tests: pd.DataFrame, nominal_heat_btu_per_h: float) -> OilB
     Returns:
         OilBoiler: The calibrated boiler.
     """
-    return OilBoiler(nominal_heat_btu_per_h).calibrate_to_tests(tests["heat_btu_per_h"], tests["fuel_btu_per_h"])
+    return OilBoiler(nominal_heat_btu_per_h).calibrate_to_tests(
+        heat_btu_per_h=tests["heat_btu_per_h"], fuel_btu_per_h=tests["fuel_btu_per_h"]
+    )
 
 
 def _compute_fuel_errors(boiler: OilBoiler, tests: pd.DataFrame) -> np.ndarray:
@@ -264,9 +266,9 @@ def compare_example_house(units: pd.DataFrame, size_ratio: float = 3) -> pd.Data
     rows = {"label": 0.84}
     for control in BoilerControl:
         boiler = OilBoiler.from_inspection(nominal_heat_btu_per_h, combustion_efficiency=0.84, control=control)
-        rows[control.value] = float(boiler.run_at_load(average_load_btu_per_h).efficiency)
+        rows[control.value] = float(boiler.run_at_load(average_load_btu_per_h).fuel_efficiency)
     example = pd.DataFrame({"efficiency": rows})
-    example["gallons"] = average_load_btu_per_h * 8760 / example["efficiency"] / BTU_PER_GALLON_OIL
+    example["gallons"] = average_load_btu_per_h * 8760 / example["efficiency"] / OIL.btu_per_unit
     return example
 
 

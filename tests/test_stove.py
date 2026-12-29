@@ -5,8 +5,8 @@ import dataclasses
 import numpy as np
 import pytest
 
-from birches import stove
-from birches.stove import StoveType, WoodStove
+from birches import EnergySource, stove
+from birches.stove import InstalledWoodStove, StoveType, WoodStove
 from studies import validate_stove
 
 NONCATALYTIC = WoodStove.from_type(StoveType.NONCATALYTIC)
@@ -38,7 +38,9 @@ def test_faster_burning_is_cleaner_but_heats_the_flue():
 
 
 def test_wet_wood_is_less_efficient():
-    dry, wet = (float(NONCATALYTIC.run_at_burn_rate(3.0, moisture).efficiency) for moisture in (0.15, 0.35))
+    dry, wet = (
+        float(NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=moisture).efficiency) for moisture in (0.15, 0.35)
+    )
     assert wet < dry
 
 
@@ -64,7 +66,7 @@ def test_zero_burn_rate_is_rejected():
 @pytest.mark.parametrize("moisture", [-0.1, 1.0])
 def test_invalid_moisture_is_rejected(moisture):
     with pytest.raises(ValueError):
-        NONCATALYTIC.run_at_burn_rate(1.0, moisture)
+        NONCATALYTIC.run_at_burn_rate(1.0, wood_moisture=moisture)
 
 
 def test_reported_losses_add_up_to_reported_efficiency(tests):
@@ -130,3 +132,28 @@ def test_reported_heat_matches_wood_burned():
     runs = validate_stove.load_certification_tests()
     fuel_btu_per_h = runs["burn_rate_lb_per_h"] * stove.WOOD_HEATING_VALUE_BTU_PER_LB
     np.testing.assert_allclose(fuel_btu_per_h * runs["efficiency"], runs["heat_btu_per_h"], rtol=0.06)
+
+
+@pytest.mark.parametrize("stove_type", StoveType)
+def test_stoves_do_worse_at_home(stove_type):
+    laboratory = WoodStove.from_type(stove_type)
+    home = InstalledWoodStove.from_type(stove_type)
+    in_laboratory, at_home = laboratory.run_at_burn_rate(3.0), home.run_at_burn_rate(3.0)
+    assert at_home.efficiency == pytest.approx(home.home_factor * in_laboratory.efficiency)
+    assert at_home.fuel_btu_per_h == in_laboratory.fuel_btu_per_h
+    assert home.energy_source is EnergySource.WOOD
+    # The factor belongs to the type, and the stove may be a particular one.
+    assert InstalledWoodStove.from_type(StoveType.CATALYTIC, laboratory) == InstalledWoodStove(laboratory, 0.91)
+
+
+def test_moisture_and_room_temperature_may_be_arrays():
+    moistures, room_temps_f = [0.15, 0.35], [60.0, 80.0]
+    together = NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=moistures, room_temp_f=room_temps_f)
+    alone = [
+        NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=moisture, room_temp_f=temp_f)
+        for moisture, temp_f in zip(moistures, room_temps_f, strict=True)
+    ]
+    np.testing.assert_allclose(np.array(together), np.array(alone).T)
+    assert all(type(value) is np.ndarray for value in alone[0])
+    with pytest.raises(ValueError, match="moisture of 90% has no heat to spare"):
+        NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=[0.2, 0.9])

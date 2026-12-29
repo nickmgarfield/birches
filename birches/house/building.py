@@ -6,7 +6,7 @@ fill the gaps without touching what is known, and birches.house simulates the co
 
     Building
       Zone
-        WallConstruction AtticConstruction FoundationConstruction ZoneHeating Opening, any number UnlistedWindows
+        WallConstruction AtticConstruction FoundationConstruction Opening, any number UnlistedWindows
 
 Typical usage example:
 
@@ -29,6 +29,7 @@ import tomli_w
 
 from birches.common import records
 from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.units import CFM_PER_M3_PER_S, M2_PER_FT2, M_PER_FT
 
 # Thickness of a floor between two stories. Its edge also loses heat.
 _FLOOR_THICKNESS_FT = 1.0
@@ -36,8 +37,20 @@ _FLOOR_THICKNESS_FT = 1.0
 # Years that a house may have been built in. Others are typing errors.
 _EARLIEST_YEAR, _LATEST_YEAR = 1600, 2100
 
-_FT_PER_M = 3.28084
-_CFM_PER_M3_PER_S = 2118.88
+# Regression of the logarithm of normalized leakage in 134,000 homes (LBNL-5967E, https://doi.org/10.2172/1163524). The
+# age effects belong to houses built since the year given, in a cold and humid climate.
+_AGE_LEAKAGE_EFFECTS = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
+_AREA_LEAKAGE_EFFECT_PER_M2 = -0.00208
+_HEIGHT_LEAKAGE_EFFECT_PER_M = 0.0638
+# Normalized leakage is 1,000 times the leakage area over the floor area, times the height over that of one story raised
+# to this power.
+_NORMALIZED_STORY_M = 2.5
+_NORMALIZED_HEIGHT_EXPONENT = 0.3
+# The leakage area is that of a hole with the same flow at the lower pressure. Flow grows with pressure to this power.
+_LEAK_AREA_PRESSURE_PA = 4
+_BLOWER_DOOR_PRESSURE_PA = 50
+_LEAK_FLOW_EXPONENT = 0.65
+_AIR_DENSITY_KG_PER_M3 = 1.2
 
 
 class Side(enum.Enum):
@@ -102,7 +115,7 @@ class WallConstruction:
     stud_depth_in: float | None = None
     foam_board_r: float = 0.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(cavity_r=self.cavity_r, foam_board_r=self.foam_board_r)
         check_positive(stud_depth_in=self.stud_depth_in)
 
@@ -117,7 +130,7 @@ class AtticConstruction:
 
     insulation_r: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(insulation_r=self.insulation_r)
 
 
@@ -140,7 +153,7 @@ class FoundationConstruction:
     wall_r: float | None = None
     floor_insulation_r: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_not_negative(
             floor_height_ft=self.floor_height_ft,
             depth_ft=self.depth_ft,
@@ -173,7 +186,7 @@ class Opening:
     along_ft: records.Signed | None = None
     bottom_ft: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not (self.width_ft > 0 and self.height_ft > 0):
             raise ValueError("Windows and doors need a width and a height.")
         check_positive(width_ft=self.width_ft, height_ft=self.height_ft, count=self.count)
@@ -199,7 +212,7 @@ class UnlistedWindows:
     wall_share: float = 0.0
     window_share: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_share(wall_share=self.wall_share, window_share=self.window_share)
 
     @property
@@ -209,25 +222,11 @@ class UnlistedWindows:
         Raises:
             ValueError: window_share is unknown.
         """
-        if self.wall_share and self.window_share is None:
+        if not self.wall_share:
+            return 0.0
+        if self.window_share is None:
             raise ValueError("The unlisted windows need a window_share.")
-        return self.wall_share * self.window_share if self.wall_share else 0.0
-
-
-@dataclasses.dataclass(frozen=True)
-class ZoneHeating:
-    """Heating equipment that serves one zone only. A boiler or furnace serves the whole house.
-
-    Attributes:
-        outdoor_units: Number of heat pumps.
-        has_stove: Whether the wood stove stands here.
-    """
-
-    outdoor_units: float = 0.0
-    has_stove: bool = False
-
-    def __post_init__(self):
-        check_not_negative(outdoor_units=self.outdoor_units)
+        return self.wall_share * self.window_share
 
 
 @dataclasses.dataclass(frozen=True)
@@ -249,7 +248,6 @@ class Zone:
         glazing: Kind of the windows, or their U-value.
         seen_sides: Sides whose windows and doors are all listed in openings, even if there are none.
         unlisted_windows: Windows that openings leaves out, for a house that is only partly known.
-        heating: Heat pumps and stove.
         metered_ua_btu_per_h_per_f: Heat loss derived from the energy used, if known. It does not depend on the
             attributes above, and is a check on them.
     """
@@ -268,10 +266,9 @@ class Zone:
     glazing: WindowType | float | None = None
     seen_sides: tuple[Side, ...] = ()
     unlisted_windows: UnlistedWindows = UnlistedWindows()
-    heating: ZoneHeating = ZoneHeating()
     metered_ua_btu_per_h_per_f: float | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         check_positive(
             width_ft=self.width_ft,
             length_ft=self.length_ft,
@@ -287,37 +284,37 @@ class Zone:
     @property
     def footprint_ft2(self) -> float:
         """Area covered on the ground."""
-        self._check_known("footprint_ft2", "width_ft", "length_ft")
-        return self.width_ft * self.length_ft
+        width_ft, length_ft = self._get_known("footprint_ft2", "width_ft", "length_ft")
+        return width_ft * length_ft
 
     @property
     def floor_area_ft2(self) -> float:
         """Heated floor area of all stories."""
-        self._check_known("floor_area_ft2", "stories", "width_ft", "length_ft")
-        return self.stories * self.footprint_ft2
+        stories, width_ft, length_ft = self._get_known("floor_area_ft2", "stories", "width_ft", "length_ft")
+        return stories * (width_ft * length_ft)
 
     @property
     def volume_ft3(self) -> float:
         """Volume of the rooms."""
-        self._check_known("volume_ft3", "stories", "width_ft", "length_ft", "ceiling_height_ft")
-        return self.floor_area_ft2 * self.ceiling_height_ft
+        *_, ceiling_height_ft = self._get_known("volume_ft3", "stories", "width_ft", "length_ft", "ceiling_height_ft")
+        return self.floor_area_ft2 * ceiling_height_ft
 
     @property
     def height_ft(self) -> float:
         """Height from the lowest floor to the highest ceiling."""
-        self._check_known("height_ft", "stories", "ceiling_height_ft")
-        return self.stories * (self.ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
+        stories, ceiling_height_ft = self._get_known("height_ft", "stories", "ceiling_height_ft")
+        return stories * (ceiling_height_ft + _FLOOR_THICKNESS_FT) - _FLOOR_THICKNESS_FT
 
     @property
     def exposed_perimeter_ft(self) -> float:
         """Length of the walls that face the outdoors."""
-        self._check_known("exposed_perimeter_ft", "width_ft", "length_ft")
-        return 2 * (self.width_ft + self.length_ft) - self.shared_wall_ft
+        width_ft, length_ft = self._get_known("exposed_perimeter_ft", "width_ft", "length_ft")
+        return 2 * (width_ft + length_ft) - self.shared_wall_ft
 
     @property
     def gross_wall_area_ft2(self) -> float:
         """Area of the walls that face the outdoors, with windows and doors."""
-        self._check_known("gross_wall_area_ft2", "stories", "width_ft", "length_ft", "ceiling_height_ft")
+        self._get_known("gross_wall_area_ft2", "stories", "width_ft", "length_ft", "ceiling_height_ft")
         return self.exposed_perimeter_ft * self.height_ft + self.wall_above_neighbor_ft2
 
     @property
@@ -355,10 +352,11 @@ class Zone:
                 unneeded.add("glazing")
         return [path for path in records.find_unknowns(self) if path not in unneeded]
 
-    def _check_known(self, quantity: str, *names: str) -> None:
-        """Raises ValueError if an attribute that a quantity depends on is unknown."""
+    def _get_known(self, quantity: str, *names: str) -> tuple[float, ...]:
+        """Returns the attributes that a quantity depends on, or raises ValueError if any of them is unknown."""
         if unknowns := [name for name in names if getattr(self, name) is None]:
             raise ValueError(f"The {quantity} of the {self.name} needs {' and '.join(unknowns)}, which is unknown.")
+        return tuple(getattr(self, name) for name in names)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -385,7 +383,7 @@ class Building:
     air_changes_at_50_pa: float | None = None
     sealed_leak_share: float = 0.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if len({zone.name for zone in self.zones}) < len(self.zones):
             raise ValueError("Each zone needs a name of its own.")
         if self.year_built is not None and not _EARLIEST_YEAR <= self.year_built <= _LATEST_YEAR:
@@ -447,7 +445,8 @@ class Building:
     def metered_ua_btu_per_h_per_f(self) -> float | None:
         """Heat loss of the whole house derived from the energy used, or None if it is unknown for a zone."""
         values = [zone.metered_ua_btu_per_h_per_f for zone in self.zones]
-        return sum(values) if values and None not in values else None
+        known = [value for value in values if value is not None]
+        return sum(known) if known and len(known) == len(values) else None
 
     def fill_unknowns(self, guess: "Building") -> "Building":
         """Takes each unknown attribute from another building with the same zones. Known ones stay.
@@ -530,11 +529,12 @@ def estimate_air_changes(year_built: int, floor_area_ft2: float, height_ft: floa
     Returns:
         float: Air changes per hour at a pressure difference of 50 Pa.
     """
-    starts_and_effects = ((2000, -1.058), (1990, -0.915), (1980, -0.654), (1970, -0.452), (1960, -0.433), (0, -0.250))
-    age_effect = next(effect for start, effect in starts_and_effects if year_built >= start)
-    height_m, area_m2 = height_ft / _FT_PER_M, floor_area_ft2 / _FT_PER_M**2
-    normalized_leakage = math.exp(age_effect - 0.00208 * area_m2 + 0.0638 * height_m)
-    leak_m2 = normalized_leakage * area_m2 / 1000 / (height_m / 2.5) ** 0.3
-    # The leakage area is defined by the flow at 4 Pa, which grows with pressure to the power of 0.65.
-    flow_m3_per_s = leak_m2 * math.sqrt(2 * 4 / 1.2) * (50 / 4) ** 0.65
-    return 60 * flow_m3_per_s * _CFM_PER_M3_PER_S / volume_ft3
+    age_effect = next(effect for start, effect in _AGE_LEAKAGE_EFFECTS if year_built >= start)
+    height_m, area_m2 = height_ft * M_PER_FT, floor_area_ft2 * M2_PER_FT2
+    normalized_leakage = math.exp(
+        age_effect + _AREA_LEAKAGE_EFFECT_PER_M2 * area_m2 + _HEIGHT_LEAKAGE_EFFECT_PER_M * height_m
+    )
+    leak_m2 = normalized_leakage * area_m2 / 1000 / (height_m / _NORMALIZED_STORY_M) ** _NORMALIZED_HEIGHT_EXPONENT
+    speed_m_per_s = math.sqrt(2 * _LEAK_AREA_PRESSURE_PA / _AIR_DENSITY_KG_PER_M3)
+    flow_m3_per_s = leak_m2 * speed_m_per_s * (_BLOWER_DOOR_PRESSURE_PA / _LEAK_AREA_PRESSURE_PA) ** _LEAK_FLOW_EXPONENT
+    return 60 * flow_m3_per_s * CFM_PER_M3_PER_S / volume_ft3

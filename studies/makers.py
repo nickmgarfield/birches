@@ -214,7 +214,9 @@ def _create_heat_pump(product: Product, constants: HeatPumpConstants = GENERIC_C
 def _compute_cop_errors(product: Product, constants: HeatPumpConstants) -> np.ndarray:
     """Returns the logarithm of predicted over declared COP at each point."""
     heat_pump = _create_heat_pump(product, constants)
-    predicted_cop = heat_pump.compute_steady_cop(product.heat_btu_per_h, _RATING_TEMPS_F, _INDOOR_TEMP_F)
+    predicted_cop = heat_pump.compute_steady_cop(
+        product.heat_btu_per_h, outdoor_temp_f=_RATING_TEMPS_F, room_temp_f=_INDOOR_TEMP_F
+    )
     return np.log(predicted_cop / product.cop)
 
 
@@ -387,7 +389,7 @@ def _print_max_heat_and_speed(products: list[Product]) -> None:
         speeds = [
             float(
                 _create_heat_pump(product).compute_required_speed(
-                    product.heat_btu_per_h[point], _RATING_TEMPS_F[point], _INDOOR_TEMP_F
+                    product.heat_btu_per_h[point], outdoor_temp_f=_RATING_TEMPS_F[point], room_temp_f=_INDOOR_TEMP_F
                 )
             )
             for product in products
@@ -406,9 +408,11 @@ def _print_cold_max_heat(products: list[Product]) -> None:
         if not (product.coldest_temp_f < 5 and product.coldest_heat_btu_per_h > 0):
             continue
         known_heats_btu_per_h = product.heat_btu_per_h[known_points]
-        heat_pump = _create_heat_pump(product).calibrate_max_heat(known_temps_f, known_heats_btu_per_h, _INDOOR_TEMP_F)
+        heat_pump = _create_heat_pump(product).calibrate_max_heat(
+            outdoor_temp_f=known_temps_f, max_heat_btu_per_h=known_heats_btu_per_h, room_temp_f=_INDOOR_TEMP_F
+        )
         predictions_btu_per_h = {
-            "model": float(heat_pump.compute_max_heat(product.coldest_temp_f, _INDOOR_TEMP_F)),
+            "model": float(heat_pump.compute_max_heat(product.coldest_temp_f, room_temp_f=_INDOOR_TEMP_F)),
             "constant": known_heats_btu_per_h[0],
             "straight line": extrapolate_line(product.coldest_temp_f, known_temps_f, known_heats_btu_per_h),
         }

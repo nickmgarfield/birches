@@ -41,14 +41,13 @@ def check_day(settings: Settings, hours: pd.DataFrame, start: pd.Timestamp) -> d
     if held.room_temp_f.min() < usual - 1:
         return None
     zone_count = len(settings.building.zones)
-    has_stove = [zone.heating.has_stove for zone in settings.building.zones]
 
     def simulate(setting_f, stove_btu_per_h):
         return house.simulate_plan(
             hours,
             start,
             np.hstack([setting_f, np.full((zone_count, 24), usual)]),
-            np.hstack([np.outer(has_stove, stove_btu_per_h), np.zeros((zone_count, 24))]),
+            np.hstack([np.outer(settings.has_stove, stove_btu_per_h), np.zeros((zone_count, 24))]),
         )
 
     base = simulate(np.full((zone_count, 24), usual), np.zeros(24))

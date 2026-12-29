@@ -11,7 +11,8 @@ system. It also plans the cheapest day of heating.
 
 ## Try it
 
-Needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs everything else, including Python 3.12.
+Needs a clone of [the repository](https://github.com/nickmgarfield/birches) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/), which installs everything else, including Python 3.12.
 
     uv sync
     uv run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
@@ -23,8 +24,8 @@ Needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which insta
 
 The models also install as a library, without the programs above:
 
-    pip install "birches @ git+https://github.com/nickmgarfield/birches"
-    pip install "birches[house] @ git+https://github.com/nickmgarfield/birches"    # with the house simulator
+    pip install birches
+    pip install "birches[house]"    # with the house simulator
 
 The first needs only NumPy and SciPy, on Python 3.11 or newer. The second adds OCHRE, which needs Python 3.11 or 3.12.
 
@@ -40,16 +41,16 @@ print(hour.power_kw)
 
 | Folder | What it holds |
 |---|---|
-| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions. [Guide](birches/README.md) |
+| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions. [Guide](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) |
 | `comparison/` | Yearly cost and greenhouse gases of each heating system for one house |
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
 | `example/` | An invented house, with real weather and a simulated meter |
-| `data/` | Published measurements that the models are tested against. [Every source](data/references.md) is listed |
+| `data/` | Published measurements that the models are tested against. [Every source](https://github.com/nickmgarfield/birches/blob/main/data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |
 
 To describe your own house, copy `example/` to `my-house/`. Git ignores that folder. See `heating/README.md`.
-To change the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+To change the code, see [CONTRIBUTING.md](https://github.com/nickmgarfield/birches/blob/main/CONTRIBUTING.md).
 
 ## How the yearly comparison works
 
@@ -67,14 +68,14 @@ Each begins with a summary in plain words. The PDFs are for reading and printing
 
 | Subject | On GitHub | To print |
 |---|---|---|
-| Heat pumps in the laboratory | [heat-pump-model](docs/heat-pump-model.md) | [PDF](docs/pdfs/heat-pump-model.pdf) |
-| Heat pumps installed in homes | [installed-heat-pump-model](docs/installed-heat-pump-model.md) | [PDF](docs/pdfs/installed-heat-pump-model.pdf) |
-| Oil boilers | [oil-boiler-model](docs/oil-boiler-model.md) | [PDF](docs/pdfs/oil-boiler-model.pdf) |
-| Wood stoves | [wood-stove-model](docs/wood-stove-model.md) | [PDF](docs/pdfs/wood-stove-model.pdf) |
-| Ducts and propane | [duct-propane-model](docs/duct-propane-model.md) | [PDF](docs/pdfs/duct-propane-model.pdf) |
-| The house and the planner | [house-model](docs/house-model.md) | [PDF](docs/pdfs/house-model.pdf) |
-| Greenhouse gases, and three ways to count wood | [emissions-model](docs/emissions-model.md) | [PDF](docs/pdfs/emissions-model.pdf) |
+| Heat pumps in the laboratory | [heat-pump-model](https://github.com/nickmgarfield/birches/blob/main/docs/heat-pump-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/heat-pump-model.pdf) |
+| Heat pumps installed in homes | [installed-heat-pump-model](https://github.com/nickmgarfield/birches/blob/main/docs/installed-heat-pump-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/installed-heat-pump-model.pdf) |
+| Oil boilers | [oil-boiler-model](https://github.com/nickmgarfield/birches/blob/main/docs/oil-boiler-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/oil-boiler-model.pdf) |
+| Wood stoves | [wood-stove-model](https://github.com/nickmgarfield/birches/blob/main/docs/wood-stove-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/wood-stove-model.pdf) |
+| Ducts and propane | [duct-propane-model](https://github.com/nickmgarfield/birches/blob/main/docs/duct-propane-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/duct-propane-model.pdf) |
+| The house and the planner | [house-model](https://github.com/nickmgarfield/birches/blob/main/docs/house-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/house-model.pdf) |
+| Greenhouse gases, and three ways to count wood | [emissions-model](https://github.com/nickmgarfield/birches/blob/main/docs/emissions-model.md) | [PDF](https://github.com/nickmgarfield/birches/blob/main/docs/pdfs/emissions-model.pdf) |
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/nickmgarfield/birches/blob/main/LICENSE)

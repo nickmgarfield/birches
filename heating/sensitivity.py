@@ -16,13 +16,13 @@ import numpy as np
 import pandas as pd
 
 from birches.common.parallel import run_in_parallel
-from birches.common.units import BTU_PER_KWH
-from birches.house import Building, UnlistedWindows, WallConstruction, WindowType, Zone
+from birches.common.units import BTU_PER_KWH, BTU_PER_MMBTU
+from birches.house import UnlistedWindows, WallConstruction, WindowType, Zone
 from heating.costs import build_cost_tables
 from heating.data import TZ, features, load
 from heating.envelope import compute_zone_ua
 from heating.house import Day, House
-from heating.planner import BTU_PER_MMBTU, Planner, compute_wood_heat_price
+from heating.planner import Planner, compute_wood_heat_price
 from heating.settings import Settings
 
 FLOOR_AREAS_FT2 = (1000, 1500, 2000, 3000)
@@ -143,26 +143,27 @@ def _find_breakeven(results: pd.DataFrame) -> float | None:
     return float(temps_f[fit > 0].max()) if np.any(fit > 0) else None
 
 
-def set_heat_loss(building: Building, ua_btu_per_h_per_f: float, stove_share: float | None = None) -> Building:
+def set_heat_loss(settings: Settings, ua_btu_per_h_per_f: float, stove_share: float | None = None) -> Settings:
     """Replaces the heat loss of the house. The zones keep their shares, unless the stove zone is given one.
 
     Args:
-        building (Building): The building.
+        settings (Settings): Settings of the house.
         ua_btu_per_h_per_f (float): New heat loss of the whole house.
         stove_share (float | None): Share of it in the zone with the stove. None keeps the shares as they are.
 
     Returns:
-        Building: The changed copy.
+        Settings: The changed copy.
     """
+    building = settings.building
     uas = compute_zone_ua(building)
     total = sum(uas.values())
     zones = []
-    for zone in building.zones:
+    for zone, has_stove in zip(building.zones, settings.has_stove, strict=True):
         share = uas[zone.name] / total
         if stove_share is not None:
-            share = stove_share if zone.heating.has_stove else 1 - stove_share
+            share = stove_share if has_stove else 1 - stove_share
         zones.append(dataclasses.replace(zone, metered_ua_btu_per_h_per_f=share * ua_btu_per_h_per_f))
-    return dataclasses.replace(building, zones=tuple(zones))
+    return dataclasses.replace(settings, building=dataclasses.replace(building, zones=tuple(zones)))
 
 
 def imagine_house(settings: Settings, quality: Quality, floor_area_ft2: float) -> Settings:
@@ -205,9 +206,7 @@ def _evaluate_house(
     """Simulates and evaluates one house. Returns its heat loss as well."""
     uas = compute_zone_ua(settings.building)
     if stove_share:
-        settings = dataclasses.replace(
-            settings, building=set_heat_loss(settings.building, sum(uas.values()), stove_share)
-        )
+        settings = set_heat_loss(settings, sum(uas.values()), stove_share)
     return sum(uas.values()), evaluate(settings, House(settings).create_days(hours, starts), tables)
 
 
@@ -218,12 +217,11 @@ def _apply_arguments(settings: Settings, arguments: argparse.Namespace) -> Setti
     if arguments.percentile:
         heat_pumps = dataclasses.replace(settings.heat_pumps, percentile=arguments.percentile)
         settings = dataclasses.replace(settings, heat_pumps=heat_pumps)
-
-    def multiply_units(zone):
-        heating = dataclasses.replace(zone.heating, outdoor_units=zone.heating.outdoor_units * arguments.pumps)
-        return dataclasses.replace(zone, heating=heating)
-
-    return dataclasses.replace(settings, building=settings.building.replace_zones(multiply_units))
+    zone_heating = {
+        name: dataclasses.replace(heating, outdoor_units=heating.outdoor_units * arguments.pumps)
+        for name, heating in settings.zone_heating.items()
+    }
+    return dataclasses.replace(settings, zone_heating=zone_heating)
 
 
 def main() -> None:
@@ -238,15 +236,13 @@ def main() -> None:
 
     hours = features(load())
     starts = find_winter_starts(hours)
-    zones, uas = settings.building.zones, compute_zone_ua(settings.building)
-    stove_share = arguments.stove_share or (
-        sum(uas[zone.name] for zone in zones if zone.heating.has_stove) / sum(uas.values())
-    )
+    uas = np.array(list(compute_zone_ua(settings.building).values()))
+    stove_share = arguments.stove_share or uas[settings.has_stove].sum() / uas.sum()
     print(
         f"rate {settings.prices.electricity.rate}, "
         f"electricity ${settings.electricity_price / BTU_PER_KWH * BTU_PER_MMBTU:.0f} and "
         f"wood heat ${compute_wood_heat_price(settings):.0f} per million Btu, "
-        f"{sum(zone.heating.outdoor_units for zone in zones):g} heat pumps at percentile "
+        f"{settings.outdoor_units.sum():g} heat pumps at percentile "
         f"{settings.heat_pumps.percentile:.0f}, stove zone {stove_share:.0%} of heat loss, {len(starts)} sample days"
     )
     print("$ columns are for Nov-Mar. Where pumps fall short, rows cover only the days they keep up; try --pumps 2.")

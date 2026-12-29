@@ -40,8 +40,8 @@ class CostTable(NamedTuple):
         # Hours at the same temperature share one evaluation. Rounding to 0.1 F changes the cost by less than 0.1%.
         outdoor_temp_f, hour_of = np.unique(np.round(np.atleast_1d(outdoor_temp_f), 1), return_inverse=True)
         room_temp_f = settings.comfort.usual
-        heat = heater.compute_max_heat(outdoor_temp_f, room_temp_f)[:, None] * _HEAT_FRACTIONS
-        point = heater.run_at_load(heat, outdoor_temp_f[:, None], room_temp_f)
+        heat = heater.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)[:, None] * _HEAT_FRACTIONS
+        point = heater.run_at_load(heat, outdoor_temp_f=outdoor_temp_f[:, None], room_temp_f=room_temp_f)
         cost = settings.prices.compute_running_cost(heater.energy_source, point, settings.month)
         return cls(heat[hour_of], cost[hour_of], point.energy_btu_per_h[hour_of])
 

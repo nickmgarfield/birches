@@ -121,9 +121,9 @@ def build_laboratory_models(units: pd.DataFrame, size_ratio: float = _ASSUMED_SI
             min_heat_fraction=min_heat_btu_per_h / max_heat_btu_per_h,
             shutoff_temp_f=_SHUTOFF_TEMP_F,
         ).calibrate_to_tests(
-            temps_f,
-            heats_btu_per_h,
-            cops,
+            outdoor_temp_f=temps_f,
+            heat_btu_per_h=heats_btu_per_h,
+            cop=cops,
             max_heat_outdoor_temp_f=[_COLD_RATING_TEMP_F, _WARM_RATING_TEMP_F],
             max_heat_btu_per_h=[cold_heat_btu_per_h, max_heat_btu_per_h],
         )
@@ -144,9 +144,9 @@ def build_maine_model() -> HeatPump:
         min_heat_fraction=_MAINE_MIN_HEAT_BTU_PER_H[0] / _MAINE_MAX_HEAT_BTU_PER_H[0],
         shutoff_temp_f=_SHUTOFF_TEMP_F,
     ).calibrate_to_tests(
-        np.tile(_MAINE_RATING_TEMPS_F, 2),
-        np.concatenate([_MAINE_MIN_HEAT_BTU_PER_H, _MAINE_MAX_HEAT_BTU_PER_H]),
-        np.concatenate([_MAINE_MIN_HEAT_COP, _MAINE_MAX_HEAT_COP]),
+        outdoor_temp_f=np.tile(_MAINE_RATING_TEMPS_F, 2),
+        heat_btu_per_h=np.concatenate([_MAINE_MIN_HEAT_BTU_PER_H, _MAINE_MAX_HEAT_BTU_PER_H]),
+        cop=np.concatenate([_MAINE_MIN_HEAT_COP, _MAINE_MAX_HEAT_COP]),
         max_heat_outdoor_temp_f=_MAINE_RATING_TEMPS_F,
         max_heat_btu_per_h=_MAINE_MAX_HEAT_BTU_PER_H,
     )
@@ -166,7 +166,7 @@ def add_laboratory_power(hours: pd.DataFrame, models: dict[str, HeatPump]) -> pd
     power_kw = pd.Series(0.0, index=hours.index)
     for name, group in hours.groupby("unit"):
         # Heat beyond the maximum is charged at the COP of maximum output.
-        result = models[name].run_at_load(group["heat_btu_per_h"], group["outdoor_temp_f"])
+        result = models[name].run_at_load(group["heat_btu_per_h"], outdoor_temp_f=group["outdoor_temp_f"])
         power_kw[group.index] = np.where(
             group["heat_btu_per_h"] > 0, group["heat_btu_per_h"] / (result.cop * BTU_PER_KWH), result.power_kw
         )
@@ -259,8 +259,8 @@ def evaluate_maine() -> pd.DataFrame:
     laboratory = build_maine_model()
     typical = InstalledHeatPump.from_system_type(laboratory, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE)
     return curve.assign(
-        laboratory_cop=laboratory.run_at_load(curve["heat_btu_per_h"], curve["outdoor_temp_f"]).cop,
-        installed_cop=typical.run_at_load(curve["heat_btu_per_h"], curve["outdoor_temp_f"]).cop,
+        laboratory_cop=laboratory.run_at_load(curve["heat_btu_per_h"], outdoor_temp_f=curve["outdoor_temp_f"]).cop,
+        installed_cop=typical.run_at_load(curve["heat_btu_per_h"], outdoor_temp_f=curve["outdoor_temp_f"]).cop,
     )
 
 
@@ -284,7 +284,7 @@ def estimate_example_season() -> pd.DataFrame:
             )
     rows = {}
     for name, heat_pump in cases.items():
-        result = heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f)
+        result = heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f)
         rows[name] = {
             "seasonal_cop": result.heat_btu_per_h.sum() / (result.power_kw.sum() * BTU_PER_KWH),
             "heat_btu": result.heat_btu_per_h.sum(),
