@@ -2,7 +2,7 @@
 # folder, and the programs prefer it to this one.
 #
 # Everything the programs in heating/ know about the house, its equipment and its prices. Each table is a class in
-# heating/settings.py, and [building] is the Building of birches/building.py.
+# heating/settings.py, and [building] is the Building of birches/house/building.py.
 # Temperatures in F, lengths in feet, heat in Btu. Prices in $ per kWh, gallon or cord, as billed.
 # Prices are those of Maine in December 2026.
 
@@ -78,8 +78,8 @@ return_water_temp_f = 150      # above about 125 F it hardly condenses
 
 [stove]
 type = "noncatalytic"  # or "catalytic", "conventional" (before emission limits), "open_fireplace"
-pieces = 3             # pieces of wood in each load
-interval_h = 1.5       # hours between loads
+pieces = 2             # pieces of wood in each load
+interval_h = 1.0       # hours between loads
 lb_per_piece = 4.0     # weigh ten typical splits
 moisture = 0.20        # share of the weight that is water. A cheap meter reads this.
 radiant_share = 0.5    # share of the heat that is radiated. The air receives the rest.

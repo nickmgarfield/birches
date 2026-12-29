@@ -16,7 +16,7 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
 from heating.data import HISTORY, TZ, features, load
 from heating.forecast import fit_predict
 from heating.house import House, PlanCheck
@@ -25,7 +25,14 @@ from heating.settings import Settings, System
 
 
 def parse_open_meteo(payload: dict) -> pd.DataFrame:
-    """Converts a forecast from Open-Meteo to the columns of data.load."""
+    """Converts a forecast from Open-Meteo to the columns of data.load.
+
+    Args:
+        payload (dict): The reply of the service.
+
+    Returns:
+        pd.DataFrame: Hourly weather in UTC.
+    """
     hourly = payload["hourly"]
     return pd.DataFrame(
         {
@@ -39,7 +46,15 @@ def parse_open_meteo(payload: dict) -> pd.DataFrame:
 
 
 def fetch_weather(latitude: str, longitude: str) -> pd.DataFrame:
-    """Downloads the last three weeks and the forecast of the next days."""
+    """Downloads the last three weeks and the forecast of the next days.
+
+    Args:
+        latitude (str): Latitude in degrees.
+        longitude (str): Longitude in degrees.
+
+    Returns:
+        pd.DataFrame: Hourly weather in UTC, with the columns of data.load_weather.
+    """
     query = {
         "latitude": latitude,
         "longitude": longitude,
@@ -57,17 +72,39 @@ def fetch_weather(latitude: str, longitude: str) -> pd.DataFrame:
 
 
 def format_btu(value: float) -> str:
-    """Writes heat to the nearest thousand Btu."""
+    """Writes heat to the nearest thousand Btu.
+
+    Args:
+        value (float): Heat in Btu.
+
+    Returns:
+        str: The text, with commas.
+    """
     return f"{round(value, -3):,.0f}"
 
 
 def format_clock(hour: int) -> str:
-    """Writes an hour of the day, such as 4pm."""
+    """Writes an hour of the day, such as 4pm.
+
+    Args:
+        hour (int): Hour from 0 to 24.
+
+    Returns:
+        str: The text.
+    """
     return f"{(hour % 24 + 11) % 12 + 1}{'am' if hour % 24 < 12 else 'pm'}"
 
 
 def merge_hours(hours, values) -> list[tuple[int, int, int]]:
-    """Merges equal consecutive values into (first hour, end hour, value)."""
+    """Merges hours in a row that have the same value.
+
+    Args:
+        hours (Iterable[int]): Consecutive hours.
+        values (Iterable[int]): Value in each hour.
+
+    Returns:
+        list[tuple[int, int, int]]: First hour, end hour and value of each block.
+    """
     blocks = []
     for hour, value in zip(hours, values, strict=True):
         if blocks and blocks[-1][2] == value:
@@ -78,7 +115,12 @@ def merge_hours(hours, values) -> list[tuple[int, int, int]]:
 
 
 def print_shortfall(held: Plan, settings: Settings) -> None:
-    """Says where the heating system is too small to hold the usual setting."""
+    """Says where the heating system is too small to hold the usual setting.
+
+    Args:
+        held (Plan): Plan with the thermostats left at the usual setting.
+        settings (Settings): Settings of the house.
+    """
     usual = settings.comfort.usual
     for zone, indoor in zip(settings.building.zones, held.room_temp_f, strict=True):
         if indoor.min() < usual - 1:
@@ -89,7 +131,13 @@ def print_shortfall(held: Plan, settings: Settings) -> None:
 
 
 def print_stove_advice(plan: Plan, planner: Planner, house: House) -> None:
-    """Says when to light the stove, and how long it keeps the heating system off, which is easy to check."""
+    """Says when to light the stove, and how long it keeps the heating system off, which is easy to check.
+
+    Args:
+        plan (Plan): The plan with a fire.
+        planner (Planner): Planner of the day.
+        house (House): The house.
+    """
     settings, hours, fire = planner.settings, planner.day.hours, plan.fire
     print("\nSTOVE")
     if fire.duration_h:
@@ -120,7 +168,12 @@ def print_stove_advice(plan: Plan, planner: Planner, house: House) -> None:
 
 
 def print_thermostats(plan: Plan, planner: Planner) -> None:
-    """Prints the settings of each zone by time of day."""
+    """Prints the settings of each zone by time of day.
+
+    Args:
+        plan (Plan): The plan.
+        planner (Planner): Planner of the day.
+    """
     print("\nTHERMOSTATS")
     for index, zone in enumerate(planner.settings.building.zones):
         indoor = plan.room_temp_f[index]
@@ -130,7 +183,12 @@ def print_thermostats(plan: Plan, planner: Planner) -> None:
 
 
 def print_comparison(plans: dict[str, Plan], system_name: str) -> None:
-    """Prints the heat, energy and cost of several plans."""
+    """Prints the heat, energy and cost of several plans.
+
+    Args:
+        plans (dict[str, Plan]): The plans by name.
+        system_name (str): Name of the heating system.
+    """
     print("\nMODELED HEAT AND ENERGY, Btu (physics estimate, not a measurement)")
     print(f"{'':30}{'heat delivered by':^{2 * 18}}{'energy used by':^{2 * 18}}")
     print(f"{'':30}{system_name:>18}{'stove':>18}{system_name:>18}{'stove':>18}{'cost':>9}")
@@ -147,7 +205,13 @@ def print_comparison(plans: dict[str, Plan], system_name: str) -> None:
 
 
 def print_check(check: PlanCheck, plan: Plan, settings: Settings) -> None:
-    """Prints what the simulator makes of the advised settings."""
+    """Prints what the simulator makes of the advised settings.
+
+    Args:
+        check (PlanCheck): Result of the simulator.
+        plan (Plan): The plan that was simulated.
+        settings (Settings): Settings of the house.
+    """
     print("\nTHE SAME SETTINGS IN THE HOUSE SIMULATOR (OCHRE)")
     wood = settings.prices.compute_wood_cost(plan.fire.wood_btu)
     print(
@@ -159,7 +223,11 @@ def print_check(check: PlanCheck, plan: Plan, settings: Settings) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Prints the forecast and the plan."""
+    """Prints the forecast and the plan.
+
+    Args:
+        argv (list[str] | None): Command line arguments. None takes those of the program.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--date", help="replay a past day, YYYY-MM-DD")
     parser.add_argument("--lat", default=os.environ.get("HOUSE_LAT"))

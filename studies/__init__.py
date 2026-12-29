@@ -12,5 +12,13 @@ EXAMPLE_DIR = pathlib.Path(__file__).parents[1] / "example"
 
 
 def load_table(name: str, **options) -> pd.DataFrame:
-    """Loads a table of measurements from data/. The options are those of pandas.read_csv."""
+    """Loads a table of measurements from data/.
+
+    Args:
+        name (str): Name of the file.
+        **options (object): Options of pandas.read_csv.
+
+    Returns:
+        pd.DataFrame: The table.
+    """
     return pd.read_csv(DATA_DIR / name, comment="#", **options)

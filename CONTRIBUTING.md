@@ -1,5 +1,9 @@
 # Contributing
 
+`uv sync` installs what the programs and tests need, in the versions of `uv.lock`. Put `uv run` in front of a command to
+use them, as in `uv run ruff check .`. To add a package, run `uv add` for the library itself, `uv add --group apps` for the
+programs, or `uv add --group dev` for tools. A pull request should include the changed `uv.lock`.
+
 ## Code style
 
 The code follows the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html), with two deliberate
@@ -21,6 +25,11 @@ an object is, is called `kind`.
 | `from_` | Class method that creates an object from what the user knows | `WoodStove.from_type`, `Site.from_weather` |
 | `create_`, `load_`, `list_`, `replace_` | Does what it says | `load_field_units` |
 
+**Modules live in the package of what they describe**, so that their paths explain them: `birches.heat_pump.cycle`, not
+`birches.cycle`. Each package offers its classes by name, so other code imports `from birches.heat_pump import HeatPump`.
+Constants stay in the module that defines them. What several models share goes in `birches.common`.
+[birches/README.md](birches/README.md) lists them all.
+
 **Create objects with class methods**, so that they are found on the class: `WoodStove.from_type`, `DuctSystem.from_house`,
 `OilBoiler.from_inspection`, `Building.from_toml`. A free function that returns an object hides from its users.
 
@@ -29,12 +38,19 @@ an object is, is called `kind`.
 everywhere: `room_temp_f` is the temperature of the rooms, and `setting_f` is that of the thermostat.
 
 **Every constant names its source**, as a link to the publication or the program in `studies/` that fitted it. A value without
-one is marked `ASSUMED:`.
+one is marked `ASSUMED:`. Publications are also listed in full in [data/references.md](data/references.md), with the data
+files that came from them.
 
 **Bad input never gives a believable answer.** Every public class checks its attributes in `__post_init__` with the
-functions of `birches/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
+functions of `birches/common/checks.py`, which name the attribute and its value. A calibration refuses tests it cannot use, raises
 an error if it finds no best fit, and warns with `CalibrationWarning` if the fit is poor. Missing weather or load (NaN)
 gives a missing result. Add the bad values to `tests/test_checks.py`.
+
+**Docstrings say how to call the code.** They follow the Google style and give the type of each argument and result:
+`outdoor_temp_f (float | np.ndarray): Outdoor temperature.` They also name the errors that the function raises on purpose.
+Dataclasses list `Attributes:`, whose types are in the code. The main classes have an `Example:`, which
+`tests/test_docstrings.py` runs. The skills `python-docstrings` and `humanizer` in `.claude/skills/` check docstrings and
+prose.
 
 ## Commits and issues
 
@@ -43,4 +59,8 @@ supports. It also installs the library alone on the newest version. The steps ar
 
 A commit that settles an issue says `Fixes #12`, and GitHub closes the issue once the commit reaches `main`.
 
-Papers in `docs/` follow [docs/STYLE.md](docs/STYLE.md).
+## Papers
+
+Papers in `docs/` follow [docs/style-guide.md](docs/style-guide.md). After changing one, run
+`uv run python docs/pdfs/make_pdfs.py` to print its PDF again. `uv run python -m docs.figures.make_figures` redraws the
+figures.

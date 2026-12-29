@@ -30,8 +30,8 @@ import pandas as pd
 from sklearn import gaussian_process
 from sklearn.gaussian_process import kernels
 
+from birches.common.units import celsius_to_fahrenheit
 from birches.heat_pump import HeatPump
-from birches.units import celsius_to_fahrenheit
 from studies import DATA_DIR, calibrate_heat_pump, load_table
 
 RESULTS_PATH = DATA_DIR / "validation.csv"
@@ -61,10 +61,10 @@ def evaluate_unit(unit: str) -> pd.DataFrame:
     """Predicts the tests of one unit in each of the ways listed above.
 
     Args:
-        unit: Name of the unit.
+        unit (str): Name of the unit.
 
     Returns:
-        The tests of the unit, with a column for each type of error.
+        pd.DataFrame: The tests of the unit, with a column for each type of error.
     """
     all_tests = calibrate_heat_pump.load_lab_tests()
     is_this_unit = all_tests["unit"] == unit
@@ -139,11 +139,11 @@ def evaluate_cold_max_heat(unit: str) -> pd.DataFrame:
     """Predicts maximum heat below 5 F from maximum heat at 5 F and above.
 
     Args:
-        unit: Name of the unit.
+        unit (str): Name of the unit.
 
     Returns:
-        One row per test below 5 F, with the error of the model and of two simpler
-        methods. Empty if the unit was not tested at 5 F.
+        pd.DataFrame: One row per test below 5 F, with the error of the model and of two simpler methods. Empty if the
+        unit was not tested at 5 F.
     """
     all_tests = calibrate_heat_pump.load_lab_tests()
     is_this_unit = all_tests["unit"] == unit
@@ -177,7 +177,16 @@ def evaluate_cold_max_heat(unit: str) -> pd.DataFrame:
 
 
 def extrapolate_line(x, known_x, known_y):
-    """Extends the straight line through the first two known points."""
+    """Extends the straight line through the first two known points.
+
+    Args:
+        x (float | np.ndarray): Where to evaluate the line.
+        known_x (np.ndarray): Positions of the known points.
+        known_y (np.ndarray): Values at the known points.
+
+    Returns:
+        float | np.ndarray: Values on the line.
+    """
     slope = (known_y[1] - known_y[0]) / (known_x[1] - known_x[0])
     return known_y[0] + slope * (x - known_x[0])
 
@@ -191,11 +200,10 @@ def _load_marsik_measurements() -> pd.DataFrame:
 def compute_marsik_errors() -> np.ndarray:
     """Computes COP errors of an uncalibrated heat pump on independent data.
 
-    The data are for four unidentified units tested in Alaska
-    (https://doi.org/10.3390/su15031880).
+    The data are for four unidentified units tested in Alaska (https://doi.org/10.3390/su15031880).
 
     Returns:
-        Logarithm of predicted over measured COP.
+        np.ndarray: Logarithm of predicted over measured COP.
     """
     measurements = _load_marsik_measurements()
     # A nominal heat of 1 makes heat output equal to the load fraction.
@@ -206,7 +214,11 @@ def compute_marsik_errors() -> np.ndarray:
 
 
 def compute_marsik_equation_errors() -> np.ndarray:
-    """Computes the errors of the equation Marsik et al. fitted to their data."""
+    """Computes the errors of the equation Marsik et al. fitted to their data.
+
+    Returns:
+        np.ndarray: Logarithm of predicted over measured COP, for each measurement.
+    """
     measurements = _load_marsik_measurements()
     outdoor_temp_c = measurements["outdoor_temp_c"]  # The published equation takes degrees Celsius.
     best_load_fraction = 0.0047 * outdoor_temp_c + 0.477
@@ -218,10 +230,10 @@ def compute_repeatability(tests: pd.DataFrame) -> dict[str, float]:
     """Estimates the measurement scatter from pairs of nearly identical tests.
 
     Args:
-        tests: Laboratory tests.
+        tests (pd.DataFrame): Laboratory tests.
 
     Returns:
-        The number of pairs, and the typical and RMS scatter of one test.
+        dict[str, float]: The number of pairs, and the typical and RMS scatter of one test.
     """
     log_cop_differences = []
     for _, group_tests in tests.groupby("group"):
@@ -247,7 +259,7 @@ def compute_frost_factors() -> pd.DataFrame:
     """Compares frosting tests near freezing with frost-free predictions.
 
     Returns:
-        The frosting tests, with measured over predicted COP and heat.
+        pd.DataFrame: The frosting tests, with measured over predicted COP and heat.
     """
     heat_pumps = calibrate_heat_pump.calibrate_population(calibrate_heat_pump.load_lab_tests()).heat_pumps
     all_tests = calibrate_heat_pump.load_lab_tests(steady_only=False)
@@ -261,7 +273,14 @@ def compute_frost_factors() -> pd.DataFrame:
 
 
 def summarize_errors(errors) -> dict[str, float]:
-    """Computes statistics of the size of the errors, ignoring NaN."""
+    """Computes statistics of the size of the errors, ignoring NaN.
+
+    Args:
+        errors (np.ndarray): The errors, as fractions.
+
+    Returns:
+        dict[str, float]: Number of tests, median, mean and root mean square, and the shares within 5 and 10%.
+    """
     sizes = np.abs(np.asarray(errors, dtype=float))
     sizes = sizes[np.isfinite(sizes)]
     return {
@@ -275,7 +294,14 @@ def summarize_errors(errors) -> dict[str, float]:
 
 
 def format_error_table(errors_by_name: dict) -> str:
-    """Formats the statistics of several sets of errors as a table."""
+    """Formats the statistics of several sets of errors as a table.
+
+    Args:
+        errors_by_name (dict): Errors of each set.
+
+    Returns:
+        str: The table as text.
+    """
     statistics = {name: summarize_errors(errors) for name, errors in errors_by_name.items()}
     return pd.DataFrame(statistics).T.round(3).to_string()
 

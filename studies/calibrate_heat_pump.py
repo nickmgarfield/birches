@@ -9,9 +9,8 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from birches.cycle import HeatPumpConstants
-from birches.heat_pump import HeatPump
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.heat_pump import HeatPump, HeatPumpConstants
 from studies import load_table
 
 # Low enough that no laboratory test counts as cycling.
@@ -54,10 +53,10 @@ def load_lab_tests(steady_only: bool = True) -> pd.DataFrame:
     """Loads the laboratory tests.
 
     Args:
-        steady_only: Whether to leave out tests with frost, defrosting or faults.
+        steady_only (bool): Whether to leave out tests with frost, defrosting or faults.
 
     Returns:
-        One row per test, including the nominal heat and full airflow of its unit.
+        pd.DataFrame: One row per test, including the nominal heat and full airflow of its unit.
     """
     tests = load_table("lab_heating_tests.csv")
     is_steady = tests["steady"] == 1
@@ -73,7 +72,15 @@ def load_lab_tests(steady_only: bool = True) -> pd.DataFrame:
 
 
 def create_heat_pump(unit_tests: pd.DataFrame, constants: HeatPumpConstants) -> HeatPump:
-    """Creates a heat pump with the size of the tested unit and the given constants."""
+    """Creates a heat pump with the size of the tested unit and the given constants.
+
+    Args:
+        unit_tests (pd.DataFrame): Laboratory tests of the unit.
+        constants (HeatPumpConstants): Physical constants to use.
+
+    Returns:
+        HeatPump: The heat pump, which never cycles.
+    """
     unit = unit_tests.iloc[0]
     return HeatPump(
         nominal_heat_btu_per_h=float(unit["nominal_heat_btu_per_h"]),
@@ -84,7 +91,16 @@ def create_heat_pump(unit_tests: pd.DataFrame, constants: HeatPumpConstants) -> 
 
 
 def calibrate_unit(unit_tests: pd.DataFrame, prior_constants: HeatPumpConstants, prior_log_spread) -> HeatPump:
-    """Calibrates a heat pump to the tests of one unit."""
+    """Calibrates a heat pump to the tests of one unit.
+
+    Args:
+        unit_tests (pd.DataFrame): Laboratory tests of the unit.
+        prior_constants (HeatPumpConstants): Constants to start from.
+        prior_log_spread (np.ndarray): Standard deviation of the logarithm of each constant.
+
+    Returns:
+        HeatPump: The calibrated heat pump.
+    """
     return create_heat_pump(unit_tests, prior_constants).calibrate_to_tests(
         outdoor_temp_f=unit_tests["outdoor_temp_f"].to_numpy(),
         heat_btu_per_h=unit_tests["heat_btu_per_h"].to_numpy(),
@@ -101,12 +117,12 @@ def compute_cop_errors(heat_pump: HeatPump, tests: pd.DataFrame) -> np.ndarray:
     """Computes the error in COP at the measured heat output.
 
     Args:
-        heat_pump: Heat pump to evaluate.
-        tests: Tests to compare it against.
+        heat_pump (HeatPump): Heat pump to evaluate.
+        tests (pd.DataFrame): Tests to compare it against.
 
     Returns:
-        Logarithm of predicted over measured COP for each test. This is close to
-        the fractional error when small.
+        np.ndarray: Logarithm of predicted over measured COP for each test. This is close to the fractional error when
+        small.
     """
     predicted_cop = heat_pump.compute_steady_cop(
         tests["heat_btu_per_h"].to_numpy(),
@@ -121,11 +137,11 @@ def compute_heat_and_power_errors(heat_pump: HeatPump, tests: pd.DataFrame) -> t
     """Computes the errors in heat and electricity at the measured speed.
 
     Args:
-        heat_pump: Heat pump to evaluate.
-        tests: Tests to compare it against.
+        heat_pump (HeatPump): Heat pump to evaluate.
+        tests (pd.DataFrame): Tests to compare it against.
 
     Returns:
-        A tuple of the logarithm of predicted over measured heat, and the same for
+        tuple[np.ndarray, np.ndarray]: A tuple of the logarithm of predicted over measured heat, and the same for
         electricity. NaN for tests without a measured compressor speed.
     """
     heat_errors = np.full(len(tests), np.nan)
@@ -150,11 +166,10 @@ def summarize_constants(log_constants: np.ndarray) -> tuple[HeatPumpConstants, n
     """Computes the typical constants of a group and how much they vary.
 
     Args:
-        log_constants: Logarithms of the constants, with one row per unit. NaN
-            values are ignored.
+        log_constants (np.ndarray): Logarithms of the constants, with one row per unit. NaN values are ignored.
 
     Returns:
-        A tuple of the median constants and their log spread.
+        tuple[HeatPumpConstants, np.ndarray]: A tuple of the median constants and their log spread.
     """
     constants = HeatPumpConstants(*np.exp(np.nanmedian(log_constants, axis=0)))
     log_spread = np.clip(_SPREAD_INFLATION * np.nanstd(log_constants, axis=0), *_LOG_SPREAD_LIMITS)
@@ -164,14 +179,13 @@ def summarize_constants(log_constants: np.ndarray) -> tuple[HeatPumpConstants, n
 def calibrate_population(tests: pd.DataFrame) -> Population:
     """Calibrates every unit, using what the units have in common as the prior.
 
-    The prior depends on the calibrated units and the units on the prior, so this
-    repeats both steps a few times.
+    The prior depends on the calibrated units and the units on the prior, so this repeats both steps a few times.
 
     Args:
-        tests: Tests of all the units.
+        tests (pd.DataFrame): Tests of all the units.
 
     Returns:
-        The typical constants, their spread and the calibrated units.
+        Population: The typical constants, their spread and the calibrated units.
     """
     constants, log_spread = _TEXTBOOK_CONSTANTS, _TEXTBOOK_LOG_SPREAD
     tests_by_unit = dict(list(tests.groupby("unit")))

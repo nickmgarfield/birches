@@ -11,8 +11,8 @@ import pandas as pd
 from scipy import optimize
 
 from birches import stove
+from birches.common.units import LB_PER_KG
 from birches.stove import StoveType, WoodStove
-from birches.units import LB_PER_KG
 from studies import load_table
 
 _LB_PER_H_PER_G_PER_S = 3.6 * LB_PER_KG
@@ -31,7 +31,11 @@ TYPE_BY_STOVE = {
 
 
 def load_stove_tests() -> pd.DataFrame:
-    """Loads the laboratory tests, with moisture as a share of total weight and losses as fractions."""
+    """Loads the laboratory tests, with moisture as a share of total weight and losses as fractions.
+
+    Returns:
+        pd.DataFrame: One row for each load of wood.
+    """
     tests = load_table("stove_tests.csv", dtype={"test": str})
     tests["burn_rate_lb_per_h"] = tests["burn_rate_kg_h"] * LB_PER_KG
     tests["flue_flow_lb_per_h"] = tests["flue_flow_g_s"] * _LB_PER_H_PER_G_PER_S
@@ -45,7 +49,11 @@ def load_stove_tests() -> pd.DataFrame:
 
 
 def load_surface_tests() -> pd.DataFrame:
-    """Loads the tests with surface temperatures."""
+    """Loads the tests with surface temperatures.
+
+    Returns:
+        pd.DataFrame: One row for each test.
+    """
     tests = load_table("stove_surface_tests.csv")
     tests["burn_rate_lb_per_h"] = tests["burn_rate_kg_h"] * LB_PER_KG
     tests["moisture"] = tests["moisture_wet_pct"] / 100
@@ -53,7 +61,14 @@ def load_surface_tests() -> pd.DataFrame:
 
 
 def infer_conductance(tests: pd.DataFrame) -> np.ndarray:
-    """Infers the heat transfer from fire to room per degree, in Btu/h per F, from measured flue temperatures."""
+    """Infers the heat transfer from fire to room from measured flue temperatures.
+
+    Args:
+        tests (pd.DataFrame): Laboratory tests.
+
+    Returns:
+        np.ndarray: Conductance in Btu/h per F.
+    """
     capacity_btu_per_h_per_f = stove.compute_flue_capacity(
         tests["burn_rate_lb_per_h"], tests["flue_flow_lb_per_h"], tests["moisture"]
     )
@@ -66,8 +81,11 @@ def infer_conductance(tests: pd.DataFrame) -> np.ndarray:
 def fit_conductance(tests: pd.DataFrame) -> tuple[float, float, float]:
     """Fits the power law between conductance and flue gas flow.
 
+    Args:
+        tests (pd.DataFrame): Laboratory tests.
+
     Returns:
-        The coefficient, the exponent, and the standard deviation of the logarithmic error.
+        tuple[float, float, float]: The coefficient, the exponent, and the standard deviation of the logarithmic error.
     """
     log_flow = np.log(tests["flue_flow_lb_per_h"])
     log_conductance = np.log(infer_conductance(tests))
@@ -77,7 +95,14 @@ def fit_conductance(tests: pd.DataFrame) -> tuple[float, float, float]:
 
 
 def fit_stove(tests: pd.DataFrame) -> WoodStove:
-    """Fits the constants of one stove type to its tests."""
+    """Fits the constants of one stove type to its tests.
+
+    Args:
+        tests (pd.DataFrame): Tests of the stoves of one type.
+
+    Returns:
+        WoodStove: The fitted stove.
+    """
     burn_rate = tests["burn_rate_lb_per_h"].to_numpy()
     airflow = np.column_stack([np.ones_like(burn_rate), burn_rate])
     leak, gas_per_lb = optimize.nnls(airflow, tests["flue_flow_lb_per_h"].to_numpy())[0]
@@ -93,7 +118,15 @@ def fit_stove(tests: pd.DataFrame) -> WoodStove:
 
 
 def predict_efficiency(model_stove: WoodStove, tests: pd.DataFrame) -> np.ndarray:
-    """Predicts the efficiency of each test from its burn rate and moisture alone."""
+    """Predicts the efficiency of each test from its burn rate and moisture alone.
+
+    Args:
+        model_stove (WoodStove): The stove model.
+        tests (pd.DataFrame): Tests to predict.
+
+    Returns:
+        np.ndarray: Efficiency as a fraction.
+    """
     return np.array(
         [
             float(model_stove.run_at_burn_rate(rate, moisture).efficiency)
@@ -105,9 +138,13 @@ def predict_efficiency(model_stove: WoodStove, tests: pd.DataFrame) -> np.ndarra
 def evaluate_efficiency(tests: pd.DataFrame) -> pd.DataFrame:
     """Predicts efficiency for tests that were used in the fit and tests that were not.
 
+    Args:
+        tests (pd.DataFrame): Laboratory tests.
+
     Returns:
-        One row per test, with the error of the published constants ("fitted" for the California study, "new_study" for
-        the DOE study) and the error when the test's own stove was left out ("new_stove", noncatalytic only).
+        pd.DataFrame: One row per test, with the error of the published constants ("fitted" for the California study,
+        "new_study" for the DOE study) and the error when the test's own stove was left out ("new_stove", noncatalytic
+        only).
     """
     results = tests.copy()
     results["predicted"] = np.nan
@@ -127,8 +164,12 @@ def evaluate_efficiency(tests: pd.DataFrame) -> pd.DataFrame:
 def evaluate_surface_tests(tests: pd.DataFrame) -> pd.DataFrame:
     """Compares predicted heat output with the temperature of the stove's surface.
 
+    Args:
+        tests (pd.DataFrame): Tests with surface temperatures.
+
     Returns:
-        One row per test, with the predicted flue temperature and the surface area implied by the predicted heat.
+        pd.DataFrame: One row per test, with the predicted flue temperature and the surface area implied by the
+        predicted heat.
     """
     results = tests.copy()
     noncatalytic = WoodStove.from_type(StoveType.NONCATALYTIC)
@@ -146,7 +187,11 @@ def evaluate_surface_tests(tests: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_certification_tests() -> pd.DataFrame:
-    """Loads the test runs of a stove's certification report, with efficiencies and moisture as fractions."""
+    """Loads the test runs of a stove's certification report, with efficiencies and moisture as fractions.
+
+    Returns:
+        pd.DataFrame: One row for each run.
+    """
     runs = load_table("stove_certification.csv").set_index("run")
     runs["burn_rate_lb_per_h"] = runs["burn_rate_kg_h"] * LB_PER_KG
     runs["moisture"] = runs["moisture_wet_pct"] / 100
@@ -155,12 +200,23 @@ def load_certification_tests() -> pd.DataFrame:
 
 
 def load_certification_temps() -> pd.DataFrame:
-    """Loads the surface temperatures during the certification runs."""
+    """Loads the surface temperatures during the certification runs.
+
+    Returns:
+        pd.DataFrame: One row for each reading.
+    """
     return load_table("stove_certification_temps.csv")
 
 
 def create_certified_stove(runs: pd.DataFrame) -> WoodStove:
-    """Creates the certified stove from its airflow and combustion efficiency."""
+    """Creates the certified stove from its airflow and combustion efficiency.
+
+    Args:
+        runs (pd.DataFrame): Runs of the certification report.
+
+    Returns:
+        WoodStove: The stove.
+    """
     return WoodStove.from_certification(
         runs["burn_rate_lb_per_h"], runs["air_fuel_ratio"], runs["combustion_efficiency_pct"] / 100
     )
@@ -169,9 +225,12 @@ def create_certified_stove(runs: pd.DataFrame) -> WoodStove:
 def evaluate_certification(runs: pd.DataFrame) -> pd.DataFrame:
     """Predicts the certified efficiency of each run.
 
+    Args:
+        runs (pd.DataFrame): Runs of the certification report.
+
     Returns:
-        The measured efficiency, and predictions from the stove's own airflow and combustion efficiency ("report") and
-        from the constants of its type ("type"), in percent.
+        pd.DataFrame: The measured efficiency, and predictions from the stove's own airflow and combustion efficiency
+        ("report") and from the constants of its type ("type"), in percent.
     """
     results = runs[["burn_rate_lb_per_h", "efficiency_pct"]].copy()
     results["report"] = 100 * predict_efficiency(create_certified_stove(runs), runs)
@@ -182,8 +241,12 @@ def evaluate_certification(runs: pd.DataFrame) -> pd.DataFrame:
 def evaluate_certified_surface(runs: pd.DataFrame, temps: pd.DataFrame) -> pd.DataFrame:
     """Compares surface temperature with heat output in the certification runs.
 
+    Args:
+        runs (pd.DataFrame): Runs of the certification report.
+        temps (pd.DataFrame): Surface temperatures during the runs.
+
     Returns:
-        One row per run. The area is the reported heat over the flux at the average surface temperature.
+        pd.DataFrame: One row per run. The area is the reported heat over the flux at the average surface temperature.
     """
     groups = temps.groupby("run")
     fluxes = stove.compute_surface_heat_flux(temps["surface_f"], temps["room_f"])
@@ -195,7 +258,14 @@ def evaluate_certified_surface(runs: pd.DataFrame, temps: pd.DataFrame) -> pd.Da
 
 
 def evaluate_homes(wood_moisture: float = 0.18) -> pd.DataFrame:
-    """Compares measured efficiency in homes with the laboratory model at the same burn rate."""
+    """Compares measured efficiency in homes with the laboratory model at the same burn rate.
+
+    Args:
+        wood_moisture (float): Moisture to assume, because it was not tabulated.
+
+    Returns:
+        pd.DataFrame: Measured and modeled efficiency in percent, and their ratio, for each type of stove.
+    """
     homes = load_table("stove_home_efficiency.csv")
     homes["burn_rate_lb_per_h"] = homes["burn_rate_kg_h"] * LB_PER_KG
     homes["laboratory_pct"] = [

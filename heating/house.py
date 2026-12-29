@@ -17,18 +17,10 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+from birches.common.parallel import run_in_parallel
 from birches.heater import OperatingPoint
-from birches.house import (
-    HELD_ROOM_TEMP_F,
-    WARMUP_H,
-    HouseResult,
-    HouseSimulation,
-    Site,
-    ZoneSimulation,
-    compute_zone_loss,
-    compute_zone_response,
-)
-from birches.parallel import run_in_parallel
+from birches.house import HouseResult, HouseSimulation, Site, ZoneSimulation, compute_zone_loss, compute_zone_response
+from birches.house.simulation import HELD_ROOM_TEMP_F, WARMUP_H
 from heating.envelope import compute_zone_ua, fill_with_typical
 from heating.settings import Settings
 
@@ -129,7 +121,15 @@ class House:
         return self._responses[0]
 
     def create_constant_day(self, outdoor_temp_f: float, first_hour: int = 6) -> Day:
-        """Creates a sunless day at one temperature, after many others like it."""
+        """Creates a sunless day at one temperature, after many others like it.
+
+        Args:
+            outdoor_temp_f (float): Outdoor temperature in every hour.
+            first_hour (int): Hour of the day at which the plan begins.
+
+        Returns:
+            Day: The day, as the planner needs it.
+        """
         ua = np.array(
             [
                 np.interp(outdoor_temp_f, _STEADY_TEMPS_F, self._compute_steady_ua(index))
@@ -169,11 +169,12 @@ class House:
         """Simulates the house at the usual temperature.
 
         Args:
-            hours: Hourly weather, as from data.load, that begins some weeks before the first period.
-            periods: First and last hour of each period.
+            hours (pd.DataFrame): Hourly weather, as from data.load, that begins some weeks before the first period.
+            periods (list[tuple]): First and last hour of each period.
 
         Returns:
-            The heat and the temperature of each zone in each period, with the names of the zones as columns.
+            list[tuple[pd.DataFrame, pd.DataFrame]]: The heat and the temperature of each zone in each period, with the
+            names of the zones as columns.
         """
         site, usual = self._create_site(hours), self.settings.comfort.usual
         starts = [_find_warmup(hours, start) for start, _ in periods]
@@ -198,9 +199,12 @@ class House:
         """Creates the days that begin at the given hours, with the weather that preceded them.
 
         Args:
-            hours: Rows of data.features.
-            starts: First hour of each day, in UTC.
-            hour_count: Hours in each day.
+            hours (pd.DataFrame): Rows of data.features.
+            starts (list[pd.Timestamp]): First hour of each day, in UTC.
+            hour_count (int): Hours in each day.
+
+        Returns:
+            list[Day]: The days, as the planner needs them.
         """
         length = pd.Timedelta(hours=hour_count - 1)
         ((heat, temps_f),) = self.hold(hours, [(min(starts), max(starts) + length)])
@@ -223,10 +227,14 @@ class House:
         """Runs a schedule through the simulator, with heaters that follow the thermostats as far as they can.
 
         Args:
-            hours: Rows of data.features, beginning some weeks before the start.
-            start: First hour of the schedule, in UTC. The house is held at the usual temperature until then.
-            setting_f: Setting of each thermostat in each hour, one row for each zone.
-            stove_btu_per_h: Heat from the stove in each zone and hour.
+            hours (pd.DataFrame): Rows of data.features, beginning some weeks before the start.
+            start (pd.Timestamp): First hour of the schedule, in UTC. The house is held at the usual temperature until
+                then.
+            setting_f (np.ndarray): Setting of each thermostat in each hour, one row for each zone.
+            stove_btu_per_h (np.ndarray | None): Heat from the stove in each zone and hour.
+
+        Returns:
+            PlanCheck: Heat, temperatures and cost in the simulator.
         """
         first = _find_warmup(hours, start)
         heaters = self.settings.create_heaters()

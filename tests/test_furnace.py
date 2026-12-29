@@ -5,10 +5,9 @@ import dataclasses
 import numpy as np
 import pytest
 
-from birches.combustion import NATURAL_GAS, PROPANE, compute_dew_point, compute_flue_loss
-from birches.ducts import DuctLocation, DuctSystem
-from birches.furnace import PropaneFurnace
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.fuel import NATURAL_GAS, PROPANE, compute_dew_point, compute_flue_loss
+from birches.furnace import DuctLocation, DuctSystem, PropaneFurnace
 from studies import validate_ducts
 
 FURNACE = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)

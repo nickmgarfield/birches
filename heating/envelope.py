@@ -11,7 +11,7 @@ import sys
 
 import pandas as pd
 
-from birches.building import (
+from birches.house import (
     AtticConstruction,
     Building,
     FoundationConstruction,
@@ -20,8 +20,10 @@ from birches.building import (
     WallConstruction,
     WindowType,
     Zone,
+    compute_buildings_ua,
 )
-from birches.house import OUTDOOR_TEMP_F, PARTS, WIND_MPH, compute_buildings_ua
+from birches.house.heat_loss import PARTS
+from birches.house.weather import OUTDOOR_TEMP_F, WIND_MPH
 from heating.settings import DEFAULT_PATH
 
 _WORTHWHILE_R = 5
@@ -79,14 +81,31 @@ _IMPROVEMENTS = {
 
 
 def fill_with_typical(building: Building) -> Building:
-    """Fills the attributes that nobody knows with typical ones."""
+    """Fills the attributes that nobody knows with typical ones.
+
+    Args:
+        building (Building): The building.
+
+    Returns:
+        Building: A copy in which nothing is unknown.
+    """
     if building.air_changes_at_50_pa is None and building.year_built is None:
         building = dataclasses.replace(building, year_built=TYPICAL_YEAR_BUILT)
     return building.fill_unknowns(Building(tuple(dataclasses.replace(TYPICAL, name=z.name) for z in building.zones)))
 
 
 def compute_heat_loss(building: Building) -> pd.DataFrame:
-    """Simulates the heat loss of each zone on a typical winter day, in Btu/h per F of temperature difference."""
+    """Simulates the heat loss of each zone on a typical winter day, in Btu/h per F of temperature difference.
+
+    Args:
+        building (Building): The building.
+
+    Returns:
+        pd.DataFrame: Heat loss in Btu/h per F, with a row for each part and a column for each zone, and totals of both.
+
+    Raises:
+        ValueError: Something about the building is unknown.
+    """
     if unknowns := building.list_unknowns():
         raise ValueError("These attributes are unknown: " + "; ".join(unknowns))
     table = pd.DataFrame(compute_buildings_ua([building])[0].T, PARTS, [zone.name for zone in building.zones])
@@ -96,7 +115,15 @@ def compute_heat_loss(building: Building) -> pd.DataFrame:
 
 
 def compute_zone_ua(building: Building, use_meter: bool = True) -> dict[str, float]:
-    """Computes the heat loss of each zone in Btu/h per F, from the meter where known and else from its construction."""
+    """Computes the heat loss of each zone, from the meter where known and else from its construction.
+
+    Args:
+        building (Building): The building.
+        use_meter (bool): Whether to use the values from the meter.
+
+    Returns:
+        dict[str, float]: Heat loss in Btu/h per F, by the name of the zone.
+    """
     if use_meter and building.metered_ua_btu_per_h_per_f is not None:
         return {zone.name: zone.metered_ua_btu_per_h_per_f for zone in building.zones}
     computed = compute_heat_loss(fill_with_typical(building)).loc["total"]
@@ -109,9 +136,15 @@ def compute_zone_ua(building: Building, use_meter: bool = True) -> dict[str, flo
 
 
 def compute_savings(building: Building) -> pd.Series:
-    """Computes how much each improvement reduces the heat loss of the whole house, in Btu/h per F.
+    """Computes how much each improvement reduces the heat loss of the whole house.
 
     An improvement is left out where the house already does nearly as well or better.
+
+    Args:
+        building (Building): The building.
+
+    Returns:
+        pd.Series: Savings in Btu/h per F by improvement, largest first.
     """
     improved = {label: building.replace_zones(change) for label, change in _IMPROVEMENTS.items()}
     improved["Seal a third of the air leaks"] = dataclasses.replace(building, sealed_leak_share=1 / 3)

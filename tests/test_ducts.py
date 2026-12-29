@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from birches.ducts import RECOVERED_FRACTIONS, DuctLocation, DuctSystem
+from birches.furnace import DuctLocation, DuctSystem
+from birches.furnace.ducts import RECOVERED_FRACTIONS
 from studies import validate_ducts
 
 BASEMENT = DuctSystem.from_house(1600.0, DuctLocation.BASEMENT)

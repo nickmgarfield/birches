@@ -1,7 +1,7 @@
 """Performance model of a wood stove.
 
 The model follows the energy in the wood: some leaves unburned, some as water vapor, some as hot flue gas, and the rest
-heats the room. The method, its accuracy and its limits are described in docs/wood-stove-model.md. Efficiencies use the
+heats the room. See docs/wood-stove-model.md. Efficiencies use the
 higher heating value of the wood.
 
 Typical usage example:
@@ -25,7 +25,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy import optimize
 
-from birches.checks import check_finite, check_not_negative, check_positive, check_share
+from birches.common.checks import check_finite, check_not_negative, check_positive, check_share
 from birches.heater import RATING_ROOM_TEMP_F
 
 WOOD_HEATING_VALUE_BTU_PER_LB = 8_510  # Higher heating value of dry wood.
@@ -94,6 +94,11 @@ class WoodStove:
         flue_gas_lb_per_lb: Flue gas added per lb of dry wood.
         clean_chemical_loss: Unburned share of the wood's energy at a high burn rate.
         smolder_chemical_loss: Additional unburned share as the burn rate approaches zero.
+
+    Example:
+        >>> stove = WoodStove.from_type(StoveType.NONCATALYTIC)
+        >>> round(float(stove.run_at_burn_rate(4, wood_moisture=0.2).efficiency), 2)
+        0.7
     """
 
     flue_leak_lb_per_h: float
@@ -111,7 +116,14 @@ class WoodStove:
 
     @classmethod
     def from_type(cls, stove_type: StoveType) -> "WoodStove":
-        """Creates a typical stove of the given type."""
+        """Creates a typical stove of the given type.
+
+        Args:
+            stove_type (StoveType): Kind of stove.
+
+        Returns:
+            WoodStove: The average stove of that kind in laboratory tests.
+        """
         return TYPICAL_STOVES[stove_type]
 
     @classmethod
@@ -124,13 +136,14 @@ class WoodStove:
         """Creates a stove from its certification report, which US manufacturers must publish.
 
         Args:
-            dry_burn_rates_lb_per_h: Burn rate of each test run. At least two must differ.
-            air_fuel_ratios: Mass of air per mass of dry wood in each run.
-            combustion_efficiencies: Combustion efficiency of each run as a fraction, on the higher heating value.
+            dry_burn_rates_lb_per_h (Sequence[float]): Burn rate of each test run. At least two must differ.
+            air_fuel_ratios (Sequence[float]): Mass of air per mass of dry wood in each run.
+            combustion_efficiencies (Sequence[float]): Combustion efficiency of each run as a fraction, on the higher
+                heating value.
 
         Returns:
-            A stove whose airflow is a straight line through the runs and whose chemical loss is their average. Neither
-            the leak nor the slope of the line is negative, because less air than none cannot flow.
+            WoodStove: A stove whose airflow is a straight line through the runs and whose chemical loss is their
+            average. Neither the leak nor the slope of the line is negative, because less air than none cannot flow.
 
         Raises:
             ValueError: The runs do not match, have impossible values or all have the same burn rate.
@@ -157,12 +170,12 @@ class WoodStove:
         """Computes performance at a steady burn rate.
 
         Args:
-            dry_burn_rate_lb_per_h: Wood burned per hour, without its water. Must be positive.
-            wood_moisture: Share of the wood's total weight that is water.
-            room_temp_f: Room temperature.
+            dry_burn_rate_lb_per_h (float | np.ndarray): Wood burned per hour, without its water. Must be positive.
+            wood_moisture (float): Share of the wood's total weight that is water.
+            room_temp_f (float): Room temperature.
 
         Returns:
-            Performance averaged over a load of wood.
+            StoveOperatingPoint: Performance averaged over a load of wood.
 
         Raises:
             ValueError: A burn rate is not positive, or the wood is too wet to burn.
@@ -228,13 +241,29 @@ CHIMNEY_LOSS_AIR_CLOSED_BTU = 8_200
 
 
 def compute_latent_loss(wood_moisture) -> np.ndarray:
-    """Computes the share of the wood's energy that leaves as water vapor."""
+    """Computes the share of the wood's energy that leaves as water vapor.
+
+    Args:
+        wood_moisture (float | np.ndarray): Share of the wood's total weight that is water.
+
+    Returns:
+        np.ndarray: The loss as a fraction of the higher heating value.
+    """
     water_lb_per_lb = WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
     return water_lb_per_lb * _LATENT_HEAT_BTU_PER_LB / WOOD_HEATING_VALUE_BTU_PER_LB
 
 
 def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moisture) -> np.ndarray:
-    """Computes the heat capacity flow of the flue gas and its water vapor, in Btu/h per F."""
+    """Computes the heat capacity flow of the flue gas and its water vapor, in Btu/h per F.
+
+    Args:
+        dry_burn_rate_lb_per_h (float | np.ndarray): Dry wood burned.
+        flue_flow_lb_per_h (float | np.ndarray): Flow of dry gas up the flue.
+        wood_moisture (float | np.ndarray): Share of the wood's total weight that is water.
+
+    Returns:
+        np.ndarray: Heat capacity flow in Btu/h per F.
+    """
     water_lb_per_lb = WATER_FROM_HYDROGEN_LB_PER_LB + np.divide(wood_moisture, 1 - np.asarray(wood_moisture))
     return (
         flue_flow_lb_per_h * _DRY_FLUE_GAS_CAPACITY_BTU_PER_LB_F
@@ -243,7 +272,14 @@ def compute_flue_capacity(dry_burn_rate_lb_per_h, flue_flow_lb_per_h, wood_moist
 
 
 def compute_conductance(flue_flow_lb_per_h) -> np.ndarray:
-    """Computes the heat transfer from the fire to the room per degree, in Btu/h per F."""
+    """Computes the heat transfer from the fire to the room per degree, in Btu/h per F.
+
+    Args:
+        flue_flow_lb_per_h (float | np.ndarray): Flow of dry gas up the flue.
+
+    Returns:
+        np.ndarray: Conductance in Btu/h per F.
+    """
     return CONDUCTANCE_COEFFICIENT * np.power(flue_flow_lb_per_h, CONDUCTANCE_EXPONENT)
 
 
@@ -251,11 +287,11 @@ def compute_surface_heat_flux(surface_temp_f, room_temp_f=RATING_ROOM_TEMP_F) ->
     """Computes the heat that a hot surface gives a room, by radiation and natural convection.
 
     Args:
-        surface_temp_f: Average surface temperature.
-        room_temp_f: Room temperature.
+        surface_temp_f (float | np.ndarray): Average surface temperature.
+        room_temp_f (float | np.ndarray): Room temperature.
 
     Returns:
-        Heat per area, in Btu/h per ft2.
+        np.ndarray: Heat per area, in Btu/h per ft2.
     """
     surface_r = np.asarray(surface_temp_f, dtype=float) + _FAHRENHEIT_TO_RANKINE
     room_r = np.asarray(room_temp_f, dtype=float) + _FAHRENHEIT_TO_RANKINE

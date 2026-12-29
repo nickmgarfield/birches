@@ -1,13 +1,13 @@
-"""How good is the 24 h forecast? Retrain monthly, predict only unseen heating-season days.
+"""Measures how good the 24-hour forecast is on days of the heating season that it has not seen.
 
     python -m heating.backtest
 
-Weather is what actually happened, so live results will be somewhat worse.
+The forecast is retrained every month. The weather is what actually happened, so live results will be somewhat worse.
 """
 
 import pandas as pd
 
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
 from heating.data import features, load
 from heating.forecast import fit_predict
 
@@ -15,12 +15,27 @@ _TEST_MONTHS = (11, 12, 1, 2, 3)
 
 
 def r2(y, p):
-    """Computes the share of the variance that predictions explain."""
+    """Computes the share of the variance that predictions explain.
+
+    Args:
+        y (pd.Series): Measured values.
+        p (pd.Series): Predicted values.
+
+    Returns:
+        float: R squared, which is 1 for perfect predictions and 0 for predicting the average.
+    """
     return 1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum()
 
 
 def run(x):
-    """Predicts every hour of each winter month after the first year with a model trained only on earlier months."""
+    """Predicts every hour of each winter month after the first year with a model trained only on earlier months.
+
+    Args:
+        x (pd.DataFrame): Rows of data.features.
+
+    Returns:
+        pd.DataFrame: One row per hour, with the measured use, four forecasts and the 10% and 90% quantiles.
+    """
     out = []
     first_test = x["date"].iloc[0] + pd.DateOffset(years=1)
     for start in pd.date_range(first_test, x["date"].iloc[-1], freq="MS"):

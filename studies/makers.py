@@ -27,9 +27,9 @@ import numpy as np
 import openpyxl
 import pandas as pd
 
-from birches.cycle import HeatPumpConstants
-from birches.heat_pump import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD, HeatPump
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.heat_pump import HeatPump, HeatPumpConstants
+from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
 from studies import calibrate_heat_pump
 from studies.validate_heat_pump import extrapolate_line, format_error_table
 
@@ -124,10 +124,10 @@ def load_products(path: str) -> list[Product]:
     """Loads the NEEP list and keeps one entry per distinct outdoor unit.
 
     Args:
-        path: Path of the spreadsheet.
+        path (str): Path of the spreadsheet.
 
     Returns:
-        Products with plausible ratings, sorted by maker.
+        list[Product]: Products with plausible ratings, sorted by maker.
     """
     sheet = openpyxl.load_workbook(path, data_only=True).worksheets[0]
     all_products = [
@@ -274,7 +274,14 @@ def _compute_group_errors(products: list[Product], log_constants: np.ndarray) ->
 
 
 def group_cold_cop_by_maker(products: list[Product]) -> dict[str, list[float]]:
-    """Collects COP at 5 F and maximum output for ductless units of named makers."""
+    """Collects COP at 5 F and maximum output for ductless units of named makers.
+
+    Args:
+        products (list[Product]): Products on the NEEP list.
+
+    Returns:
+        dict[str, list[float]]: COPs of each maker's units.
+    """
     cops_by_maker = {}
     for product in products:
         if product.unit_type == "ductless" and product.maker != "Other":
@@ -285,15 +292,14 @@ def group_cold_cop_by_maker(products: list[Product]) -> dict[str, list[float]]:
 def compute_variance_share_between_makers(values: pd.Series, makers: pd.Series) -> float:
     """Computes how much of the variance is due to differences between makers.
 
-    This is the intraclass correlation from a one-way random effects analysis of
-    variance, for groups of unequal size.
+    This is the intraclass correlation from a one-way random effects analysis of variance, for groups of unequal size.
 
     Args:
-        values: A quantity for each unit.
-        makers: The maker of each unit.
+        values (pd.Series): A quantity for each unit.
+        makers (pd.Series): The maker of each unit.
 
     Returns:
-        A share between 0 and 1.
+        float: A share between 0 and 1.
     """
     has_siblings = makers.map(makers.value_counts()) > 1
     values, makers = values[has_siblings], makers[has_siblings]

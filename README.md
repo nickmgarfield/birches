@@ -6,26 +6,25 @@ Compares ways to heat a house: heat pumps, oil, propane and wood. The equipment 
 measurements, and the house is simulated by [OCHRE](https://github.com/NREL/OCHRE), from a national laboratory. Heat is in
 Btu, temperature in °F and money in dollars.
 
-This is a proof of concept. It estimates the heat loss of a US address from public data, and compares what a year of heating
-would cost there with each system. For one house in detail, it plans the cheapest day of heating.
+This is a proof of concept. Describe a house in one file, and it compares what a year of heating would cost with each
+system. It also plans the cheapest day of heating.
 
 ## Try it
 
-Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does not support newer versions of Python.
+Needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs everything else, including Python 3.12.
 
-    poetry install
-    poetry run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
-    poetry run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
-    poetry run python -m homescan.server                   # 3D model and yearly costs for an address, in the browser
-    poetry run python -m comparison.compare "address"      # the yearly costs and greenhouse gases, as text
-    poetry run python -m pytest tests
+    uv sync
+    uv run python -m heating.plan --date 2025-01-21    # the cheapest day for the example house
+    uv run python -m heating.sensitivity               # does a wood stove pay, by size and insulation?
+    uv run python -m comparison.compare ME             # yearly costs and greenhouse gases, at the prices of Maine
+    uv run python -m pytest tests
 
 ## Use the models in your own code
 
 The models also install as a library, without the programs above:
 
-    pip install "birches @ git+https://github.com/nickmgarfield/which-heat"
-    pip install "birches[house] @ git+https://github.com/nickmgarfield/which-heat"    # with the house simulator
+    pip install "birches @ git+https://github.com/nickmgarfield/birches"
+    pip install "birches[house] @ git+https://github.com/nickmgarfield/birches"    # with the house simulator
 
 The first needs only NumPy and SciPy, on Python 3.11 or newer. The second adds OCHRE, which needs Python 3.11 or 3.12.
 
@@ -41,12 +40,11 @@ print(hour.power_kw)
 
 | Folder | What it holds |
 |---|---|
-| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions |
+| `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, and their emissions. [Guide](birches/README.md) |
 | `comparison/` | Yearly cost and greenhouse gases of each heating system for one house |
 | `heating/` | The planner, which finds the cheapest way to heat a house for a day |
-| `homescan/` | A 3D model and heat-loss estimate from an address |
 | `example/` | An invented house, with real weather and a simulated meter |
-| `data/` | Published measurements that the models are tested against, with their sources |
+| `data/` | Published measurements that the models are tested against. [Every source](data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |
 
@@ -55,23 +53,27 @@ To change the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How the yearly comparison works
 
-1. The scan gives a low, a middle and a high estimate of the heat loss. See `homescan/`.
-2. OCHRE heats each version to 68 °F through a typical year of weather in that county.
+1. `house.toml` describes the house. Whatever it leaves out is given a typical value.
+2. OCHRE holds the house at its usual temperature through the latest whole year in `weather.csv`.
 3. Each system is sized for the house. The equipment models give the fuel and electricity it uses in every hour.
-4. Average prices for homes in the state turn that into dollars. You can change them on the page.
+4. Average prices for homes in the state turn that into dollars.
 
 It covers energy alone: no equipment, installation, service or hot water. Nobody has checked it against yearly bills yet.
 Prices are in `data/fuel_prices.csv`, and `studies/create_fuel_prices.py` updates them.
 
 ## The papers
 
-- [Heat pumps in the laboratory](docs/heat-pump-model.md)
-- [Heat pumps installed in homes](docs/installed-heat-pumps.md)
-- [Oil boilers](docs/oil-boiler-model.md)
-- [Wood stoves](docs/wood-stove-model.md)
-- [Ducts and propane](docs/ducts-and-propane.md)
-- [The house and the planner](docs/house-model.md)
-- [Greenhouse gases, and three ways to count wood](docs/emissions.md)
+Each begins with a summary in plain words. The PDFs are for reading and printing.
+
+| Subject | On GitHub | To print |
+|---|---|---|
+| Heat pumps in the laboratory | [heat-pump-model](docs/heat-pump-model.md) | [PDF](docs/pdfs/heat-pump-model.pdf) |
+| Heat pumps installed in homes | [installed-heat-pump-model](docs/installed-heat-pump-model.md) | [PDF](docs/pdfs/installed-heat-pump-model.pdf) |
+| Oil boilers | [oil-boiler-model](docs/oil-boiler-model.md) | [PDF](docs/pdfs/oil-boiler-model.pdf) |
+| Wood stoves | [wood-stove-model](docs/wood-stove-model.md) | [PDF](docs/pdfs/wood-stove-model.pdf) |
+| Ducts and propane | [duct-propane-model](docs/duct-propane-model.md) | [PDF](docs/pdfs/duct-propane-model.pdf) |
+| The house and the planner | [house-model](docs/house-model.md) | [PDF](docs/pdfs/house-model.pdf) |
+| Greenhouse gases, and three ways to count wood | [emissions-model](docs/emissions-model.md) | [PDF](docs/pdfs/emissions-model.pdf) |
 
 ## License
 

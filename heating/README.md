@@ -11,13 +11,12 @@ are in Btu; only prices use the units on the bill (kWh, gallon, cord).
     python -m heating.rates                            # delivery rates compared on past usage
     python -m heating.sensitivity                      # house size x insulation: does the stove pay?
     python -m heating.envelope                         # where the heat goes, from the construction of the house
-    python -m homescan.server                          # 3D model and heat loss of any US address, in the browser
     python -m heating.stove_history --days 14          # past fires and heat loss, from the meter
     python -m heating.backtest                         # forecast accuracy, about 1 min
     python -m studies.validate_planner         # do the plans hold up in the simulator? about 1 min
     python -m pytest tests
 
-Run from the repo root, after `poetry install` with Python 3.11 or 3.12. OCHRE does not support newer ones. Live mode sends the coordinates you give it to Open-Meteo.
+Run from the repo root, after `uv sync`, with `uv run` in front of each command. Live mode sends the coordinates you give it to Open-Meteo.
 
 ## Example and your own house
 
@@ -57,7 +56,7 @@ while those in other zones keep running.
 
 **House: simulated by OCHRE.** [OCHRE](https://github.com/NREL/OCHRE) is a house simulator from a national laboratory. It
 follows the heat through every layer of the walls, floors and ceilings, the sun through the windows, and the attic and
-basement. `birches/house.py` builds an OCHRE house from `[building]` in `house.toml`, and any heater or the stove can heat
+basement. `birches/house/` builds an OCHRE house from `[building]` in `house.toml`, and any heater or the stove can heat
 it. The planner takes two things from the simulation: the heat that each zone needs at the usual temperature, and how the
 rooms respond to more or less. It then runs its final settings through the full simulation, and `heating.plan` prints both.
 On 29 winter days the two agreed on the cost of holding 68 F within 1%, and always on whether the settings pay. The planner

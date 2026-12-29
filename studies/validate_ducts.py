@@ -10,12 +10,15 @@ import numpy as np
 import pandas as pd
 from scipy import optimize
 
-from birches import ducts
 from birches.boiler import CondensingBoiler
-from birches.combustion import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
-from birches.ducts import DuctLocation, DuctSystem
-from birches.furnace import PropaneFurnace
-from birches.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, CFM_PER_M3_PER_H, FT2_PER_M2, celsius_to_fahrenheit
+from birches.common.units import (
+    AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM,
+    CFM_PER_M3_PER_H,
+    FT2_PER_M2,
+    celsius_to_fahrenheit,
+)
+from birches.fuel import NATURAL_GAS, PROPANE, Fuel, compute_dew_point, compute_flue_loss
+from birches.furnace import DuctLocation, DuctSystem, PropaneFurnace, ducts
 from studies import load_table
 from studies.validate_boiler import load_boiler_tests
 
@@ -41,7 +44,11 @@ ITHACA_COMBUSTION_EFFICIENCY = 0.89
 
 
 def load_duct_tests() -> pd.DataFrame:
-    """Loads the tests of ducts in California homes. A missing airflow is taken from the other test of the house."""
+    """Loads the tests of ducts in California homes. A missing airflow is taken from the other test of the house.
+
+    Returns:
+        pd.DataFrame: One row for each house and stage of the work.
+    """
     tests = load_table("duct_tests.csv")
     tests["airflow_cfm"] = tests.groupby("house")["airflow_m3_per_h"].ffill() * CFM_PER_M3_PER_H
     tests["floor_area_ft2"] = tests["floor_area_m2"] * FT2_PER_M2
@@ -49,12 +56,20 @@ def load_duct_tests() -> pd.DataFrame:
 
 
 def load_duct_home_efficiency() -> pd.DataFrame:
-    """Loads the efficiency of duct systems in manufactured homes."""
+    """Loads the efficiency of duct systems in manufactured homes.
+
+    Returns:
+        pd.DataFrame: One row for each home.
+    """
     return load_table("duct_home_efficiency.csv").set_index("site")
 
 
 def load_duct_benchmarks() -> pd.DataFrame:
-    """Loads the simulated delivery efficiency of basement ducts."""
+    """Loads the simulated delivery efficiency of basement ducts.
+
+    Returns:
+        pd.DataFrame: One row for each simulated case.
+    """
     benchmarks = load_table("duct_benchmarks.csv")
     benchmarks["floor_area_ft2"] = benchmarks["floor_area_m2"] * FT2_PER_M2
     benchmarks["airflow_cfm"] = benchmarks["airflow_m3_per_h"] * CFM_PER_M3_PER_H
@@ -63,7 +78,11 @@ def load_duct_benchmarks() -> pd.DataFrame:
 
 
 def load_furnace_tests() -> pd.DataFrame:
-    """Loads the tests of furnaces in homes and in the laboratory."""
+    """Loads the tests of furnaces in homes and in the laboratory.
+
+    Returns:
+        pd.DataFrame: One row for each furnace.
+    """
     return load_table("furnace_tests.csv").set_index("furnace")
 
 
@@ -80,7 +99,15 @@ def _create_ducts(row, insulation_r: float, location: DuctLocation, **resistance
 
 
 def predict_benchmarks(benchmarks: pd.DataFrame, **resistances) -> np.ndarray:
-    """Predicts the delivery efficiency of each simulated case, as a fraction."""
+    """Predicts the delivery efficiency of each simulated case.
+
+    Args:
+        benchmarks (pd.DataFrame): The cases.
+        **resistances (float): Attributes of DuctSystem to try, such as bare_duct_r.
+
+    Returns:
+        np.ndarray: Delivery efficiency as a fraction.
+    """
     return np.array(
         [
             _create_ducts(row, row.insulation_r, DuctLocation.BASEMENT, **resistances)
@@ -103,7 +130,15 @@ def _run_duct_test(row, **resistances) -> ducts.DuctOperatingPoint:
 
 
 def fit_duct_resistance(benchmarks: pd.DataFrame, tests: pd.DataFrame) -> dict[str, float]:
-    """Fits the resistance of duct walls to the simulated cases and to the average conduction loss in homes."""
+    """Fits the resistance of duct walls to the simulated cases and to the average conduction loss in homes.
+
+    Args:
+        benchmarks (pd.DataFrame): The simulated cases.
+        tests (pd.DataFrame): Tests of ducts in homes.
+
+    Returns:
+        dict[str, float]: The best bare_duct_r and insulation_effectiveness.
+    """
 
     def compute_errors(parameters):
         resistances = dict(zip(("bare_duct_r", "insulation_effectiveness"), parameters, strict=True))
@@ -116,7 +151,14 @@ def fit_duct_resistance(benchmarks: pd.DataFrame, tests: pd.DataFrame) -> dict[s
 
 
 def evaluate_duct_tests(tests: pd.DataFrame) -> pd.DataFrame:
-    """Predicts the delivery efficiency in each California home, in percent."""
+    """Predicts the delivery efficiency in each California home.
+
+    Args:
+        tests (pd.DataFrame): Tests of ducts in homes.
+
+    Returns:
+        pd.DataFrame: Measured and predicted efficiency in percent, and the error in points.
+    """
     results = tests[["house", "stage", "delivery_pct"]].copy()
     results["predicted_pct"] = [100 * float(_run_duct_test(row).delivery_efficiency) for row in tests.itertuples()]
     results["error"] = results["predicted_pct"] - results["delivery_pct"]
@@ -124,7 +166,11 @@ def evaluate_duct_tests(tests: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_cold_homes() -> pd.DataFrame:
-    """Loads the average results of ducts in homes tested in cold weather."""
+    """Loads the average results of ducts in homes tested in cold weather.
+
+    Returns:
+        pd.DataFrame: Results by group of homes.
+    """
     return load_table("duct_cold_homes.csv").set_index("group")
 
 
@@ -132,12 +178,13 @@ def predict_cold_homes(homes: pd.DataFrame, supply_share: float = 0.5, pressure_
     """Predicts the average efficiency of ducts in cold weather. None of these results was used to set the model.
 
     Args:
-        homes: Average conditions from load_cold_homes.
-        supply_share: Fraction of the leakage that is in the supply ducts, which the source does not report.
-        pressure_share: Average pressure at the leaks, as a fraction of the pressure at the furnace. Also not reported.
+        homes (pd.DataFrame): Average conditions from load_cold_homes.
+        supply_share (float): Fraction of the leakage that is in the supply ducts, which the source does not report.
+        pressure_share (float): Average pressure at the leaks, as a fraction of the pressure at the furnace. Also not
+            reported.
 
     Returns:
-        Delivery and distribution efficiency, in percent.
+        pd.DataFrame: Delivery and distribution efficiency, in percent.
     """
 
     def compute_leakage(share, furnace_pressure_pa):
@@ -171,8 +218,11 @@ def predict_cold_homes(homes: pd.DataFrame, supply_share: float = 0.5, pressure_
 def evaluate_recovery(homes: pd.DataFrame) -> pd.DataFrame:
     """Predicts each home's system efficiency using the heat recovered in the others.
 
+    Args:
+        homes (pd.DataFrame): Results of the manufactured homes.
+
     Returns:
-        The fraction recovered in each home, and the error of the prediction in percentage points.
+        pd.DataFrame: The fraction recovered in each home, and the error of the prediction in percentage points.
     """
     results = pd.DataFrame(index=homes.index)
     results["recovered"] = (homes["system_pct"] - homes["delivery_pct"]) / (100 - homes["delivery_pct"])
@@ -184,7 +234,14 @@ def evaluate_recovery(homes: pd.DataFrame) -> pd.DataFrame:
 
 
 def evaluate_furnaces(tests: pd.DataFrame) -> pd.DataFrame:
-    """Predicts steady efficiency in homes from the temperature and oxygen of the flue gas, in percent."""
+    """Predicts steady efficiency in homes from the temperature and oxygen of the flue gas.
+
+    Args:
+        tests (pd.DataFrame): Tests of furnaces.
+
+    Returns:
+        pd.DataFrame: Measured and predicted efficiency in percent, and the error in points.
+    """
     results = tests[["type", "home_steady_pct"]].copy()
     flue_loss = compute_flue_loss(NATURAL_GAS, tests["flue_temp_f"], tests["oxygen_pct"] / 100)
     results["predicted_pct"] = 100 * (1 - flue_loss)
@@ -193,7 +250,11 @@ def evaluate_furnaces(tests: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_condensing_tests() -> pd.DataFrame:
-    """Loads the tests of a condensing gas boiler with its burner on, at any firing rate and temperature."""
+    """Loads the tests of a condensing gas boiler with its burner on, at any firing rate and temperature.
+
+    Returns:
+        pd.DataFrame: One row for each test.
+    """
     tests = load_boiler_tests(representative_only=False)
     tests = tests[(tests["unit"] == "11") & (tests["mode"] == "steady")].copy()
     tests["efficiency"] = tests["heat_btu_per_h"] / tests["fuel_btu_per_h"]
@@ -201,7 +262,14 @@ def load_condensing_tests() -> pd.DataFrame:
 
 
 def fit_condensing_boiler(tests: pd.DataFrame) -> CondensingBoiler:
-    """Fits the flue temperature and jacket loss of a condensing boiler to steady tests."""
+    """Fits the flue temperature and jacket loss of a condensing boiler to steady tests.
+
+    Args:
+        tests (pd.DataFrame): Steady tests of the boiler.
+
+    Returns:
+        CondensingBoiler: The fitted boiler.
+    """
 
     def create_boiler(parameters):
         return CondensingBoiler(85_000, fuel=NATURAL_GAS, approach_f=parameters[0], jacket_loss=parameters[1])
@@ -217,12 +285,27 @@ def fit_condensing_boiler(tests: pd.DataFrame) -> CondensingBoiler:
 
 
 def predict_ithaca(boiler: CondensingBoiler) -> float:
-    """Predicts the combustion efficiency of a condensing boiler that was not used in the fit."""
+    """Predicts the combustion efficiency of a condensing boiler that was not used in the fit.
+
+    Args:
+        boiler (CondensingBoiler): The fitted boiler.
+
+    Returns:
+        float: Combustion efficiency as a fraction.
+    """
     return float(1 - compute_flue_loss(NATURAL_GAS, ITHACA_WATER_TEMP_F + boiler.approach_f, boiler.oxygen_fraction))
 
 
 def compute_propane_advantage(flue_temp_f=(300.0, 350.0, 400.0), oxygen_fraction: float = 0.08) -> np.ndarray:
-    """Computes how much more efficient propane is than natural gas at the same flue temperature, in points."""
+    """Computes how much more efficient propane is than natural gas at the same flue temperature.
+
+    Args:
+        flue_temp_f (float | np.ndarray): Temperature of the flue gas.
+        oxygen_fraction (float): Oxygen in the dry flue gas, by volume.
+
+    Returns:
+        np.ndarray: Difference in percentage points.
+    """
 
     def loss(fuel: Fuel):
         return compute_flue_loss(fuel, np.asarray(flue_temp_f), oxygen_fraction)
@@ -231,7 +314,16 @@ def compute_propane_advantage(flue_temp_f=(300.0, 350.0, 400.0), oxygen_fraction
 
 
 def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float = 25.0) -> pd.DataFrame:
-    """Tabulates distribution efficiency by location and treatment, for a furnace of typical size."""
+    """Tabulates distribution efficiency by location and treatment, for a furnace of typical size.
+
+    Args:
+        floor_area_ft2 (float): Floor area of the house.
+        outdoor_temp_f (float): Outdoor temperature.
+
+    Returns:
+        pd.DataFrame: Distribution efficiency as a fraction, with a row for each location and a column for each
+        treatment.
+    """
     furnace = PropaneFurnace(nominal_heat_btu_per_h=60_000, rated_efficiency=0.95)
     treatments = {"bare": (False, 0.0), "r4": (False, 4.0), "sealed": (True, 0.0), "sealed_r8": (True, 8.0)}
     return pd.DataFrame(
@@ -250,7 +342,16 @@ def summarize_duct_types(floor_area_ft2: float = 1600.0, outdoor_temp_f: float =
 
 
 def compute_low_airflow_losses(ducts_system: DuctSystem, flow_fractions, outdoor_temp_f: float = 25.0) -> np.ndarray:
-    """Computes distribution efficiency for a heat pump that lowers its heat and airflow together."""
+    """Computes how ducts perform with a heat pump that lowers its heat and airflow together.
+
+    Args:
+        ducts_system (DuctSystem): The ducts.
+        flow_fractions (float | np.ndarray): Heat and airflow as fractions of the full values.
+        outdoor_temp_f (float): Outdoor temperature.
+
+    Returns:
+        np.ndarray: Distribution efficiency as a fraction.
+    """
     flow_fractions = np.asarray(flow_fractions, dtype=float)
     return ducts_system.run_at_heat(
         34_000 * flow_fractions, 1000.0 * flow_fractions, outdoor_temp_f, _ROOM_TEMP_F
@@ -258,7 +359,7 @@ def compute_low_airflow_losses(ducts_system: DuctSystem, flow_fractions, outdoor
 
 
 def main() -> None:
-    """Prints the results reported in docs/ducts-and-propane.md."""
+    """Prints the results reported in docs/duct-propane-model.md."""
     benchmarks, tests = load_duct_benchmarks(), load_duct_tests()
     print("Fitted resistances:", fit_duct_resistance(benchmarks, tests))
     benchmarks["predicted_pct"] = 100 * predict_benchmarks(benchmarks)
@@ -267,6 +368,12 @@ def main() -> None:
     results = evaluate_duct_tests(tests)
     print(f"\nHomes: mean error {results['error'].abs().mean():.1f}, bias {results['error'].mean():.1f}")
     print(f"Average of all homes instead: {(tests['delivery_pct'] - tests['delivery_pct'].mean()).abs().mean():.1f}")
+    for stage, rows in results.groupby("stage"):
+        guess_error = (rows["delivery_pct"] - rows["delivery_pct"].mean()).abs().mean()
+        print(
+            f"  {stage}: mean error {rows['error'].abs().mean():.1f}, bias {rows['error'].mean():.1f}, "
+            f"average of the {stage} homes instead {guess_error:.1f}"
+        )
     by_stage = results.pivot(index="house", columns="stage", values=["delivery_pct", "predicted_pct"])
     gains = pd.DataFrame(
         {name: by_stage[name]["after"] - by_stage[name]["before"] for name in ("delivery_pct", "predicted_pct")}

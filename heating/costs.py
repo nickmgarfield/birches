@@ -27,7 +27,16 @@ class CostTable(NamedTuple):
 
     @classmethod
     def from_heater(cls, heater: Heater, settings: Settings, outdoor_temp_f) -> "CostTable":
-        """Computes what a heater costs to run at each outdoor temperature and output."""
+        """Computes what a heater costs to run at each outdoor temperature and output.
+
+        Args:
+            heater (Heater): The heater.
+            settings (Settings): Settings, for the prices and the usual temperature.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature in each hour.
+
+        Returns:
+            CostTable: The table, with one row for each hour.
+        """
         # Hours at the same temperature share one evaluation. Rounding to 0.1 F changes the cost by less than 0.1%.
         outdoor_temp_f, hour_of = np.unique(np.round(np.atleast_1d(outdoor_temp_f), 1), return_inverse=True)
         room_temp_f = settings.comfort.usual
@@ -37,11 +46,26 @@ class CostTable(NamedTuple):
         return cls(heat[hour_of], cost[hour_of], point.energy_btu_per_h[hour_of])
 
     def select_hours(self, hours) -> "CostTable":
-        """Builds a table from some of the rows of this one, which may repeat."""
+        """Builds a table from some of the rows of this one, which may repeat.
+
+        Args:
+            hours (list[int): | np.ndarray] Numbers of the rows.
+
+        Returns:
+            CostTable: The new table.
+        """
         return CostTable(*(column[hours] for column in self))
 
     def interpolate(self, column: str, heat_btu_per_h) -> np.ndarray:
-        """Looks up one attribute for a given heat output in each hour."""
+        """Looks up one attribute at a given heat output in each hour.
+
+        Args:
+            column (str): Name of the attribute.
+            heat_btu_per_h (np.ndarray): Heat output in each hour.
+
+        Returns:
+            np.ndarray: The attribute in each hour.
+        """
         values = getattr(self, column)
         return np.array(
             [np.interp(heat, self.heat_btu_per_h[hour], values[hour]) for hour, heat in enumerate(heat_btu_per_h)]
@@ -53,8 +77,11 @@ class CostTable(NamedTuple):
         A linear optimizer needs this shape. Below its minimum output a heat pump cycles and is less efficient, which
         the segments understate, so plans should be priced with interpolate().
 
+        Args:
+            hour (int): Number of the hour.
+
         Returns:
-            The width of each segment in Btu/h, and its cost in dollars per Btu.
+            tuple[np.ndarray, np.ndarray]: The width of each segment in Btu/h, and its cost in dollars per Btu.
         """
         heat, cost = self.heat_btu_per_h[hour], self.cost[hour]
         if heat[-1] <= 0:
@@ -68,7 +95,15 @@ class CostTable(NamedTuple):
 
 
 def build_cost_tables(settings: Settings, outdoor_temp_f) -> list[tuple[CostTable, list[int]]]:
-    """Computes the cost table of each heater, with the indices of the zones that it heats."""
+    """Computes the cost table of each heater.
+
+    Args:
+        settings (Settings): Settings of the house.
+        outdoor_temp_f (float | np.ndarray): Outdoor temperature in each hour.
+
+    Returns:
+        list[tuple[CostTable, list[int]]]: For each heater its table and the numbers of the zones that it heats.
+    """
     return [
         (CostTable.from_heater(heater, settings, outdoor_temp_f), zones) for heater, zones in settings.create_heaters()
     ]

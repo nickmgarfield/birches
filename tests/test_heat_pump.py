@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from birches import cycle, refrigerant
-from birches.heat_pump import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD, HeatPump
-from birches.units import BTU_PER_KWH
+from birches.common.units import BTU_PER_KWH
+from birches.heat_pump import HeatPump, cycle, refrigerant
+from birches.heat_pump.laboratory import GENERIC_CONSTANTS, GENERIC_LOG_SPREAD
 from studies import calibrate_heat_pump, validate_heat_pump
 
 HEAT_PUMP = HeatPump(nominal_heat_btu_per_h=20_000)

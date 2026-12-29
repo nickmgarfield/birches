@@ -1,8 +1,8 @@
 """What all heating equipment has in common.
 
-Every heater answers the same two questions: how much heat can it deliver, and what does it use to meet a load? Code
-that compares equipment, such as the planner in heating/, therefore needs no knowledge of the kinds. Whatever belongs to
-an installation, such as the ducts of a furnace, is an attribute of the heater.
+Every heater can say how much heat it can deliver and what it uses to meet a load. Code that compares equipment, such as
+the planner in heating/, therefore works with any kind of heater. Whatever belongs to an installation, such as the ducts
+of a furnace, is an attribute of the heater.
 
 Typical usage example:
 
@@ -20,8 +20,8 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
-from birches.checks import check_positive
-from birches.units import BTU_PER_KWH
+from birches.common.checks import check_positive
+from birches.common.units import BTU_PER_KWH
 
 # The usual indoor temperature of laboratory ratings.
 RATING_ROOM_TEMP_F = 70.0
@@ -83,23 +83,24 @@ class Heater(Protocol):
         """Computes the most heat that the heater can deliver to the rooms.
 
         Args:
-            outdoor_temp_f: Outdoor temperature.
-            room_temp_f: Temperature of the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
 
         Returns:
-            The most heat in Btu/h.
+            np.ndarray: The most heat in Btu/h.
         """
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
         """Computes average performance while meeting a load.
 
         Args:
-            load_btu_per_h: Heat needed by the rooms.
-            outdoor_temp_f: Outdoor temperature.
-            room_temp_f: Temperature of the rooms.
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
 
         Returns:
-            Performance averaged over the times when the heater runs and rests. What it cannot supply is unmet load.
+            OperatingPoint: Performance averaged over the times when the heater runs and rests. What it cannot supply is
+            unmet load.
 
         Raises:
             ValueError: A load is negative.
@@ -113,6 +114,12 @@ class HeaterGroup:
     Attributes:
         unit: One of the heaters.
         count: Number of heaters.
+
+    Example:
+        >>> from birches import ElectricHeater
+        >>> pair = HeaterGroup(ElectricHeater(5_000), count=2)
+        >>> float(pair.compute_max_heat(outdoor_temp_f=17))
+        10000.0
     """
 
     unit: Heater
@@ -127,11 +134,28 @@ class HeaterGroup:
         return self.unit.energy_source
 
     def compute_max_heat(self, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat that the group can deliver. See Heater."""
+        """Computes the most heat that the group can deliver. See Heater.
+
+        Args:
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: The most heat of all heaters together, in Btu/h.
+        """
         return self.count * self.unit.compute_max_heat(outdoor_temp_f, room_temp_f)
 
     def run_at_load(self, load_btu_per_h, outdoor_temp_f, room_temp_f=RATING_ROOM_TEMP_F) -> OperatingPoint:
-        """Computes the performance of the whole group while meeting a load. See Heater."""
+        """Computes the performance of the whole group while meeting a load.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed from all heaters together.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            OperatingPoint: Sums over the heaters of the group.
+        """
         one = self.unit.run_at_load(np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f, room_temp_f)
         return OperatingPoint(*(self.count * value for value in one))
 

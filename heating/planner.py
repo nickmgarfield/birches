@@ -59,6 +59,15 @@ class Fire(NamedTuple):
         """Computes a fire: half output while warming up, then steady, then coals that taper off.
 
         The heat that the warm chimney draws from the house afterwards is taken from that of the coals.
+
+        Args:
+            stove (Stove): The stove and how it is used.
+            hour_count (int): Hours in the plan.
+            start (int): Number of the hour in which the fire is lit.
+            duration_h (int): Hours for which it is fed. Zero gives no fire.
+
+        Returns:
+            Fire: The fire.
         """
         heat = np.zeros(hour_count)
         if duration_h == 0:
@@ -120,7 +129,15 @@ class Planner:
         self._has_stove = np.array([zone.heating.has_stove for zone in zones])
 
     def light_fire(self, start: int, duration_h: int) -> Fire:
-        """Computes a fire that is lit in the given hour of the plan."""
+        """Computes a fire that is lit during the plan.
+
+        Args:
+            start (int): Number of the hour in which the fire is lit.
+            duration_h (int): Hours for which it is fed. Zero gives no fire.
+
+        Returns:
+            Fire: The fire.
+        """
         return Fire.light(self.settings.stove, len(self.day.hours), start, duration_h)
 
     def hold(self, fire: Fire | None = None) -> Plan:
@@ -128,6 +145,12 @@ class Planner:
 
         Heating runs only when a zone would otherwise fall below the setting. Stove and sun can carry it higher, up to
         the comfort limit, beyond which the surplus is vented. If the system is too small, the zone cools further.
+
+        Args:
+            fire (Fire | None): The fire. None means that the stove stays cold.
+
+        Returns:
+            Plan: The plan.
         """
         fire = fire or self.light_fire(0, 0)
         return self._create_plan(*self._simulate_hold(fire), fire)
@@ -155,12 +178,18 @@ class Planner:
         return heat, vented, indoor
 
     def solve(self, fire: Fire | None = None) -> Plan | None:
-        """Finds the cheapest plan with a given fire. Returns None if the house cannot be kept comfortable.
+        """Finds the cheapest plan with a given fire.
 
         In weather too cold for the system, the house may be as cool as with the thermostats left at the usual setting.
 
         This is a linear program. Its variables are the heat in each segment of each cost curve, and then for each zone
         and hour the heat it receives, the heat it vents and its temperature.
+
+        Args:
+            fire (Fire | None): The fire. None means that the stove stays cold.
+
+        Returns:
+            Plan | None: The plan, or None if the house cannot be kept comfortable.
         """
         fire = fire or self.light_fire(0, 0)
         usual = self.settings.comfort.usual
@@ -226,7 +255,8 @@ class Planner:
         """Tries every fire that the owner is willing to tend.
 
         Returns:
-            The best plan without a fire, and the best of all. None if no plan keeps the house comfortable.
+            tuple[Plan | None, Plan | None]: The best plan without a fire, and the best of all. None if no plan keeps
+            the house comfortable.
         """
         stove, bedtime = self.settings.stove, self.settings.comfort.bedtime
         without = best = self.solve()
@@ -246,6 +276,13 @@ class Planner:
 
         Stove and sun can hold a room above the thermostat, so a drifting temperature is not a setting. The setting goes
         above the usual one only to preheat.
+
+        Args:
+            plan (Plan): The plan.
+            zone (int): Number of the zone.
+
+        Returns:
+            np.ndarray: Setting in each hour.
         """
         usual = self.settings.comfort.usual
         low, _ = self.settings.comfort.compute_limits(self.day.hours)
@@ -316,7 +353,15 @@ class Planner:
 
 
 def compute_wood_heat_price(settings: Settings, duration_h: int = 6) -> float:
-    """Computes the price of stove heat that reaches the room, in dollars per million Btu."""
+    """Computes the price of stove heat that reaches the room.
+
+    Args:
+        settings (Settings): Settings of the house.
+        duration_h (int): Hours for which the fire is fed.
+
+    Returns:
+        float: Price in dollars per million Btu.
+    """
     fire = Fire.light(settings.stove, 48, 0, duration_h)
     return settings.prices.compute_wood_cost(fire.wood_btu) / fire.heat_btu_per_h.sum() * BTU_PER_MMBTU
 
@@ -324,7 +369,13 @@ def compute_wood_heat_price(settings: Settings, duration_h: int = 6) -> float:
 def find_breakeven_temp(house: House) -> float | None:
     """Finds the warmest outdoor temperature at which a fire from 4 to 10 pm pays for its wood.
 
-    Assumes a sunless day at a constant temperature. Returns None if a fire never pays.
+    Assumes a sunless day at a constant temperature.
+
+    Args:
+        house (House): The house.
+
+    Returns:
+        float | None: Temperature in F, or None if a fire never pays.
     """
     settings = house.settings
     temps_f = np.arange(60.0, -12.0, -2.0)

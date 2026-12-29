@@ -1,4 +1,4 @@
-"""Does the choice between stove and heat pumps depend on the building?
+"""Tests whether the choice between stove and heat pumps depends on the building.
 
     python -m heating.sensitivity [--rate seasonal_heat_pump] [--percentile 25] [--stove-share 0.4]
 
@@ -15,9 +15,9 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from birches.building import Building, UnlistedWindows, WallConstruction, WindowType, Zone
-from birches.parallel import run_in_parallel
-from birches.units import BTU_PER_KWH
+from birches.common.parallel import run_in_parallel
+from birches.common.units import BTU_PER_KWH
+from birches.house import Building, UnlistedWindows, WallConstruction, WindowType, Zone
 from heating.costs import build_cost_tables
 from heating.data import TZ, features, load
 from heating.envelope import compute_zone_ua
@@ -72,7 +72,15 @@ class Evaluation(NamedTuple):
 
 
 def find_winter_starts(hours: pd.DataFrame, step: int = 5) -> list[pd.Timestamp]:
-    """Finds the first hour, 6 am, of every fifth day of the latest whole winter, November to March."""
+    """Finds the first hour, 6 am, of every few days of the latest whole winter, November to March.
+
+    Args:
+        hours (pd.DataFrame): Rows of data.features.
+        step (int): Days from one to the next.
+
+    Returns:
+        list[pd.Timestamp]: The hours in UTC. Days with missing temperatures are left out.
+    """
     last = hours.index[-1].tz_convert(TZ)
     year = last.year - (last.month < 4)
     starts = [
@@ -84,7 +92,16 @@ def find_winter_starts(hours: pd.DataFrame, step: int = 5) -> list[pd.Timestamp]
 
 
 def evaluate(settings: Settings, days: list[Day], tables: list | None = None) -> Evaluation:
-    """Compares days with and without an evening fire. The tables hold the cost of heat on each day, if known."""
+    """Compares days with and without an evening fire.
+
+    Args:
+        settings (Settings): Settings of the house.
+        days (list[Day]): The days.
+        tables (list | None): Cost tables for each day. None computes them.
+
+    Returns:
+        Evaluation: Averages over the days, scaled to a winter.
+    """
     rows = []
     for day, day_tables in zip(days, tables or [None] * len(days), strict=True):
         planner = Planner(settings, day, day_tables)
@@ -127,7 +144,16 @@ def _find_breakeven(results: pd.DataFrame) -> float | None:
 
 
 def set_heat_loss(building: Building, ua_btu_per_h_per_f: float, stove_share: float | None = None) -> Building:
-    """Replaces the heat loss of the house. The zones keep their shares, unless the stove zone is given one."""
+    """Replaces the heat loss of the house. The zones keep their shares, unless the stove zone is given one.
+
+    Args:
+        building (Building): The building.
+        ua_btu_per_h_per_f (float): New heat loss of the whole house.
+        stove_share (float | None): Share of it in the zone with the stove. None keeps the shares as they are.
+
+    Returns:
+        Building: The changed copy.
+    """
     uas = compute_zone_ua(building)
     total = sum(uas.values())
     zones = []
@@ -140,7 +166,16 @@ def set_heat_loss(building: Building, ua_btu_per_h_per_f: float, stove_share: fl
 
 
 def imagine_house(settings: Settings, quality: Quality, floor_area_ft2: float) -> Settings:
-    """Creates a house of the same shape and equipment, but with another size and construction."""
+    """Creates a house of the same shape and equipment, but with another size and construction.
+
+    Args:
+        settings (Settings): Settings of the house to start from.
+        quality (Quality): Construction of the new house.
+        floor_area_ft2 (float): Floor area of the new house.
+
+    Returns:
+        Settings: Settings of the new house.
+    """
     scale = math.sqrt(floor_area_ft2 / sum(zone.floor_area_ft2 for zone in settings.building.zones))
 
     def rebuild(zone: Zone) -> Zone:

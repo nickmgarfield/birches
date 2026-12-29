@@ -38,10 +38,9 @@ from birches import (
     PropaneFurnace,
     StoveType,
     WoodStove,
-    records,
 )
-from birches.boiler import BTU_PER_GALLON_OIL
-from birches.combustion import BTU_PER_GALLON_PROPANE
+from birches.common import records
+from birches.fuel import BTU_PER_GALLON_OIL, BTU_PER_GALLON_PROPANE
 from birches.stove import (
     CERTIFIED_HOME_FACTOR,
     CHIMNEY_LOSS_AIR_CLOSED_BTU,
@@ -90,11 +89,26 @@ class DeliveryRate:
     free_kwh: float = 0.0
 
     def get_price(self, month: int) -> float:
-        """Returns the price per kWh in a month, from 1 to 12."""
+        """Returns the price per kWh in a month.
+
+        Args:
+            month (int): Month from 1 to 12.
+
+        Returns:
+            float: Price in dollars.
+        """
         return self.winter if month in WINTER_MONTHS else self.summer
 
     def compute_bill(self, kwh: float, month: int) -> float:
-        """Computes the charge for one month in dollars."""
+        """Computes the charge for one month.
+
+        Args:
+            kwh (float): Electricity used in the month.
+            month (int): Month from 1 to 12.
+
+        Returns:
+            float: Charge in dollars.
+        """
         return self.fixed + max(0.0, kwh - self.free_kwh) * self.get_price(month)
 
 
@@ -119,7 +133,14 @@ class ElectricityPrices:
             raise ValueError(f'"{self.rate}" is not a delivery rate. Use one of {", ".join(self.delivery)}.')
 
     def compute_price(self, month: int) -> float:
-        """Computes what one more kWh costs in dollars. Fixed charges do not affect daily decisions."""
+        """Computes what one more kWh costs. Fixed charges do not affect daily decisions.
+
+        Args:
+            month (int): Month from 1 to 12.
+
+        Returns:
+            float: Price in dollars.
+        """
         return (self.supply + self.delivery[self.rate].get_price(month)) * (1 + self.sales_tax)
 
 
@@ -142,11 +163,27 @@ class Prices:
     propane_gallon: float
 
     def compute_wood_cost(self, wood_btu: float) -> float:
-        """Computes the cost of wood with the given energy content."""
+        """Computes the cost of wood with the given energy content.
+
+        Args:
+            wood_btu (float): Energy in the wood, on the higher heating value.
+
+        Returns:
+            float: Cost in dollars.
+        """
         return wood_btu / _BTU_PER_MMBTU / self.wood_mmbtu * self.wood_cord
 
     def compute_running_cost(self, source: EnergySource, point: OperatingPoint, month: int) -> np.ndarray:
-        """Computes the cost of running a heater, in dollars per hour."""
+        """Computes the cost of running a heater.
+
+        Args:
+            source (EnergySource): What the heater burns or uses.
+            point (OperatingPoint): Performance of the heater.
+            month (int): Month from 1 to 12.
+
+        Returns:
+            np.ndarray: Cost in dollars per hour.
+        """
         fuel_price_per_btu = {
             EnergySource.ELECTRICITY: 0.0,
             EnergySource.OIL: self.oil_gallon / BTU_PER_GALLON_OIL,
@@ -187,7 +224,14 @@ class Comfort:
                 raise ValueError("awake and asleep need a lowest and a highest temperature.")
 
     def compute_limits(self, hours) -> tuple[np.ndarray, np.ndarray]:
-        """Computes the lowest and highest temperature at the end of each hour of the day."""
+        """Computes the lowest and highest temperature allowed at the end of each hour.
+
+        Args:
+            hours (list[int): | np.ndarray] Hours of the day, from 0 to 23.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: The lowest and the highest temperatures, in F.
+        """
         end = (np.asarray(hours) + 1) % 24
         is_awake = (end >= self.wake_hour) & (end < self.bedtime)
         low, high = (np.where(is_awake, self.awake[i], self.asleep[i]).astype(float) for i in (0, 1))
@@ -206,7 +250,11 @@ class HeatPumpRatings:
 
     @functools.lru_cache  # noqa: B019, because there are only a few data sheets.
     def create_heat_pump(self) -> HeatPump:
-        """Creates the laboratory model of the unit. Calibration takes a moment, so the result is kept."""
+        """Creates the laboratory model of the unit. Calibration takes a moment, so the result is kept.
+
+        Returns:
+            HeatPump: The model, calibrated to the ratings.
+        """
         coldest_first = np.argsort(self.outdoor_temps_f)
         temps_f = np.array(self.outdoor_temps_f)[coldest_first]
         nominal, min_heat = (
@@ -237,7 +285,11 @@ class HeatPumps:
     percentile: float = 50.0
 
     def create_heater(self) -> InstalledHeatPump:
-        """Creates one outdoor unit as it performs in a home."""
+        """Creates one outdoor unit as it performs in a home.
+
+        Returns:
+            InstalledHeatPump: The unit with the losses of its installation.
+        """
         return InstalledHeatPump.from_system_type(self.ratings.create_heat_pump(), self.system_type, self.percentile)
 
 
@@ -250,7 +302,11 @@ class OilBoilerSettings:
     control: BoilerControl
 
     def create_heater(self) -> OilBoiler:
-        """Creates the boiler."""
+        """Creates the boiler.
+
+        Returns:
+            OilBoiler: The boiler.
+        """
         return OilBoiler.from_inspection(self.max_heat_btu_per_h, self.combustion_efficiency, self.control)
 
 
@@ -273,7 +329,11 @@ class PropaneFurnaceSettings:
     ducts: DuctSettings | None = None
 
     def create_heater(self) -> PropaneFurnace:
-        """Creates the furnace and its ducts."""
+        """Creates the furnace and its ducts.
+
+        Returns:
+            PropaneFurnace: The furnace.
+        """
         ducts = DuctSystem.from_house(**vars(self.ducts)) if self.ducts else None
         return PropaneFurnace(self.max_heat_btu_per_h, self.label_efficiency, ducts=ducts)
 
@@ -286,7 +346,11 @@ class PropaneBoilerSettings:
     return_water_temp_f: float
 
     def create_heater(self) -> CondensingBoiler:
-        """Creates the boiler."""
+        """Creates the boiler.
+
+        Returns:
+            CondensingBoiler: The boiler.
+        """
         return CondensingBoiler(self.max_heat_btu_per_h, self.return_water_temp_f)
 
 
@@ -347,7 +411,11 @@ class Stove:
         return CHIMNEY_LOSS_AIR_CLOSED_BTU if self.closes_air_when_out else CHIMNEY_LOSS_AIR_OPEN_BTU
 
     def compute_steady_fire(self) -> SteadyFire:
-        """Computes the heat of the stove at the burn rate that the owner's loads imply."""
+        """Computes the heat of the stove at the burn rate that the owner's loads imply.
+
+        Returns:
+            SteadyFire: Heat given to the room and energy in the wood burned.
+        """
         if self.certification:
             stove = WoodStove.from_certification(*vars(self.certification).values())
         else:
@@ -393,7 +461,15 @@ class Settings:
 
     @classmethod
     def load(cls, path: pathlib.Path | str | None = None, month: int = 1) -> "Settings":
-        """Loads the settings from a TOML file, by default that of HOUSE_DIR."""
+        """Loads the settings from a TOML file.
+
+        Args:
+            path (pathlib.Path | str | None): The file. None takes house.toml in the folder of the house.
+            month (int): Month from 1 to 12 in which prices are wanted.
+
+        Returns:
+            Settings: The settings.
+        """
         with open(path or DEFAULT_PATH, "rb") as file:
             return dataclasses.replace(records.from_dict(cls, tomllib.load(file), "settings"), month=month)
 
@@ -406,8 +482,11 @@ class Settings:
         """Creates the equipment that heats the house.
 
         Returns:
-            Each heater with the indices of the zones that it heats. Every zone has its own heat pumps, whereas a boiler
-            or furnace heats them all.
+            list[tuple[Heater, list[int]]]: Each heater with the indices of the zones that it heats. Every zone has its
+            own heat pumps, whereas a boiler or furnace heats them all.
+
+        Raises:
+            ValueError: The settings lack the table of the chosen system, or a zone has no heat pump.
         """
         equipment = getattr(self, self.system.name.lower())
         if equipment is None:

@@ -5,5 +5,5 @@ __pycache__/
 # Your own house: its description, meter data and weather
 my-house/
 
-# Addresses and downloads of homescan
+# Downloads of a program that was removed. They can hold addresses.
 data/homescan/
