@@ -24,8 +24,8 @@ Needs Python 3.11 or 3.12 and [Poetry](https://python-poetry.org). OCHRE does no
 
 The models also install as a library, without the programs above:
 
-    pip install "birches @ git+https://github.com/nickmgarfield/which-heat"
-    pip install "birches[house] @ git+https://github.com/nickmgarfield/which-heat"    # with the house simulator
+    pip install "birches @ git+https://github.com/nickmgarfield/birches"
+    pip install "birches[house] @ git+https://github.com/nickmgarfield/birches"    # with the house simulator
 
 The first needs only NumPy and SciPy, on Python 3.11 or newer. The second adds OCHRE, which needs Python 3.11 or 3.12.
 

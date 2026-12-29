@@ -23,7 +23,7 @@ house = [
 ]
 
 [project.urls]
-Repository = "https://github.com/nickmgarfield/which-heat"
+Repository = "https://github.com/nickmgarfield/birches"
 
 # Only the models are packaged. The other folders run from a clone of the repository.
 [tool.poetry]
