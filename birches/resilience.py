@@ -17,8 +17,8 @@ Typical usage example:
       print(compute_holding_temp(heater, heat_loss_btu_per_h_per_f=467, outdoor_temp_f=5))
 
 The electricity is what a heater draws while it runs. Motors draw several times more for a moment as they start, which
-decides whether a generator or an inverter can start them at all, and which is not modeled. A wood stove needs no electricity, so its heat
-is given to compute_holding_temp as a gain.
+decides whether a generator or an inverter can start them at all, and which is not modeled. A wood stove needs no
+electricity, so its heat is given to compute_holding_temp as a gain.
 
 The holding temperature rests on the equipment models and on the heat loss alone. How fast a house cools on its way
 there depends on the heat stored in it, which HouseSimulation computes and which no measurement has confirmed yet. See
@@ -36,7 +36,8 @@ from birches.heater import RATING_ROOM_TEMP_F, EnergySource, Heater, OperatingPo
 
 # The usual setting of a thermostat, as HELD_ROOM_TEMP_F of birches.house.zone_simulation, which needs OCHRE.
 USUAL_SETTING_F = 68.0
-# Water freezes at this temperature. Pipes in outside walls and basements are colder than the rooms, so they freeze sooner.
+# Water freezes at this temperature. Pipes in outside walls and basements are colder than the rooms, so they freeze
+# sooner.
 FREEZING_TEMP_F = 32.0
 
 # A load or a temperature is searched for by dividing its range into this many parts, this many times over, which
