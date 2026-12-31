@@ -12,7 +12,7 @@ birches.HeatPump. Everything else is in the submodule named after it:
   fuel             Oil, propane, natural gas and wood, and the heat that the flue gas carries away.
   emissions        Greenhouse gases.
   house            Description, heat loss and simulation of houses.
-  resilience       Heating through a power outage, on a generator, a battery or nothing.
+  resilience       Heating through a power outage, with or without a generator or a battery.
   common           Units, checks and other tools that the models share.
 """
 

@@ -16,8 +16,8 @@ Typical usage example:
   for heater in (boiler, heat_pump):
       print(compute_holding_temp(heater, heat_loss_btu_per_h_per_f=467, outdoor_temp_f=5))
 
-The electricity is that of running. Motors draw several times more for a moment as they start, which decides whether a
-generator or an inverter can start them at all, and which is not modeled. A wood stove needs no electricity, so its heat
+The electricity is what a heater draws while it runs. Motors draw several times more for a moment as they start, which
+decides whether a generator or an inverter can start them at all, and which is not modeled. A wood stove needs no electricity, so its heat
 is given to compute_holding_temp as a gain.
 
 The holding temperature rests on the equipment models and on the heat loss alone. How fast a house cools on its way
@@ -36,7 +36,7 @@ from birches.heater import RATING_ROOM_TEMP_F, EnergySource, Heater, OperatingPo
 
 # The usual setting of a thermostat, as HELD_ROOM_TEMP_F of birches.house.zone_simulation, which needs OCHRE.
 USUAL_SETTING_F = 68.0
-# Water freezes. Pipes in outside walls and basements are colder than the rooms, so they freeze sooner.
+# Water freezes at this temperature. Pipes in outside walls and basements are colder than the rooms, so they freeze sooner.
 FREEZING_TEMP_F = 32.0
 
 # A load or a temperature is searched for by dividing its range into this many parts, this many times over, which
@@ -47,9 +47,9 @@ _SEARCH_ROUNDS = 5
 
 @dataclasses.dataclass(frozen=True)
 class HeaterOnBackup:
-    """A heater during a power outage, on a generator, a battery or nothing at all.
+    """A heater during a power outage, on a generator or a battery, or without any supply.
 
-    It delivers as much heat as the supply can power, and none if the supply cannot even keep it ready.
+    It delivers as much heat as the supply can power, and none if the supply cannot run it.
 
     Attributes:
         heater: The heater.

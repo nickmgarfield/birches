@@ -28,19 +28,20 @@ amount of heat every hour, and what the heater uses then depends on things the l
 - A 95% furnace with bare, leaky ducts in a basement delivers about 74% of its fuel to the rooms.
 - A boiler or a furnace runs through an outage on a few hundred watts. A central heat pump needs about 4 kW.
 
-Three things set it apart from a whole-building simulator:
+A whole-building simulator can answer some of this, but it wants a full description of the building first. Birches
+asks for what an owner knows. A heater needs its size, and takes a data sheet or a service tag if you have one. A house
+needs a heat loss, or a description with gaps, which typical values fill.
 
-- **It asks for what an owner knows.** A heater needs its size, and takes a data sheet or a service tag if you have
-  one. A house needs a heat loss, or a description that may have gaps, which typical values fill.
-- **All heaters work alike.** Each has `compute_max_heat`, `run_at_load` and `compute_running_power`, and the results
-  carry the same names in the same units. Comparing seven of them is a loop, not seven programs.
-- **It is small and fast.** The equipment models need NumPy, SciPy and nothing compiled of their own. They take arrays,
-  so the 8,760 hours of a year are one call that takes under a second.
+All heaters work alike. Each has `compute_max_heat`, `run_at_load` and `compute_running_power`, and the results carry
+the same names in the same units, so comparing seven of them is one loop.
+
+The equipment models need only NumPy and SciPy. They take arrays, so the 8,760 hours of a year are one call that takes
+under a second.
 
 ## Why trust it
 
-Because each model was compared with published measurements, and the result is written down, including where it falls
-short. These are the headline figures of the papers listed below:
+Each model was compared with published measurements, and its paper reports the result, including where the model
+falls short. These are the main figures of the papers listed below:
 
 | Model | Compared with | How close | Not checked yet |
 |---|---|---|---|
@@ -53,23 +54,22 @@ short. These are the headline figures of the papers listed below:
 | Greenhouse gases | Factors of the EPA | | Wood has three published answers, and all three are offered |
 | Power outages | Built on the models above | | The surge of starting motors is left out. Hours of cooling rest on the unchecked rate above |
 
-The same habits hold throughout the code:
+The code can be checked the same way:
 
-- **Every number has a source.** Each constant names the publication or the program that produced it, and the few that
-  are assumptions are marked `ASSUMED:`. The measurements are in
-  [data/](https://github.com/nickmgarfield/birches/blob/main/data), and [data/references.md](https://github.com/nickmgarfield/birches/blob/main/data/references.md)
-  says where each file came from.
-- **Every result can be reproduced.** From a clone, `python -m studies.validate_boiler` and its siblings fit and test
-  the models again from those files.
-- **Bad input never gives a believable answer.** Impossible values raise an error that names them. Missing weather
-  gives a missing result, never an hour without heating. A ratio that does not apply, such as the COP of a boiler, is
-  NaN.
-- **It is tested.** More than 500 tests run on every push, the library is type-checked, and the examples in this file
-  and in the docstrings are run as tests.
+- Each constant names the publication or the program that produced it, and the few that are assumptions are marked
+  `ASSUMED:`. The measurements are in [data/](https://github.com/nickmgarfield/birches/blob/main/data), and
+  [data/references.md](https://github.com/nickmgarfield/birches/blob/main/data/references.md) says where each file came
+  from.
+- From a clone, `python -m studies.validate_boiler` and the programs beside it fit and test the models again from
+  those files.
+- Impossible values raise an error that names them. Missing weather gives a missing result, never an hour without
+  heating. A ratio that does not apply, such as the COP of a boiler, is NaN.
+- More than 500 tests run on every push, the library is type-checked, and the examples in this file and in the
+  docstrings are run as tests.
 
-It is also young. This is version 0.1, and the defaults are those of New England: its power plants, its weather and
-its fuels. The comparison of costs below has not been checked against yearly bills.
-Use it to compare options and to see what matters, not in place of an installer's load calculation.
+This is version 0.1, and its defaults are those of New England: the power plants, the weather and the fuels. The
+comparison of costs below has not been checked against yearly bills. The library compares options for a house. It does
+not replace an installer's load calculation.
 
 ## What it does
 

@@ -5,9 +5,8 @@ Usage: python examples/ride_out_outage.py
 It needs only `pip install birches`. For another house, outage or backup supply, change the numbers in capital letters.
 
 The table says what each heater draws while it runs, how warm it keeps the house on a home battery once the house has
-cooled as far as it will, and how long the battery lasts. When it is empty, the house cools as it does without heat. The
-electricity is that of running: motors draw several times more for a moment as they start, which the battery's inverter
-must also supply.
+cooled as far as it will, and how long the battery lasts. When it is empty, the house cools as it does without heat.
+Motors draw several times more for a moment as they start, which the battery's inverter must also supply.
 """
 
 import birches
