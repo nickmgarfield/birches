@@ -135,6 +135,32 @@ adds OCHRE, the residential simulator of the National Renewable Energy Laborator
 steps a house and its heaters through the weather hour by hour, with thermostats, setbacks and a stove. Without it, the
 library runs on Python 3.11 and newer.
 
+Old houses are rarely improved all at once.
+[examples/renovate_old_house.py](https://github.com/nickmgarfield/birches/blob/main/examples/renovate_old_house.py)
+describes one room by room: built around 1930 without insulation, then cellulose in the walls and the attic, a south
+wall redone with spray foam downstairs and rockwool upstairs, and foam in the crawlspace. It prints the heat loss after
+each step, and that of today by room:
+
+    Heat loss at 5 F outdoors in Btu/h, and the cost of a year with heat pumps.
+                                   walls    ceilings    openings  foundation air leakage       total   a year
+    As built                      24,400      14,100       7,100       7,500      17,300      70,400  $ 4,280
+    Cellulose in the walls         9,300      14,300       7,300       7,600      17,300      55,800  $ 3,210
+    Cellulose in the attic         9,400       3,200       7,400       7,700      17,300      45,000  $ 2,540
+    South wall redone              9,200       3,200       7,400       7,700      17,300      44,900  $ 2,530
+    Foam in the crawlspace         9,200       3,200       7,400       7,100      17,300      44,200  $ 2,490
+
+    Today the house needs 93 million Btu of heat a year. By room, both floors together:
+    Southwest rooms            9,200 Btu/h  20.5 per ft2
+    Southeast rooms            9,200 Btu/h  20.5 per ft2
+    Northwest rooms            8,800 Btu/h  19.7 per ft2
+    Northeast rooms            8,800 Btu/h  19.7 per ft2
+    Ell, near room             2,400 Btu/h  20.9 per ft2
+    Ell, far room              5,800 Btu/h  24.5 per ft2
+
+The cellulose saved about $1,700 a year. Redoing a wall that already had cellulose saved about $10, and the leaks that
+nobody has sealed are now the largest loss. The air leakage is an estimate from the age of the house, so a blower door
+test is the next thing to do.
+
 The [guide to the library](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) lists every class and
 function.
 
@@ -143,7 +169,7 @@ function.
 | Folder | What it holds |
 |---|---|
 | `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, their emissions and their outages. [Guide](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) |
-| `examples/` | The two programs above |
+| `examples/` | The three programs above |
 | `data/` | Published measurements that the models are tested against. [Every source](https://github.com/nickmgarfield/birches/blob/main/data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |

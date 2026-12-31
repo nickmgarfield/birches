@@ -14,7 +14,7 @@ import pandas as pd
 
 from birches.common.checks import get_known
 from birches.common.units import M2_PER_FT2, M_PER_FT, W_PER_M2_K_PER_BTU_PER_H_PER_FT2_F
-from birches.house.building import WINDOW_U_VALUES, FoundationType, Side, WindowType, Zone
+from birches.house.building import WINDOW_U_VALUES, FoundationType, Side, WallConstruction, WindowType, Zone
 from birches.house.geometry import ROOF_PITCH_DEG, SurfaceAreas, compute_attic_height, compute_surface_areas
 from birches.house.ochre_loader import envelope_utils, load_csv
 
@@ -77,6 +77,10 @@ _FOAM_CAPACITY_PER_R = 0.2
 _STUD_R_PER_IN = 1.25
 _FRAMING_SHARE = 0.22
 _AIR_GAP_R = 1.2
+# Resistance of the air on both faces of a wall together, in ft2 F h/Btu, as OCHRE's convection and radiation amount to.
+# With this value, a wall of two constructions loses within 0.3% of what OCHRE computes for the two apart, in tests from
+# an empty cavity to R-21.
+_WALL_FILMS_R = 1.5
 # Thickness of glass fiber batts. Insulation thinner than the studs leaves an air gap.
 _BATT_R_PER_IN = 3.2
 
@@ -94,6 +98,35 @@ def _create_wall_layers(cavity_r: float, stud_depth_in: float, foam_board_r: flo
     studs = studs._replace(insulation_r=_compute_stud_layer_r(cavity_r, stud_depth_in))
     foam = [_Layer(foam_board_r, foam_board_r * _FOAM_CAPACITY_PER_R)] if foam_board_r else []
     return [siding, *foam, sheathing, studs, gypsum]
+
+
+def _create_mixed_wall_layers(zone: Zone) -> list[_Layer]:
+    """Lists the layers of one wall that loses as much heat as the walls of the zone and its wall sections together.
+
+    The parts lose heat side by side, so their conductances are averaged by area, each with the films of air on its
+    two faces. The layers are those of the zone's walls, scaled to that average.
+    """
+
+    def compute_total_r(walls: WallConstruction) -> float:
+        return sum(layer.insulation_r for layer in _create_wall_layers(*_get_wall_values(walls)))
+
+    layers = _create_wall_layers(*_get_wall_values(zone.walls))
+    if not zone.wall_sections:
+        return layers
+    total_r = compute_total_r(zone.walls)
+    conductance = (1 - sum(section.wall_share for section in zone.wall_sections)) / (total_r + _WALL_FILMS_R)
+    for section in zone.wall_sections:
+        conductance += section.wall_share / (compute_total_r(section.construction) + _WALL_FILMS_R)
+    scale = (1 / conductance - _WALL_FILMS_R) / total_r
+    return [layer._replace(insulation_r=layer.insulation_r * scale) for layer in layers]
+
+
+def _get_wall_values(walls: WallConstruction) -> tuple[float, float, float]:
+    return (
+        get_known(walls.cavity_r, "walls.cavity_r"),
+        get_known(walls.stud_depth_in, "walls.stud_depth_in"),
+        walls.foam_board_r,
+    )
 
 
 def _adjust_layers(
@@ -201,7 +234,7 @@ def _get_solar_heat_gain(glazing: WindowType | float | None) -> float:
 
 def create_boundaries(zone: Zone) -> dict[str, dict]:
     """Lists the surfaces of a zone, each with its layers."""
-    foundation, walls = zone.foundation, zone.walls
+    foundation = zone.foundation
     areas = compute_surface_areas(zone)
     foundation_wall_r = get_known(foundation.wall_r, "foundation.wall_r")
     foundation_kind = get_known(foundation.kind, "foundation.kind")
@@ -209,15 +242,7 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
     sides = _AZIMUTHS.values()
     describe = _describe_surface
     surfaces = {
-        "Exterior Wall": describe(
-            [areas.walls_ft2 / 4] * 4,
-            sides,
-            layers=_create_wall_layers(
-                get_known(walls.cavity_r, "walls.cavity_r"),
-                get_known(walls.stud_depth_in, "walls.stud_depth_in"),
-                walls.foam_board_r,
-            ),
-        ),
+        "Exterior Wall": describe([areas.walls_ft2 / 4] * 4, sides, layers=_create_mixed_wall_layers(zone)),
         "Attic Floor": describe(
             [areas.ceiling_ft2],
             layers=_adjust_layers(get_known(zone.attic.insulation_r, "attic.insulation_r"), _ATTICS, "Attic Floor"),

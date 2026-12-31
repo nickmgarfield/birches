@@ -127,6 +127,28 @@ class WallConstruction:
 
 
 @dataclasses.dataclass(frozen=True)
+class WallSection:
+    """A part of the outdoor walls of a zone that is built differently from the rest, such as a wall that was renovated.
+
+    A zone does not know which of its sides is which, so the part is given by its size.
+
+    Attributes:
+        construction: How this part is built. All of it must be known.
+        wall_share: Its share of the outdoor walls of the zone. Windows count as spread evenly over all walls.
+    """
+
+    construction: WallConstruction
+    wall_share: float
+
+    def __post_init__(self) -> None:
+        check_share(wall_share=self.wall_share)
+        if self.wall_share == 0:
+            raise ValueError("wall_share must be above 0.")
+        if None in (self.construction.cavity_r, self.construction.stud_depth_in):
+            raise ValueError("A wall section needs the cavity_r and the stud_depth_in of its construction.")
+
+
+@dataclasses.dataclass(frozen=True)
 class AtticConstruction:
     """Insulation between the top story and a vented attic.
 
@@ -248,6 +270,7 @@ class Zone:
         shared_wall_ft: Length of wall that touches another heated zone.
         wall_above_neighbor_ft2: Area of the shared wall that rises above a lower neighbor, and so faces the outdoors.
         walls: Construction of the walls.
+        wall_sections: Parts of the outdoor walls that are built differently. The rest is built like walls.
         attic: Insulation of the attic.
         foundation: What lies below.
         openings: Windows and doors that are known.
@@ -266,6 +289,7 @@ class Zone:
     shared_wall_ft: float = 0.0
     wall_above_neighbor_ft2: float = 0.0
     walls: WallConstruction = WallConstruction()
+    wall_sections: tuple[WallSection, ...] = ()
     attic: AtticConstruction = AtticConstruction()
     foundation: FoundationConstruction = FoundationConstruction()
     openings: tuple[Opening, ...] = ()
@@ -283,6 +307,8 @@ class Zone:
             metered_ua_btu_per_h_per_f=self.metered_ua_btu_per_h_per_f,
         )
         check_not_negative(shared_wall_ft=self.shared_wall_ft, wall_above_neighbor_ft2=self.wall_above_neighbor_ft2)
+        if sum(section.wall_share for section in self.wall_sections) > 1 + 1e-9:
+            raise ValueError("The wall_share of all wall_sections together is more than 1.")
         if None not in (self.width_ft, self.length_ft) and self.exposed_perimeter_ft < 0:
             raise ValueError("shared_wall_ft is longer than all walls of the zone together.")
         _check_glazing(self.glazing)

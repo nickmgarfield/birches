@@ -1,5 +1,7 @@
 """Tests of the programs in examples/."""
 
+import functools
+import importlib.util
 import pathlib
 import runpy
 import subprocess
@@ -14,6 +16,13 @@ _PATH = pathlib.Path(__file__).parents[1] / "examples" / "compare_heaters.py"
 _EXAMPLE = runpy.run_path(str(_PATH))
 _OUTAGE_PATH = _PATH.with_name("ride_out_outage.py")
 _OUTAGE = runpy.run_path(str(_OUTAGE_PATH))
+_RENOVATION_PATH = _PATH.with_name("renovate_old_house.py")
+needs_simulator = pytest.mark.skipif(importlib.util.find_spec("ochre") is None, reason="needs OCHRE")
+
+
+@functools.cache
+def _load_renovation():
+    return runpy.run_path(str(_RENOVATION_PATH))
 
 
 def test_comparison_agrees_with_the_paper():
@@ -43,7 +52,9 @@ def test_hours_are_those_of_the_weather():
 def _run(path):
     """Runs a program and checks that the README shows what it prints."""
     output = subprocess.run([sys.executable, path], capture_output=True, text=True, check=True).stdout.splitlines()
-    assert "\n".join(f"    {line}" for line in output) in (_PATH.parents[1] / "README.md").read_text(encoding="utf-8")
+    assert "\n".join(f"    {line}".rstrip() for line in output) in (_PATH.parents[1] / "README.md").read_text(
+        encoding="utf-8"
+    )
     return output
 
 
@@ -76,3 +87,41 @@ def test_outage_agrees_with_the_heaters():
     )
     assert hours["Electric baseboards"] == pytest.approx(_OUTAGE["BATTERY_KWH"] / _OUTAGE["BATTERY_KW"], rel=0.001)
     assert room_temps_f["No heat"] == _OUTAGE["OUTDOOR_TEMP_F"] < room_temps_f["Wood stove"] < 68
+
+
+@needs_simulator
+def test_renovation_prints_the_tables_of_the_readme():
+    output = _run(_RENOVATION_PATH)
+    assert output[2].startswith("As built") and output[-1].startswith("Ell, far room")
+
+
+@needs_simulator
+def test_each_renovation_lowers_its_own_part_of_the_loss():
+    example = _load_renovation()
+    parts, steps = example["PARTS"], example["STEPS"]
+    by_step = np.array([by_zone.sum(axis=0) for by_zone in example["renovate_old_house"]().values()])
+    assert np.all(np.diff(by_step.sum(axis=1)) < 0)
+    for step, part in enumerate(("walls", "ceilings", "walls", "foundation"), start=1):
+        saved = by_step[step - 1] - by_step[step]
+        assert saved[parts.index(part)] > 0.8 * saved.sum(), steps[step]
+    # Insulation leaves the leaks alone, and a wall that has cellulose gains little from better insulation.
+    assert np.ptp(by_step[:, parts.index("air_leakage")]) == 0
+    saved = -np.diff(by_step.sum(axis=1))
+    assert saved[2] < 0.02 * saved[0]
+
+
+@needs_simulator
+def test_renovated_house_is_the_one_described():
+    example = _load_renovation()
+    as_built, today = example["create_house"](0), example["create_house"]()
+    assert [zone.name for zone in today.zones][:2] == ["Southwest rooms", "Southeast rooms"]
+    assert sum(zone.floor_area_ft2 for zone in today.zones) == 2 * 28 * 32 + 16 * 22
+    # The outdoor walls of the rooms are those of the house: its perimeter, less where the ell meets it downstairs.
+    main = today.zones[:4]
+    assert sum(zone.exposed_perimeter_ft for zone in main) == 2 * (28 + 32) - 16
+    assert sum(zone.exposed_perimeter_ft for zone in today.zones[4:]) == 2 * 22 + 16
+    south_ft2 = sum(section.wall_share * zone.gross_wall_area_ft2 for zone in main for section in zone.wall_sections)
+    assert south_ft2 == pytest.approx(32 * main[0].height_ft)
+    assert not any(zone.wall_sections or zone.walls.cavity_r for zone in as_built.zones)
+    assert today.list_unknowns() == [] and today == type(today).from_dict(today.to_dict())
+    assert example["compute_yearly_cost"](20_000.0) < example["compute_yearly_cost"](40_000.0)

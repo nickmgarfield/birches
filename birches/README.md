@@ -28,7 +28,7 @@ after what it describes, where the details are.
 | `boiler.base` | What all boilers share: idle losses, hot water, baseboards and electricity |
 | `boiler.oil`, `boiler.condensing` | The efficiency of each kind |
 | `furnace.furnace`, `furnace.ducts` | The furnace, and the heat that its ducts lose |
-| `house.building` | Walls, windows, attic and foundation of a house, known or not, and typical values for what is not |
+| `house.building` | Walls, windows, attic and foundation of a house, known or not, and typical values for what is not. `WallSection` is a part of the walls that was built or renovated differently |
 | `house.weather` | The weather around the house |
 | `house.geometry` | Areas of its walls, windows, roof and foundation |
 | `house.simulation` | The house and its heaters hour by hour |

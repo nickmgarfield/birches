@@ -37,6 +37,7 @@ from birches.house import (
     Side,
     UnlistedWindows,
     WallConstruction,
+    WallSection,
     WindowType,
     Zone,
 )
@@ -56,7 +57,7 @@ __all__ = [
     "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType",
     "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening",
     "OpeningType", "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction",
-    "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",
+    "WallSection", "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",
 ]  # fmt: skip
 # Left out where OCHRE is missing, as in birches.house.
 __all__ = [name for name in __all__ if name not in _SIMULATOR_NAMES or name in house.__all__]

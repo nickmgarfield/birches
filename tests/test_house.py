@@ -25,6 +25,7 @@ from birches.house import (
     Site,
     UnlistedWindows,
     WallConstruction,
+    WallSection,
     ZoneSimulation,
     compute_buildings_ua,
     compute_zone_loss,
@@ -442,3 +443,28 @@ from matplotlib import pyplot
 pyplot.figure()
 """
     subprocess.run([sys.executable, "-c", program], check=True, cwd=pathlib.Path(__file__).parents[1])
+
+
+def test_wall_sections_lose_heat_side_by_side():
+    def compute_walls(**changes):
+        return compute_zone_loss(dataclasses.replace(ZONE, **changes), LEAKAGE).walls_btu_per_h
+
+    empty, filled = WallConstruction(0, 3.5), WallConstruction(13, 3.5)
+    all_empty, all_filled = compute_walls(walls=empty), compute_walls(walls=filled)
+    half = compute_walls(walls=empty, wall_sections=(WallSection(filled, 0.5),))
+    assert half == pytest.approx((all_empty + all_filled) / 2, rel=0.005)
+    # It does not matter which part is called the section.
+    assert compute_walls(walls=filled, wall_sections=(WallSection(empty, 0.5),)) == pytest.approx(half, rel=0.005)
+    assert compute_walls(walls=empty, wall_sections=(WallSection(filled, 1.0),)) == pytest.approx(all_filled, rel=0.005)
+    quarters = compute_walls(walls=empty, wall_sections=(WallSection(filled, 0.25), WallSection(filled, 0.25)))
+    assert quarters == pytest.approx(half, rel=0.005)
+    assert compute_walls(walls=filled, wall_sections=(WallSection(filled, 0.3),)) == pytest.approx(
+        all_filled, rel=0.005
+    )
+
+
+def test_rooms_together_lose_what_the_house_loses():
+    house = dataclasses.replace(ZONE, width_ft=28, length_ft=32)
+    room = dataclasses.replace(house, width_ft=14, length_ft=16, shared_wall_ft=30)
+    whole = compute_zone_loss(house, LEAKAGE).total_btu_per_h
+    assert 4 * compute_zone_loss(room, LEAKAGE).total_btu_per_h == pytest.approx(whole, rel=0.03)

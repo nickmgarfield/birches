@@ -25,6 +25,7 @@ from birches.house.building import (
     Side,
     UnlistedWindows,
     WallConstruction,
+    WallSection,
     WindowType,
     Zone,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "SurfaceAreas",
     "UnlistedWindows",
     "WallConstruction",
+    "WallSection",
     "WindowType",
     "Zone",
     "ZoneLoss",

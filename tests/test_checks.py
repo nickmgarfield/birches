@@ -31,6 +31,7 @@ from birches.house import (
     OpeningType,
     UnlistedWindows,
     WallConstruction,
+    WallSection,
     Zone,
 )
 
@@ -94,6 +95,10 @@ BURN_RUNS = {
         (Zone, {"name": "a", "glazing": -0.3}),
         (WallConstruction, {"cavity_r": -13}),
         (WallConstruction, {"stud_depth_in": 0}),
+        (WallSection, {"construction": WallConstruction(13, 3.5), "wall_share": 0}),
+        (WallSection, {"construction": WallConstruction(13, 3.5), "wall_share": 1.2}),
+        (WallSection, {"construction": WallConstruction(13), "wall_share": 0.5}),
+        (Zone, {"name": "house", "wall_sections": (WallSection(WallConstruction(13, 3.5), 0.6),) * 2}),
         (AtticConstruction, {"insulation_r": NAN}),
         (FoundationConstruction, {"kind": FoundationType.SLAB, "depth_ft": -2}),
         (Opening, {"kind": OpeningType.WINDOW, "width_ft": -3, "height_ft": 4}),
