@@ -78,3 +78,25 @@ class ElectricHeater:
         return OperatingPoint.from_values(
             heat_btu_per_h=heat, power_kw=heat / BTU_PER_KWH, fuel_btu_per_h=0.0, unmet_load_btu_per_h=load - heat
         )
+
+    def compute_running_power(
+        self,
+        load_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers | None = None,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+    ) -> np.ndarray:
+        """Computes the electricity drawn while meeting a load, which is the average, because thermostats share it out.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: Electricity in kW.
+
+        Raises:
+            ValueError: A load is negative.
+        """
+        return self.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f).power_kw

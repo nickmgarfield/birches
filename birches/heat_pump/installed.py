@@ -136,3 +136,21 @@ class InstalledHeatPump:
         laboratory = self.heat_pump.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
         factor = self.field_factor * compute_temperature_factor(outdoor_temp_f)
         return laboratory._replace(power_kw=np.asarray(laboratory.power_kw / factor))
+
+    def compute_running_power(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
+        """Computes the electricity drawn while the compressor runs. See HeatPump.compute_running_power().
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat wanted from the indoor units.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+
+        Returns:
+            np.ndarray: Electricity in kW, with the same correction as that of run_at_load().
+        """
+        laboratory = self.heat_pump.compute_running_power(
+            load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
+        )
+        return np.asarray(laboratory / (self.field_factor * compute_temperature_factor(outdoor_temp_f)))

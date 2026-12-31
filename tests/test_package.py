@@ -79,3 +79,8 @@ def test_readme_works_on_pypi():
     assert all(link.startswith("https://") for link in links)
     paths = [link.removeprefix(root) for link in links if link.startswith(root)]
     assert paths and all((_REPO_DIR / path).exists() for path in paths)
+
+
+def test_version_is_that_of_the_project():
+    stated = re.search(r'^version = "(.+)"$', (_REPO_DIR / "pyproject.toml").read_text(), re.MULTILINE)
+    assert stated and birches.__version__ == stated.group(1)

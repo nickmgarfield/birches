@@ -1,0 +1,11 @@
+# Changes
+
+## 0.1.0
+
+The first release on PyPI.
+
+- Heat pumps in the laboratory and in homes, oil and condensing boilers, furnaces and their ducts, wood stoves and
+  electric baseboards, with one interface: `compute_max_heat`, `run_at_load` and `compute_running_power`.
+- Greenhouse gases of every energy source, with three ways to count the carbon in wood.
+- Power outages: `HeaterOnBackup`, `compute_holding_temp`, `compute_supply_hours` and `compute_hours_above`.
+- Houses, simulated by OCHRE, with the extra `house`.

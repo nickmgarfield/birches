@@ -152,3 +152,24 @@ class Furnace:
             fuel_btu_per_h=fuel_btu_per_h,
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
+
+    def compute_running_power(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
+        """Computes the electricity that the fan draws while the furnace runs.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: Electricity in kW, which is the same at any load. Zero without a load.
+
+        Raises:
+            ValueError: A load is negative.
+        """
+        point = self.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
+        fan_power_kw = self.fan_power_kw_per_cfm * self.airflow_cfm
+        # A missing value stays missing.
+        return np.asarray(np.where(point.power_kw > 0, fan_power_kw, 0.0) + 0.0 * point.power_kw)

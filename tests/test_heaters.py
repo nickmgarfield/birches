@@ -10,6 +10,7 @@ from birches import (
     EnergySource,
     Furnace,
     HeaterGroup,
+    HeaterOnBackup,
     HeatPump,
     InstalledHeatPump,
     OilBoiler,
@@ -25,6 +26,7 @@ HEATERS = {
     "ducted furnace": Furnace(60_000, 0.95, ducts=DuctSystem.from_house(1600)),
     "propane boiler": CondensingBoiler(85_000),
     "baseboards": ElectricHeater(30_000),
+    "boiler on a generator": HeaterOnBackup(OilBoiler(100_000), max_power_kw=1.0),
 }
 # Heaters whose performance depends on the weather.
 WEATHER_DEPENDENT = ("heat pump", "installed heat pump", "three heat pumps", "ducted furnace")
@@ -133,3 +135,37 @@ def test_results_are_arrays_even_for_one_number(heater):
     assert all(type(value) is np.ndarray and value.shape == () for value in values)
     in_list = heater.run_at_load([6_000, 7_000], outdoor_temp_f=30)
     assert all(type(value) is np.ndarray and value.shape == (2,) for value in in_list)
+
+
+@pytest.mark.parametrize("heater", HEATERS.values(), ids=HEATERS)
+def test_running_draws_at_least_the_average(heater):
+    loads = np.array([0.0, 3_000.0, 6_000.0, 12_000.0, 200_000.0])
+    average_kw = heater.run_at_load(loads, outdoor_temp_f=TEMPS_F, room_temp_f=68.0).power_kw
+    running_kw = heater.compute_running_power(loads, outdoor_temp_f=TEMPS_F, room_temp_f=68.0)
+    assert type(running_kw) is np.ndarray and running_kw.shape == (2, 5)
+    assert np.all(running_kw >= average_kw - 1e-9)
+    assert np.all(np.diff(running_kw) >= -1e-9)
+    # A heater that never rests draws its average.
+    np.testing.assert_allclose(running_kw[:, -1], average_kw[:, -1])
+    assert np.isnan(heater.compute_running_power(np.nan, outdoor_temp_f=30.0))
+    with pytest.raises(ValueError, match="negative"):
+        heater.compute_running_power(-1.0, outdoor_temp_f=30.0)
+
+
+def test_burner_draws_the_same_at_any_load():
+    boiler, furnace = OilBoiler(100_000), Furnace(60_000, 0.95)
+    for heater, running_kw in ((boiler, boiler.burner_power_kw + boiler.circulator_power_kw), (furnace, 0.472)):
+        draws_kw = heater.compute_running_power([3_000.0, 30_000.0], outdoor_temp_f=20.0)
+        assert draws_kw == pytest.approx([running_kw, running_kw], rel=0.001)
+    # A boiler without a load still fires to stay hot, but its water rests.
+    assert boiler.compute_running_power(0.0) == boiler.burner_power_kw
+    assert furnace.compute_running_power(0.0, outdoor_temp_f=20.0) == 0
+
+
+def test_heat_pump_below_its_lowest_output_draws_that_of_this_output():
+    heat_pump = HeatPump(20_000)
+    lowest_btu_per_h = heat_pump.min_heat_fraction * heat_pump.nominal_heat_btu_per_h
+    at_lowest_kw = heat_pump.run_at_load(lowest_btu_per_h, outdoor_temp_f=30.0).power_kw
+    assert heat_pump.compute_running_power(lowest_btu_per_h / 4, outdoor_temp_f=30.0) == pytest.approx(at_lowest_kw)
+    assert heat_pump.compute_running_power(0.0, outdoor_temp_f=30.0) == heat_pump.idle_power_kw
+    assert heat_pump.compute_running_power(6_000.0, outdoor_temp_f=-30.0) == heat_pump.idle_power_kw

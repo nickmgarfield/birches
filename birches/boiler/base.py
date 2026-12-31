@@ -173,6 +173,35 @@ class Boiler(abc.ABC):
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
 
+    def compute_running_power(
+        self,
+        load_btu_per_h: Numbers,
+        *,
+        outdoor_temp_f: Numbers | None = None,
+        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
+    ) -> np.ndarray:
+        """Computes the electricity drawn while the burner fires and the water circulates.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: Electricity in kW: that of the burner whenever the boiler burns fuel, even only to stay hot,
+            and that of the circulator whenever the rooms need heat.
+
+        Raises:
+            ValueError: A load is negative.
+        """
+        point = self.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
+        load_btu_per_h = point.heat_btu_per_h + point.unmet_load_btu_per_h
+        return np.asarray(
+            np.where(point.fuel_btu_per_h > 0, self.burner_power_kw, 0.0)
+            + np.where(load_btu_per_h > 0, self.circulator_power_kw, 0.0)
+            + 0.0 * point.power_kw  # A missing value stays missing.
+        )
+
     def _compute_emitted_heat(self, room_temp_f: np.ndarray) -> np.ndarray:
         """Computes the heat that the baseboards emit while water circulates."""
         if self.baseboard_rating_btu_per_h is None:

@@ -12,8 +12,11 @@ birches.HeatPump. Everything else is in the submodule named after it:
   fuel             Oil, propane, natural gas and wood, and the heat that the flue gas carries away.
   emissions        Greenhouse gases.
   house            Description, heat loss and simulation of houses.
+  resilience       Heating through a power outage, on a generator, a battery or nothing.
   common           Units, checks and other tools that the models share.
 """
+
+import importlib.metadata
 
 from birches import house
 from birches.boiler import Boiler, BoilerControl, CondensingBoiler, OilBoiler
@@ -37,18 +40,23 @@ from birches.house import (
     WindowType,
     Zone,
 )
+from birches.resilience import HeaterOnBackup, compute_holding_temp, compute_hours_above, compute_supply_hours
 from birches.stove import InstalledWoodStove, StoveType, WoodStove
+
+# The version of pyproject.toml, which is the only place that states it.
+__version__ = importlib.metadata.version("birches")
 
 # These need OCHRE, so they are loaded when first used.
 _SIMULATOR_NAMES = ("HouseSimulation", "Site", "ZoneSimulation")
 
 __all__ = [
-    "AtticConstruction", "Boiler", "BoilerControl", "Building", "CalibrationWarning", "CondensingBoiler",
-    "DuctLocation", "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel",
-    "Furnace", "Heater", "HeaterGroup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType", "HouseSimulation",
-    "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType",
-    "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction", "WindowType",
-    "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation", "compute_emissions",
+    "AtticConstruction", "Boiler", "BoilerControl", "Building", "CalibrationWarning", "compute_emissions",
+    "compute_holding_temp", "compute_hours_above", "compute_supply_hours", "CondensingBoiler", "DuctLocation",
+    "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel", "Furnace",
+    "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType",
+    "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening",
+    "OpeningType", "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction",
+    "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",
 ]  # fmt: skip
 # Left out where OCHRE is missing, as in birches.house.
 __all__ = [name for name in __all__ if name not in _SIMULATOR_NAMES or name in house.__all__]

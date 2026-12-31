@@ -135,6 +135,27 @@ class Heater(Protocol):
             ValueError: A load is negative.
         """
 
+    def compute_running_power(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
+        """Computes the electricity that the heater draws while it runs to meet a load.
+
+        The power of run_at_load() is an average over the times when the heater runs and rests, which is what a meter
+        counts. This is the draw while it runs, which a generator or a battery has to supply. A burner with one firing
+        rate draws the same at any load, for more or less of the time.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: Electricity in kW, without the surge of starting motors.
+
+        Raises:
+            ValueError: A load is negative.
+        """
+
 
 @dataclasses.dataclass(frozen=True)
 class HeaterGroup:
@@ -192,6 +213,24 @@ class HeaterGroup:
             np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
         )
         return OperatingPoint(*(np.asarray(self.count * value) for value in one))
+
+    def compute_running_power(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
+        """Computes the electricity that the group draws while all its heaters run. See Heater.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat needed from all heaters together.
+            outdoor_temp_f (float | np.ndarray): Outdoor temperature.
+            room_temp_f (float | np.ndarray): Temperature of the rooms.
+
+        Returns:
+            np.ndarray: Electricity in kW.
+        """
+        one = self.unit.compute_running_power(
+            np.asarray(load_btu_per_h, dtype=float) / self.count, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
+        )
+        return np.asarray(self.count * one)
 
 
 class ZoneHeater(NamedTuple):

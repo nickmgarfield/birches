@@ -12,6 +12,7 @@ after what it describes, where the details are.
 | `birches.electric_heater` | `ElectricHeater` | |
 | `birches.house` | `Building` and its parts, `HouseSimulation`, `compute_zone_loss` | [the house](../docs/house-model.md) |
 | `birches.emissions` | `compute_emissions`, `WoodCarbon` | [greenhouse gases](../docs/emissions-model.md) |
+| `birches.resilience` | `HeaterOnBackup`, `compute_holding_temp`, `compute_supply_hours`, `compute_hours_above` | |
 | `birches.heater` | `Heater`, the methods that all equipment shares, and `HeaterGroup` | |
 | `birches.fuel` | `OIL`, `PROPANE`, `NATURAL_GAS`, `WOOD`, `compute_flue_loss` | [ducts and propane](../docs/duct-propane-model.md) |
 | `birches.common` | Units, checks of input, TOML files and parallel runs | |
@@ -39,8 +40,8 @@ after what it describes, where the details are.
 
 ## All heaters work alike
 
-`compute_max_heat` says how much heat a heater can give, and `run_at_load` says what it uses to meet a load. A comparison
-is therefore a loop, as in [examples/compare_heaters.py](../examples/compare_heaters.py):
+`compute_max_heat` says how much heat a heater can give, `run_at_load` says what it uses to meet a load, and
+`compute_running_power` says what it draws from the outlet while it runs. A comparison is therefore a loop, as in [examples/compare_heaters.py](../examples/compare_heaters.py):
 
 ```python
 import birches
@@ -66,3 +67,33 @@ combination:
 There is no model of an ordinary gas boiler, which does not condense.
 
 A wood stove follows its fire instead of a load, so it has `run_at_burn_rate`.
+
+## Through a power outage
+
+`run_at_load` reports electricity as a meter counts it, averaged over the times when the heater runs and rests. A
+generator or a battery has to give what the heater draws while it runs, which is `compute_running_power`. A burner with
+one firing rate draws the same at any load, so it runs fully or not at all, while a heat pump slows down to what the supply
+gives.
+
+`HeaterOnBackup(heater, max_power_kw)` is a heater on such a supply, and a heater itself: it can be compared, grouped
+and given to `HouseSimulation` like any other.
+
+```python
+import numpy as np
+
+import birches
+
+heat_pump = birches.HeaterOnBackup(birches.HeatPump(41_000), max_power_kw=2.0)
+hours = heat_pump.run_at_load(np.full(48, 20_000), outdoor_temp_f=np.linspace(20, 0, 48))
+print(float(hours.heat_btu_per_h[-1]), birches.compute_supply_hours(hours.power_kw, energy_kwh=40))
+```
+
+| Function | Answers | Rests on |
+|---|---|---|
+| `compute_holding_temp` | Where does the house settle in a long outage? | The equipment and the heat loss, which were tested |
+| `compute_supply_hours` | How long does the battery last? | The electricity of the equipment, which was tested |
+| `compute_hours_above` | How long until the rooms of a simulated house reach a temperature? | The heat stored in the house, which no measurement has confirmed. The simulated house cools fast, so the hours are a low estimate |
+
+A wood stove needs no electricity, so its heat is a gain to `compute_holding_temp` and `stove_btu_per_h` to
+`HouseSimulation.run_hours`. The surge of starting motors is not modeled. A supply that covers the running draw may
+still fail to start a compressor or a burner motor.

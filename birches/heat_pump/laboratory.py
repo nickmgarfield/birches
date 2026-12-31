@@ -225,6 +225,33 @@ class HeatPump:
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
 
+    def compute_running_power(
+        self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
+    ) -> np.ndarray:
+        """Computes the electricity drawn while the compressor runs to meet a load.
+
+        Args:
+            load_btu_per_h (float | np.ndarray): Heat wanted.
+            outdoor_temp_f (float | np.ndarray): Outdoor air temperature.
+            room_temp_f (float | np.ndarray): Temperature of the air entering the indoor unit.
+
+        Returns:
+            np.ndarray: Electricity in kW. Below the lowest continuous output it is that of this output, at which the
+            unit runs part of the time. Without a load, or where the unit gives no heat, it is the idle draw.
+
+        Raises:
+            ValueError: A load is negative.
+        """
+        load_btu_per_h, outdoor_temp_f, room_temp_f = broadcast_floats(load_btu_per_h, outdoor_temp_f, room_temp_f)
+        if np.any(load_btu_per_h < 0):
+            raise ValueError("load_btu_per_h must not be negative.")
+        lowest_heat_btu_per_h = self.min_heat_fraction * self.nominal_heat_btu_per_h
+        running = self.run_at_load(
+            np.maximum(load_btu_per_h, lowest_heat_btu_per_h), outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
+        )
+        is_idle = (load_btu_per_h == 0) | (running.heat_btu_per_h == 0)
+        return np.asarray(np.where(is_idle, self.idle_power_kw + 0.0 * running.power_kw, running.power_kw))
+
     def run_at_speed(
         self,
         speed: Numbers,
