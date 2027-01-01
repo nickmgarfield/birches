@@ -1,0 +1,197 @@
+"""Draws the figures of the README from the three examples.
+
+Usage: python examples/make_figures.py
+
+It needs matplotlib and `pip install "birches[house]"`, and writes examples/figures/. Every number in the figures comes
+from the function of an example, so the figures and the printed tables agree.
+"""
+
+import pathlib
+import runpy
+
+import numpy as np
+from matplotlib import pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
+
+_EXAMPLES_DIR = pathlib.Path(__file__).parent
+_FIGURES_DIR = _EXAMPLES_DIR / "figures"
+
+_BLUE = "#257de0"
+_ORANGE = "#f47230"
+_AQUA = "#00b894"
+_YELLOW = "#f2a600"
+_MAGENTA = "#ee7fac"
+_DARK_GRAY = "#191919"
+_GRAY = "#666666"
+_LIGHT_GRAY = "#e4e4e4"
+
+_STYLE = {
+    "font.size": 10,
+    "text.color": _DARK_GRAY,
+    "axes.labelcolor": _GRAY,
+    "xtick.color": _GRAY,
+    "ytick.color": _DARK_GRAY,
+    "axes.edgecolor": _LIGHT_GRAY,
+    "axes.grid": True,
+    "axes.grid.axis": "x",
+    "grid.color": _LIGHT_GRAY,
+    "grid.linewidth": 0.8,
+    "axes.axisbelow": True,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.spines.left": False,
+    "axes.titlelocation": "left",
+    "axes.titlesize": 11,
+    "axes.titleweight": "bold",
+    "xtick.major.size": 0,
+    "ytick.major.size": 0,
+    "legend.frameon": False,
+}
+_BAR_HEIGHT = 0.55
+
+
+def _load(name: str) -> dict:
+    return runpy.run_path(str(_EXAMPLES_DIR / name))
+
+
+def _save(figure: Figure, name: str) -> None:
+    _FIGURES_DIR.mkdir(exist_ok=True)
+    figure.savefig(_FIGURES_DIR / name, dpi=180, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def _draw_bars(axes: Axes, names: list[str], values: list[float], labels: list[str], color: str = _BLUE) -> None:
+    """Draws one horizontal bar for each name, first name on top, with its label at the end of the bar."""
+    positions = np.arange(len(names))[::-1]
+    axes.barh(positions, values, height=_BAR_HEIGHT, color=color)
+    axes.set_yticks(positions, names)
+    for position, value, label in zip(positions, values, labels, strict=True):
+        axes.annotate(label, (max(value, 0), position), (5, 0), textcoords="offset points", va="center")
+    axes.set_xlim(0, 1.18 * max(values))
+
+
+def draw_heaters() -> None:
+    """Draws what each heater costs and emits in a year."""
+    bills = _load("compare_heaters.py")["compare_heaters"]()
+    names = list(bills)
+    figure, (left, right) = plt.subplots(1, 2, figsize=(9.5, 3.4), sharey=True)
+    costs = [cost for cost, _ in bills.values()]
+    _draw_bars(left, names, costs, [f"${cost:,.0f}" for cost in costs])
+    left.set_title("A year of heat costs")
+    left.set_xlabel("Dollars a year")
+    emissions = [emissions_lb / 1000 for _, emissions_lb in bills.values()]
+    _draw_bars(right, names, emissions, [f"{value:.1f}" for value in emissions], _ORANGE)
+    right.set_title("and emits")
+    right.set_xlabel("Thousand lb of equivalent CO2 a year")
+    figure.tight_layout()
+    _save(figure, "compare_heaters.png")
+
+
+def draw_outage() -> None:
+    """Draws the temperature that each heater holds on a battery."""
+    example = _load("ride_out_outage.py")
+    held = example["ride_out_outage"]()
+    names = list(held)
+    temps_f = [room_temp_f for _, room_temp_f, _ in held.values()]
+    labels = []
+    for draw_kw, room_temp_f, hours in held.values():
+        lasts = f"for {hours:.0f} hours" if np.isfinite(hours) and draw_kw else ""
+        labels.append(f"{room_temp_f:.0f} F {lasts}".strip())
+    figure, axes = plt.subplots(figsize=(7.5, 3.6))
+    _draw_bars(axes, names, temps_f, labels)
+    axes.axvline(32, color=_GRAY, linewidth=1.5, linestyle=(0, (6, 4)))
+    axes.text(33, -0.75, "Pipes freeze below 32 F", color=_GRAY, va="center")
+    axes.set_ylim(-1.1, len(names) - 0.5)
+    battery_kwh, battery_kw, outdoor_temp_f = (
+        example[name] for name in ("BATTERY_KWH", "BATTERY_KW", "OUTDOOR_TEMP_F")
+    )
+    axes.set_title(
+        f"What a {battery_kwh:g} kWh battery that gives {battery_kw:g} kW holds at {outdoor_temp_f:g} F outdoors"
+    )
+    axes.set_xlabel("Room temperature held, F")
+    axes.set_xlim(0, 95)
+    _save(figure, "ride_out_outage.png")
+
+
+def draw_renovations() -> None:
+    """Draws the heat loss of the old house after each renovation, by part."""
+    example = _load("renovate_old_house.py")
+    losses = example["renovate_old_house"]()
+    colors = dict(zip(example["PARTS"], (_BLUE, _ORANGE, _AQUA, _YELLOW, _MAGENTA), strict=True))
+    positions = np.arange(len(losses))[::-1]
+    figure, axes = plt.subplots(figsize=(8.5, 3.2))
+    left = np.zeros(len(losses))
+    by_part = np.array([by_zone.sum(axis=0) for by_zone in losses.values()]) / 1000
+    for column, (part, color) in enumerate(colors.items()):
+        label = part.replace("_", " ").capitalize()
+        axes.barh(
+            positions, by_part[:, column], _BAR_HEIGHT, left, color=color, edgecolor="white", linewidth=1.5, label=label
+        )
+        left += by_part[:, column]
+    for position, total in zip(positions, left, strict=True):
+        cost = example["compute_yearly_cost"](1000 * total)
+        axes.annotate(
+            f"${round(cost, -1):,.0f} a year", (total, position), (5, 0), textcoords="offset points", va="center"
+        )
+    axes.set_yticks(positions, list(losses))
+    axes.set_xlim(0, 1.2 * left.max())
+    axes.set_title(f"Heat loss at {example['OUTDOOR_TEMP_F']:g} F outdoors after each renovation")
+    axes.set_xlabel("Thousand Btu/h")
+    axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.22), ncols=5, columnspacing=1.2, handlelength=1)
+    _save(figure, "renovate_history.png")
+
+
+def draw_options() -> None:
+    """Draws what each of the next renovations saves, with its cost and the years it takes to pay."""
+    savings = _load("renovate_old_house.py")["compare_options"]()
+    names = sorted(savings, key=lambda name: savings[name][2] / savings[name][1])
+    saved = [savings[name][1] for name in names]
+    labels = [
+        f"${round(savings[name][2], -1):,.0f}, pays in {savings[name][2] / savings[name][1]:.0f} years"
+        for name in names
+    ]
+    figure, axes = plt.subplots(figsize=(8.5, 0.42 * len(names) + 1.1))
+    _draw_bars(axes, names, saved, labels)
+    axes.set_xlim(0, 1.45 * max(saved))
+    axes.set_title("What the next renovations save, soonest to pay first")
+    axes.set_xlabel("Dollars saved a year. The labels give the cost of the materials.")
+    _save(figure, "renovate_next.png")
+
+
+def draw_windows() -> None:
+    """Draws what the windows lose through the glass and with drafts, with and without storm windows."""
+    example = _load("renovate_old_house.py")
+    losses = example["compare_windows"]()
+    positions = np.arange(len(losses))[::-1]
+    glass, drafts = (np.array(values) / 1000 for values in zip(*losses.values(), strict=True))
+    figure, axes = plt.subplots(figsize=(8.5, 2.5))
+    style = {"height": _BAR_HEIGHT, "edgecolor": "white", "linewidth": 1.5}
+    axes.barh(positions, glass, color=_BLUE, label="Through the panes, the frames and the door", **style)
+    axes.barh(positions, drafts, left=glass, color=_ORANGE, label="Drafts through the sashes", **style)
+    for position, through, draft in zip(positions, glass, drafts, strict=True):
+        axes.text(through / 2, position, f"{through:.1f}", color="white", ha="center", va="center", fontweight="bold")
+        axes.text(through + draft / 2, position, f"{draft:.1f}", color=_DARK_GRAY, ha="center", va="center")
+        axes.annotate(
+            f"{through + draft:.1f}", (through + draft, position), (5, 0), textcoords="offset points", va="center"
+        )
+    axes.set_yticks(positions, list(losses))
+    axes.set_xlim(0, 1.1 * (glass + drafts).max())
+    axes.set_title(f"Heat lost by 17 old windows and a door at {example['OUTDOOR_TEMP_F']:g} F outdoors")
+    axes.set_xlabel("Thousand Btu/h")
+    axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.3), ncols=2, handlelength=1)
+    _save(figure, "renovate_windows.png")
+
+
+def main() -> None:
+    """Draws all figures."""
+    with plt.rc_context(_STYLE):
+        draw_heaters()
+        draw_outage()
+        draw_renovations()
+        draw_options()
+        draw_windows()
+
+
+if __name__ == "__main__":
+    main()

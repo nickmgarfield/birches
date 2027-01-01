@@ -77,7 +77,10 @@ def test_readme_works_on_pypi():
     root = "https://github.com/nickmgarfield/birches/blob/main/"
     links = re.findall(r"\]\(([^)]+)\)", (_REPO_DIR / "README.md").read_text())
     assert all(link.startswith("https://") for link in links)
+    raw = "https://raw.githubusercontent.com/nickmgarfield/birches/main/"
     paths = [link.removeprefix(root) for link in links if link.startswith(root)]
+    paths += [link.removeprefix(raw) for link in links if link.startswith(raw)]
+    assert any(path.endswith(".png") for path in paths)
     assert paths and all((_REPO_DIR / path).exists() for path in paths)
 
 

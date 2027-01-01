@@ -88,6 +88,8 @@ ways to heat an average house in Maine through a year. It is one file that needs
     Oil boiler            $ 3,058  14,535 lb CO2
     Electric baseboards   $ 5,493  10,243 lb CO2
 
+![What each heater costs and emits in a year](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/compare_heaters.png)
+
 The heat loss, the weather and the prices are at the top of the file, to be replaced with your own. The costs are those of
 energy alone, without equipment, installation or service.
 
@@ -122,6 +124,8 @@ for the same house and heaters on a home battery, and prints:
     Wood stove                   -    40 F  as long as the wood
     No heat                      -     5 F
 
+![The room temperature that each heater holds on a battery](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/ride_out_outage.png)
+
 How fast a house cools on its way there depends on the heat stored in its walls. With the house simulator, an outage is
 a `HouseSimulation` whose heaters are on backup, and `compute_hours_above` counts the hours until the rooms reach a
 temperature such as freezing. No measurement has confirmed that rate yet, and the simulated house cools fast, so read
@@ -138,8 +142,25 @@ library runs on Python 3.11 and newer.
 Old houses are rarely improved all at once.
 [examples/renovate_old_house.py](https://github.com/nickmgarfield/birches/blob/main/examples/renovate_old_house.py)
 describes one room by room: built around 1930 without insulation, then cellulose in the walls and the attic, a south
-wall redone with spray foam downstairs and rockwool upstairs, and foam on the basement wall above the ground. It prints
-the heat loss after each step, that of today by room, and what the next jobs would save:
+wall redone with spray foam downstairs and rockwool upstairs, and foam on the basement wall above the ground. The
+cellulose saved about $1,900 a year. Redoing a wall that already had cellulose saved about $10.
+
+![Heat loss of the house after each renovation, by part](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/renovate_history.png)
+
+The house still has its old single-pane windows. Storm windows add a second pane, and they stop close to half of the
+drafts through the sashes, as measured on 24 old windows in Vermont.
+
+![Heat lost by the windows through the glass and with drafts, with and without storm windows](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/renovate_windows.png)
+
+Of the jobs that could come next, sealing the attic floor pays first. More cellulose in the attic, mineral wool in the
+basement ceiling and storm windows follow. Batts on the attic floor save what cellulose saves and cost five times as
+much.
+
+![What each of the next renovations saves a year, with its cost](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/renovate_next.png)
+
+The prices are of materials only, and several of them are assumed: the example marks which. The air leakage is an
+estimate from the age of the house, so a blower door test comes before any of this. The program prints the numbers
+behind the figures:
 
     Heat loss at 5 F outdoors in Btu/h, and the cost of a year with heat pumps.
                                      walls    ceilings    openings  foundation air leakage       total   a year
@@ -157,6 +178,12 @@ the heat loss after each step, that of today by room, and what the next jobs wou
     Ell, near room               2,600 Btu/h  21.8 per ft2
     Ell, far room                6,600 Btu/h  28.2 per ft2
 
+    What the windows and the door lose, in Btu/h:
+                            through them  sash drafts   total
+    Single pane                   12,000        3,900  15,900
+    Storm windows                  9,000        2,100  11,100
+    Low-e storm windows            8,300        2,100  10,400
+
     What could be done next              Btu/h less  saved a year  materials  years to pay
     Basement ceiling, 5.5" mineral wool       4,100          $250     $2,370             9
     Basement ceiling, 7.25" mineral wool      4,400          $270     $3,120            12
@@ -165,14 +192,8 @@ the heat loss after each step, that of today by room, and what the next jobs wou
     Attic, 9" more cellulose                  1,700          $100       $790             8
     Attic, 9" more loose wood fiber           1,700          $110     $1,910            18
     Attic floor sealed                        2,600          $160       $300             2
-    Storm windows                             3,000          $180     $3,060            17
-    Low-e storm windows                       3,700          $220     $3,910            17
-
-The cellulose saved about $1,900 a year, and redoing a wall that already had cellulose saved about $10. Of the next
-jobs, sealing the attic floor pays first, then more cellulose in the attic and mineral wool in the basement ceiling.
-Batts on the attic floor save what cellulose saves and cost five times as much. The prices are of materials only, and
-several of them are assumed: the example marks which. The air leakage is an estimate from the age of the house, so a
-blower door test comes before any of this.
+    Storm windows                             4,800          $290     $3,060            10
+    Low-e storm windows                       5,500          $330     $3,910            12
 
 The [guide to the library](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) lists every class and
 function.
@@ -182,7 +203,7 @@ function.
 | Folder | What it holds |
 |---|---|
 | `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, their emissions and their outages. [Guide](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) |
-| `examples/` | The three programs above |
+| `examples/` | The three programs above, and `make_figures.py`, which draws their figures |
 | `data/` | Published measurements that the models are tested against. [Every source](https://github.com/nickmgarfield/birches/blob/main/data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |

@@ -20,7 +20,8 @@ _HOUSE_MODULES = {"birches.common.parallel"} | {
     name
     for name in _MODULES
     if name.startswith("birches.house.")
-    and name not in ("birches.house.building", "birches.house.geometry", "birches.house.insulation")
+    and name
+    not in ("birches.house.building", "birches.house.geometry", "birches.house.insulation", "birches.house.drafts")
 }
 
 

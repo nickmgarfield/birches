@@ -30,6 +30,7 @@ after what it describes, where the details are.
 | `furnace.furnace`, `furnace.ducts` | The furnace, and the heat that its ducts lose |
 | `house.building` | Walls, windows, attic and foundation of a house, known or not, and typical values for what is not. `WallSection` is a part of the walls that was built or renovated differently |
 | `house.insulation` | Kinds of insulation, wood fiber among them, and the R-value of a thickness of each |
+| `house.drafts` | Air that leaks through the sashes of old single-pane windows, and how much of it storm windows stop |
 | `house.weather` | The weather around the house |
 | `house.geometry` | Areas of its walls, windows, roof and foundation |
 | `house.simulation` | The house and its heaters hour by hour |

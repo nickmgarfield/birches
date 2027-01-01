@@ -11,3 +11,4 @@ The first release on PyPI.
 - Houses, simulated by OCHRE, with the extra `house`. A zone can be a whole house or a stack of rooms, and
   `WallSection` describes walls that were renovated in parts, and `compute_insulation_r` gives the R-value of a
   thickness of mineral wool, wood fiber, cellulose, glass fiber or foam.
+  `compute_sash_leak_share` gives the drafts through old single-pane windows and what storm windows stop of them.

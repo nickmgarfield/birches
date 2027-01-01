@@ -3,6 +3,7 @@
   building         Building and its parts, which describe a house whether or not everything about it is known.
   geometry         Areas of its walls, windows, roof and foundation.
   insulation       Kinds of insulation and the resistance of a thickness of each.
+  drafts           Air that leaks through the sashes of old windows, with and without storm windows.
   weather          Site, the weather around it.
   simulation       HouseSimulation, which steps a house and its heaters through the hours.
   zone_simulation  ZoneSimulation, which does so for one zone.
@@ -10,7 +11,7 @@
   ochre_model      Translation of a zone into the terms of OCHRE, which simulates it.
   ochre_loader     Import of OCHRE.
 
-All but the first three need the extra "house". They are loaded when first used, because OCHRE takes a second to import.
+All but the first four need the extra "house". They are loaded when first used, because OCHRE takes a second to import.
 """
 
 import importlib
@@ -30,6 +31,7 @@ from birches.house.building import (
     WindowType,
     Zone,
 )
+from birches.house.drafts import compute_sash_leak_flow, compute_sash_leak_share
 from birches.house.geometry import SurfaceAreas, compute_surface_areas
 from birches.house.insulation import R_PER_IN, Insulation, compute_insulation_r
 
@@ -66,6 +68,8 @@ __all__ = [
     "ZoneSimulation",
     "compute_buildings_ua",
     "compute_insulation_r",
+    "compute_sash_leak_flow",
+    "compute_sash_leak_share",
     "compute_surface_areas",
     "compute_zone_loss",
 ]

@@ -26,7 +26,8 @@ What the numbers leave out:
   closed.
 - The soil is taken to be as cold as the air, so the savings of the basement ceiling are somewhat too high.
 - A basement under an insulated floor is colder. Pipes there may need protection.
-- Storm windows also stop drafts through the sash, which is not counted.
+- Storm windows count twice: the second pane, and the drafts through the sashes that they stop. The drafts are those
+  measured on old windows in Vermont (see birches/house/drafts.py), not those of this house.
 """
 
 import dataclasses
@@ -36,7 +37,7 @@ import numpy as np
 import birches
 from birches import HeatPumpSystemType
 from birches.common.units import BTU_PER_KWH, BTU_PER_MMBTU
-from birches.house import Insulation, compute_insulation_r, compute_zone_loss
+from birches.house import Insulation, compute_insulation_r, compute_sash_leak_share, compute_zone_loss
 from birches.house.building import estimate_air_changes
 from birches.house.heat_loss import PARTS
 
@@ -56,6 +57,11 @@ WINDOW_WIDTH_FT, WINDOW_HEIGHT_FT = 34 / 12, 6.0
 DOOR_WIDTH_FT, DOOR_HEIGHT_FT = 3.0, 6.7
 # ASSUMED: the old sashes have one pane and no storm windows.
 GLAZING = birches.WindowType.SINGLE
+WINDOWS = {
+    "Single pane": birches.WindowType.SINGLE,
+    "Storm windows": birches.WindowType.SINGLE_WITH_STORM,
+    "Low-e storm windows": birches.WindowType.SINGLE_WITH_LOW_E_STORM,
+}
 
 # Studs of old houses are a full 4 inches deep, and the attic joists 6.
 STUD_DEPTH_IN = 4.0
@@ -257,12 +263,40 @@ def list_options() -> dict[str, tuple[float, birches.Building]]:
         house = create_house(added_attic_r=compute_insulation_r(kind, thickness_in))
         options[f'Attic, {thickness_in:g}" more {name}'] = cost, house
     options["Attic floor sealed"] = SEALING_COST, create_house(sealed_leak_share=ATTIC_SEALED_LEAK_SHARE)
-    for name, each, glazing in (
-        ("Storm windows", STORM_WINDOW_COST, birches.WindowType.SINGLE_WITH_STORM),
-        ("Low-e storm windows", LOW_E_STORM_WINDOW_COST, birches.WindowType.SINGLE_WITH_LOW_E_STORM),
-    ):
-        options[name] = window_count * each, create_house(glazing=glazing)
+    for name, each in (("Storm windows", STORM_WINDOW_COST), ("Low-e storm windows", LOW_E_STORM_WINDOW_COST)):
+        options[name] = window_count * each, create_house_with_windows(WINDOWS[name])
     return options
+
+
+def create_house_with_windows(glazing: birches.WindowType) -> birches.Building:
+    """Describes the house of today with other windows, and without the drafts that they stop.
+
+    Args:
+        glazing (birches.WindowType): Kind of all the windows.
+
+    Returns:
+        birches.Building: The house.
+    """
+    stopped_share = compute_sash_leak_share(create_house()) - compute_sash_leak_share(create_house(glazing=glazing))
+    return create_house(glazing=glazing, sealed_leak_share=stopped_share)
+
+
+def compare_windows() -> dict[str, tuple[float, float]]:
+    """Computes what the windows and the door lose with each kind of window.
+
+    Returns:
+        dict[str, tuple[float, float]]: Heat lost at OUTDOOR_TEMP_F through the panes, the frames and the door, and
+        heat lost with the air that leaks through the sashes, both in Btu/h, by the name of the windows.
+    """
+    openings, air_leakage = PARTS.index("openings"), PARTS.index("air_leakage")
+    # A house whose sashes do not leak at all shows how much of the air leakage is theirs.
+    tight = create_house(sealed_leak_share=compute_sash_leak_share(create_house()))
+    tight_btu_per_h = compute_losses(tight).sum(axis=0)[air_leakage]
+    losses = {}
+    for name, glazing in WINDOWS.items():
+        by_part = compute_losses(create_house_with_windows(glazing)).sum(axis=0)
+        losses[name] = float(by_part[openings]), float(by_part[air_leakage] - tight_btu_per_h)
+    return losses
 
 
 def compute_losses(house: birches.Building) -> np.ndarray:
@@ -301,6 +335,21 @@ def renovate_old_house() -> dict[str, np.ndarray]:
     return {name: compute_losses(create_house(step)) for step, name in enumerate(STEPS)}
 
 
+def compare_options() -> dict[str, tuple[float, float, float]]:
+    """Computes what each of the next renovations would save.
+
+    Returns:
+        dict[str, tuple[float, float, float]]: Heat loss saved at OUTDOOR_TEMP_F in Btu/h, dollars saved a year and
+        dollars for the materials, by the name of the work.
+    """
+    today = compute_losses(create_house()).sum()
+    savings = {}
+    for name, (cost, changed) in list_options().items():
+        loss = compute_losses(changed).sum()
+        savings[name] = today - loss, compute_yearly_cost(today) - compute_yearly_cost(loss), cost
+    return savings
+
+
 def main() -> None:
     """Prints the heat loss after each renovation by part, and that of today by room."""
     losses = renovate_old_house()
@@ -324,12 +373,14 @@ def main() -> None:
         print(f"{zone.name:<26}{loss.round(-2):8,.0f} Btu/h{loss / zone.floor_area_ft2:6.1f} per ft2")
 
     print()
-    cost_today = compute_yearly_cost(today.sum())
+    print("What the windows and the door lose, in Btu/h:")
+    print(f"{'':<22}{'through them':>14}{'sash drafts':>13}{'total':>8}")
+    for name, (glass, drafts) in compare_windows().items():
+        print(f"{name:<22}{round(glass, -2):14,.0f}{round(drafts, -2):13,.0f}{round(glass + drafts, -2):8,.0f}")
+    print()
     print(f"{'What could be done next':<36}{'Btu/h less':>11}{'saved a year':>14}{'materials':>11}{'years to pay':>14}")
-    for name, (cost, changed) in list_options().items():
-        loss = compute_losses(changed).sum()
-        saved = cost_today - compute_yearly_cost(loss)
-        print(f"{name:<36}{(today.sum() - loss).round(-2):11,.0f}{f'${round(saved, -1):,.0f}':>14}", end="")
+    for name, (saved_btu_per_h, saved, cost) in compare_options().items():
+        print(f"{name:<36}{round(saved_btu_per_h, -2):11,.0f}{f'${round(saved, -1):,.0f}':>14}", end="")
         print(f"{f'${round(cost, -1):,.0f}':>11}{cost / saved:14.0f}")
 
 

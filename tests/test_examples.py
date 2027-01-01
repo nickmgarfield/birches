@@ -149,7 +149,9 @@ def test_next_renovations_save_where_they_should():
             if name.startswith(start):
                 assert by_part[parts.index(part)] > 0.8 * by_part.sum(), name
     for name in ("Storm windows", "Low-e storm windows"):
-        assert saved[name][parts.index("openings")] > 0.8 * saved[name].sum()
+        # The second pane saves most of it, and the drafts that it stops the rest.
+        glass, drafts = (saved[name][parts.index(part)] for part in ("openings", "air_leakage"))
+        assert glass > drafts > 0.2 * glass and glass + drafts == pytest.approx(saved[name].sum(), rel=0.01)
     assert saved["Low-e storm windows"].sum() > saved["Storm windows"].sum()
     # Thicker batts save more and cost more. The four attic materials save about the same.
     thin, thick = (saved[f'Basement ceiling, {size}" mineral wool'].sum() for size in ("5.5", "7.25"))
@@ -157,3 +159,23 @@ def test_next_renovations_save_where_they_should():
     attic = [by_part.sum() for name, by_part in saved.items() if name.startswith("Attic,")]
     assert len(attic) == 4 and max(attic) < 1.1 * min(attic)
     assert costs['Attic, 9" more cellulose'] < costs['Attic, 7.25" more mineral wool']
+
+
+@needs_simulator
+def test_storm_windows_stop_glass_loss_and_drafts():
+    example = _load_renovation()
+    single, storm, low_e = example["compare_windows"]().values()
+    # The glass follows the U-values, and the drafts the 46% that storm windows were measured to stop.
+    assert storm[0] / single[0] == pytest.approx(0.55 / 0.78, abs=0.06)
+    assert low_e[0] < storm[0]
+    assert storm[1] / single[1] == pytest.approx(0.54, abs=0.02) and low_e[1] == pytest.approx(storm[1])
+    savings = example["compare_options"]()
+    assert savings["Storm windows"][0] == pytest.approx(sum(single) - sum(storm), rel=0.05)
+
+
+def test_figures_of_the_examples_are_there():
+    figures = {path.name for path in (_PATH.parent / "figures").glob("*.png")}
+    assert figures == {
+        "compare_heaters.png", "ride_out_outage.png", "renovate_history.png", "renovate_next.png",
+        "renovate_windows.png",
+    }  # fmt: skip
