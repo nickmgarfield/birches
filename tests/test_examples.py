@@ -92,7 +92,7 @@ def test_outage_agrees_with_the_heaters():
 @needs_simulator
 def test_renovation_prints_the_tables_of_the_readme():
     output = _run(_RENOVATION_PATH)
-    assert output[2].startswith("As built") and output[-1].startswith("Ell, far room")
+    assert output[2].startswith("As built") and output[-1].startswith("Low-e storm windows")
 
 
 @needs_simulator
@@ -125,3 +125,35 @@ def test_renovated_house_is_the_one_described():
     assert not any(zone.wall_sections or zone.walls.cavity_r for zone in as_built.zones)
     assert today.list_unknowns() == [] and today == type(today).from_dict(today.to_dict())
     assert example["compute_yearly_cost"](20_000.0) < example["compute_yearly_cost"](40_000.0)
+    # Fourteen windows in the main house and three in the ell, which also has the door.
+    windows = [item for zone in today.zones for item in zone.openings if item.kind.value == "window"]
+    assert sum(item.count for item in windows) == 17
+    assert sum(item.count for item in windows if item.side.value == "east") == 6
+    assert [item.kind.value for item in today.zones[4].openings] == ["door"]
+    assert today.zones[0].foundation.above_ground_wall_r == 13 and as_built.zones[0].foundation.above_ground_wall_r == 0
+
+
+@needs_simulator
+def test_next_renovations_save_where_they_should():
+    example = _load_renovation()
+    parts = example["PARTS"]
+    today = example["compute_losses"](example["create_house"]()).sum(axis=0)
+    saved = {
+        name: today - example["compute_losses"](house).sum(axis=0)
+        for name, (_, house) in example["list_options"]().items()
+    }
+    costs = {name: cost for name, (cost, _) in example["list_options"]().items()}
+    assert all(cost > 0 for cost in costs.values()) and all(by_part.sum() > 0 for by_part in saved.values())
+    for start, part in (("Basement", "foundation"), ("Attic,", "ceilings"), ("Attic floor", "air_leakage")):
+        for name, by_part in saved.items():
+            if name.startswith(start):
+                assert by_part[parts.index(part)] > 0.8 * by_part.sum(), name
+    for name in ("Storm windows", "Low-e storm windows"):
+        assert saved[name][parts.index("openings")] > 0.8 * saved[name].sum()
+    assert saved["Low-e storm windows"].sum() > saved["Storm windows"].sum()
+    # Thicker batts save more and cost more. The four attic materials save about the same.
+    thin, thick = (saved[f'Basement ceiling, {size}" mineral wool'].sum() for size in ("5.5", "7.25"))
+    assert thin < thick < 1.3 * thin
+    attic = [by_part.sum() for name, by_part in saved.items() if name.startswith("Attic,")]
+    assert len(attic) == 4 and max(attic) < 1.1 * min(attic)
+    assert costs['Attic, 9" more cellulose'] < costs['Attic, 7.25" more mineral wool']

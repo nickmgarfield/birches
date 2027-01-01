@@ -172,6 +172,7 @@ class FoundationConstruction:
             framing both lose heat along this height, and are treated alike.
         depth_ft: Depth of the basement or crawlspace below the ground.
         wall_r: Insulation on the foundation wall.
+        above_ground_wall_r: Insulation on the part of that wall above the ground, if it differs from wall_r.
         floor_insulation_r: Insulation below the first floor.
     """
 
@@ -180,12 +181,14 @@ class FoundationConstruction:
     depth_ft: float | None = None
     wall_r: float | None = None
     floor_insulation_r: float | None = None
+    above_ground_wall_r: float | None = None
 
     def __post_init__(self) -> None:
         check_not_negative(
             floor_height_ft=self.floor_height_ft,
             depth_ft=self.depth_ft,
             wall_r=self.wall_r,
+            above_ground_wall_r=self.above_ground_wall_r,
             floor_insulation_r=self.floor_insulation_r,
         )
 
@@ -372,7 +375,7 @@ class Zone:
         Returns:
             list[str]: Paths of the attributes, such as "attic.insulation_r". Empty if nothing is missing.
         """
-        unneeded = {"metered_ua_btu_per_h_per_f"}
+        unneeded = {"metered_ua_btu_per_h_per_f", "foundation.above_ground_wall_r"}
         if self.foundation.kind is FoundationType.SLAB:
             unneeded |= {"foundation.depth_ft", "foundation.floor_insulation_r"}
             if all(item.bottom_ft is None for item in self.openings):

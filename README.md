@@ -138,28 +138,41 @@ library runs on Python 3.11 and newer.
 Old houses are rarely improved all at once.
 [examples/renovate_old_house.py](https://github.com/nickmgarfield/birches/blob/main/examples/renovate_old_house.py)
 describes one room by room: built around 1930 without insulation, then cellulose in the walls and the attic, a south
-wall redone with spray foam downstairs and rockwool upstairs, and foam in the crawlspace. It prints the heat loss after
-each step, and that of today by room:
+wall redone with spray foam downstairs and rockwool upstairs, and foam on the basement wall above the ground. It prints
+the heat loss after each step, that of today by room, and what the next jobs would save:
 
     Heat loss at 5 F outdoors in Btu/h, and the cost of a year with heat pumps.
-                                   walls    ceilings    openings  foundation air leakage       total   a year
-    As built                      24,400      14,100       7,100       7,500      17,300      70,400  $ 4,280
-    Cellulose in the walls         9,300      14,300       7,300       7,600      17,300      55,800  $ 3,210
-    Cellulose in the attic         9,400       3,200       7,400       7,700      17,300      45,000  $ 2,540
-    South wall redone              9,200       3,200       7,400       7,700      17,300      44,900  $ 2,530
-    Foam in the crawlspace         9,200       3,200       7,400       7,100      17,300      44,200  $ 2,490
+                                     walls    ceilings    openings  foundation air leakage       total   a year
+    As built                        24,100      14,100      11,700       8,200      17,300      75,300  $ 4,700
+    Cellulose in the walls           9,200      14,300      11,800       8,300      17,300      60,900  $ 3,550
+    Cellulose in the attic           9,300       3,200      12,000       8,400      17,300      50,200  $ 2,850
+    South wall redone                9,100       3,200      12,000       8,400      17,300      50,000  $ 2,840
+    Foam on the basement wall        9,100       3,200      12,000       8,200      17,300      49,800  $ 2,830
 
-    Today the house needs 93 million Btu of heat a year. By room, both floors together:
-    Southwest rooms            9,200 Btu/h  20.5 per ft2
-    Southeast rooms            9,200 Btu/h  20.5 per ft2
-    Northwest rooms            8,800 Btu/h  19.7 per ft2
-    Northeast rooms            8,800 Btu/h  19.7 per ft2
-    Ell, near room             2,400 Btu/h  20.9 per ft2
-    Ell, far room              5,800 Btu/h  24.5 per ft2
+    Today the house needs 105 million Btu of heat a year. By room, both floors together:
+    Southwest rooms              9,100 Btu/h  20.2 per ft2
+    Southeast rooms             11,200 Btu/h  25.0 per ft2
+    Northwest rooms              9,100 Btu/h  20.4 per ft2
+    Northeast rooms             11,300 Btu/h  25.1 per ft2
+    Ell, near room               2,600 Btu/h  21.8 per ft2
+    Ell, far room                6,600 Btu/h  28.2 per ft2
 
-The cellulose saved about $1,700 a year. Redoing a wall that already had cellulose saved about $10, and the leaks that
-nobody has sealed are now the largest loss. The air leakage is an estimate from the age of the house, so a blower door
-test is the next thing to do.
+    What could be done next              Btu/h less  saved a year  materials  years to pay
+    Basement ceiling, 5.5" mineral wool       4,100          $250     $2,370             9
+    Basement ceiling, 7.25" mineral wool      4,400          $270     $3,120            12
+    Attic, 7.25" more mineral wool            1,700          $110     $4,340            41
+    Attic, 7.25" more wood fiber batts        1,700          $100     $4,340            42
+    Attic, 9" more cellulose                  1,700          $100       $790             8
+    Attic, 9" more loose wood fiber           1,700          $110     $1,910            18
+    Attic floor sealed                        2,600          $160       $300             2
+    Storm windows                             3,000          $180     $3,060            17
+    Low-e storm windows                       3,700          $220     $3,910            17
+
+The cellulose saved about $1,900 a year, and redoing a wall that already had cellulose saved about $10. Of the next
+jobs, sealing the attic floor pays first, then more cellulose in the attic and mineral wool in the basement ceiling.
+Batts on the attic floor save what cellulose saves and cost five times as much. The prices are of materials only, and
+several of them are assumed: the example marks which. The air leakage is an estimate from the age of the house, so a
+blower door test comes before any of this.
 
 The [guide to the library](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) lists every class and
 function.

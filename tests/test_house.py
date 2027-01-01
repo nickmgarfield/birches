@@ -468,3 +468,14 @@ def test_rooms_together_lose_what_the_house_loses():
     room = dataclasses.replace(house, width_ft=14, length_ft=16, shared_wall_ft=30)
     whole = compute_zone_loss(house, LEAKAGE).total_btu_per_h
     assert 4 * compute_zone_loss(room, LEAKAGE).total_btu_per_h == pytest.approx(whole, rel=0.03)
+
+
+def test_foam_above_the_ground_saves_less_than_foam_on_the_whole_foundation_wall():
+    def compute_loss(**changes):
+        foundation = dataclasses.replace(ZONE.foundation, **({"wall_r": 0} | changes))
+        return compute_zone_loss(dataclasses.replace(ZONE, foundation=foundation), LEAKAGE).total_btu_per_h
+
+    bare, above, whole = compute_loss(), compute_loss(above_ground_wall_r=10), compute_loss(wall_r=10)
+    assert whole < above < bare
+    assert compute_loss(above_ground_wall_r=0) == bare
+    assert compute_loss(wall_r=10, above_ground_wall_r=10) == whole

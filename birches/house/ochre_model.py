@@ -238,6 +238,7 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
     areas = compute_surface_areas(zone)
     foundation_wall_r = get_known(foundation.wall_r, "foundation.wall_r")
     foundation_kind = get_known(foundation.kind, "foundation.kind")
+    above_ground_r = foundation_wall_r if foundation.above_ground_wall_r is None else foundation.above_ground_wall_r
     # The sides share the walls equally. Their orientation hardly matters, because little sun passes an opaque wall.
     sides = _AZIMUTHS.values()
     describe = _describe_surface
@@ -292,7 +293,7 @@ def create_boundaries(zone: Zone) -> dict[str, dict]:
             "Rim Joist": describe(
                 [areas.rim_ft2 / 4] * 4,
                 sides,
-                layers=_adjust_layers(foundation_wall_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
+                layers=_adjust_layers(above_ground_r, _RIM_JOISTS, "Rim Joist", finish="wood siding"),
             ),
             "Foundation Furniture": describe([0.4 * zone.footprint_ft2], layers=_load_layers("Foundation Furniture")),
         }
