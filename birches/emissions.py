@@ -41,9 +41,10 @@ class _FuelGases(NamedTuple):
 # Inventory of US Greenhouse Gas Emissions and Sinks 1990-2022, Annex 3,
 # https://www.epa.gov/system/files/documents/2024-04/us-ghg-inventory-2024-annex-3-additional-source-or-sink-categories-part-a.pdf,
 # in g per GJ of lower heating value. They are converted as that report does: 1.0551 GJ per million Btu, and a lower
-# heating value of 0.95 of the higher for oil and propane, and 0.90 for gas and wood.
+# heating value of 0.95 of the higher for oil, kerosene and propane, and 0.90 for gas and wood.
 _FUEL_GASES = {
     EnergySource.OIL: _FuelGases(73.96, methane_g=10.0, nitrous_oxide_g=0.60),
+    EnergySource.KEROSENE: _FuelGases(75.20, methane_g=10.0, nitrous_oxide_g=0.60),
     EnergySource.PROPANE: _FuelGases(62.87, methane_g=10.0, nitrous_oxide_g=0.60),
     EnergySource.NATURAL_GAS: _FuelGases(53.06, methane_g=4.75, nitrous_oxide_g=0.095),
     EnergySource.WOOD: _FuelGases(93.80, methane_g=285.0, nitrous_oxide_g=3.8),

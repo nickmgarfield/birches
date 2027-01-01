@@ -16,6 +16,8 @@ _PATH = pathlib.Path(__file__).parents[1] / "examples" / "compare_heaters.py"
 _EXAMPLE = runpy.run_path(str(_PATH))
 _OUTAGE_PATH = _PATH.with_name("ride_out_outage.py")
 _OUTAGE = runpy.run_path(str(_OUTAGE_PATH))
+_REPLACEMENT_PATH = _PATH.with_name("replace_old_heaters.py")
+_REPLACEMENT = runpy.run_path(str(_REPLACEMENT_PATH))
 _RENOVATION_PATH = _PATH.with_name("renovate_old_house.py")
 needs_simulator = pytest.mark.skipif(importlib.util.find_spec("ochre") is None, reason="needs OCHRE")
 
@@ -177,5 +179,56 @@ def test_figures_of_the_examples_are_there():
     figures = {path.name for path in (_PATH.parent / "figures").glob("*.png")}
     assert figures == {
         "compare_heaters.png", "ride_out_outage.png", "renovate_history.png", "renovate_next.png",
-        "renovate_windows.png",
+        "renovate_windows.png", "replace_cost.png", "replace_emissions.png", "replace_expected.png",
     }  # fmt: skip
+
+
+def test_replacement_prints_the_table_of_the_readme():
+    output = _run(_REPLACEMENT_PATH)
+    assert output[0] == "A year of heat takes:" and output[-1].startswith("By 2035")
+
+
+def test_every_set_of_heaters_gives_the_same_heat():
+    load, hours = _REPLACEMENT["compute_load"](), _REPLACEMENT["HOURS"]
+    heat_btu = hours @ load
+    assert load[_REPLACEMENT["OUTDOOR_TEMPS_F"] == 2.5] == pytest.approx(49_800 * 57.5 / 63)
+    new, old, boiler = _REPLACEMENT["compute_yearly_use"]().values()
+    electricity, kerosene, propane, wood = (
+        _REPLACEMENT["EnergySource"][name] for name in ("ELECTRICITY", "KEROSENE", "PROPANE", "WOOD")
+    )
+    # Kerosene at 87% less the loss of installation, and space heaters that turn all electricity into heat.
+    share = _REPLACEMENT["SPACE_HEATER_SHARE"]
+    assert old[kerosene] * 135_000 * 0.83 == pytest.approx((1 - share) * heat_btu, rel=0.03)
+    assert old[electricity] * 3412 > share * heat_btu
+    # A condensing boiler returns 80% to 97% of the heat in its propane.
+    assert 0.8 < heat_btu / (boiler[propane] * 91_452) < 0.97
+    # The stove gives about 60% of the heat in its wood, and the heat pumps deliver the rest at a COP of 2 to 4.
+    stove_btu = 0.63 * new[wood] * 22e6
+    assert new[wood] == 2 and 2 < (heat_btu - stove_btu) / (new[electricity] * 3412) < 4
+
+
+def test_prices_are_those_of_each_winter_and_then_rise():
+    prices, electricity = _REPLACEMENT["list_prices"](), _REPLACEMENT["EnergySource"]["ELECTRICITY"]
+    assert list(prices[electricity][:6]) == list(_REPLACEMENT["ELECTRICITY_PRICES"][1:])
+    assert prices[electricity][6:] == pytest.approx(0.294 * 1.02 ** np.arange(1, 10))
+    expected = _REPLACEMENT["list_prices"](2020)
+    assert expected[electricity] == pytest.approx(0.173 * 1.02 ** np.arange(1, 16))
+    kerosene = _REPLACEMENT["EnergySource"]["KEROSENE"]
+    assert prices[kerosene][0] == pytest.approx(2.18 + 0.80)
+    with pytest.raises(ValueError, match="last_known_winter"):
+        _REPLACEMENT["list_prices"](2019)
+
+
+def test_new_heaters_cost_more_at_first_and_emit_less_always():
+    totals = _REPLACEMENT["replace_old_heaters"]()
+    new, old, boiler = (totals[name] for name in _REPLACEMENT["INSTALL_COSTS"])
+    assert old[0][0] < boiler[0][0] < new[0][0]
+    assert new[0][-1] < old[0][-1] < boiler[0][-1]
+    assert np.all(new[1] < 0.5 * boiler[1]) and np.all(boiler[1] < old[1])
+    assert all(np.all(np.diff(dollars) > 0) for dollars, _ in totals.values())
+    # Prices rose faster than 2% a year, so everything cost more than expected.
+    expected = _REPLACEMENT["replace_old_heaters"](2020)
+    assert all(totals[name][0][5] > expected[name][0][5] for name in totals)
+    use = _REPLACEMENT["compute_yearly_use"]()
+    for name, (_, emissions_lb) in totals.items():
+        assert emissions_lb[-1] == pytest.approx(15 * _REPLACEMENT["compute_yearly_emissions"](use[name]))

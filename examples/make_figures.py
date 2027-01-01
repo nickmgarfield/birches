@@ -1,4 +1,4 @@
-"""Draws the figures of the README from the three examples.
+"""Draws the figures of the README from the examples.
 
 Usage: python examples/make_figures.py
 
@@ -183,6 +183,81 @@ def draw_windows() -> None:
     _save(figure, "renovate_windows.png")
 
 
+_HEATER_COLORS = {"Heat pumps and wood stove": _BLUE, "Kerosene heaters": _ORANGE, "Propane boiler": _AQUA}
+
+
+def _draw_lines(axes: Axes, years: np.ndarray, lines: dict[str, np.ndarray], known_count: int, unit: str) -> None:
+    """Draws one line for each set of heaters, dashed after the known years, with its name and value at the end."""
+    # Labels at the ends of lines that end close together are moved apart.
+    ends = sorted(lines, key=lambda name: lines[name][-1])
+    gap = 0.15 * max(values[-1] for values in lines.values())
+    label_at: dict[str, float] = {}
+    for below, name in zip([None, *ends], ends, strict=False):
+        label_at[name] = lines[name][-1] if below is None else max(lines[name][-1], label_at[below] + gap)
+    for name, values in lines.items():
+        color = _HEATER_COLORS[name]
+        axes.plot(years[:known_count], values[:known_count], color=color, linewidth=2)
+        axes.plot(years[known_count - 1 :], values[known_count - 1 :], color=color, linewidth=2, linestyle=(0, (4, 2)))
+        axes.scatter(years[-1], values[-1], color=color, s=42, edgecolor="white", linewidth=1, zorder=3)
+        label = f"{name}\n{unit.format(values[-1])}"
+        axes.annotate(
+            label, (years[-1], label_at[name]), (8, 0), textcoords="offset points", va="center", annotation_clip=False
+        )
+    axes.set_xlim(years[0], years[-1] + 0.2)
+    axes.set_xticks(years[::3])
+    axes.grid(axis="y")
+    axes.spines["left"].set_visible(False)
+
+
+def draw_replacement() -> None:
+    """Draws the money spent and the greenhouse gases emitted by three sets of heaters since 2020."""
+    example = _load("replace_old_heaters.py")
+    totals, expected = example["replace_old_heaters"](), example["replace_old_heaters"](example["WINTERS"][0])
+    first, known, last = (example[name] for name in ("FIRST_WINTER", "LAST_KNOWN_WINTER", "LAST_WINTER"))
+    years = np.arange(first - 1, last + 1)
+    known_count = known - first + 2
+
+    figure, axes = plt.subplots(figsize=(8.5, 4))
+    tons = {name: np.concatenate([[0], emissions_lb / 2000]) for name, (_, emissions_lb) in totals.items()}
+    _draw_lines(axes, years, tons, len(years), "{:.0f} tons")
+    axes.set_title("Greenhouse gases from heating the house since the heaters were replaced in 2020")
+    axes.set_ylabel("Tons of equivalent CO2")
+    axes.set_ylim(0)
+    _save(figure, "replace_emissions.png")
+
+    figure, axes = plt.subplots(figsize=(8.5, 4.2))
+    install = example["INSTALL_COSTS"]
+    spent = {name: np.concatenate([[install[name]], dollars]) / 1000 for name, (dollars, _) in totals.items()}
+    _draw_lines(axes, years, spent, known_count, "${:.0f},000")
+    axes.axvline(known, color=_GRAY, linewidth=1, linestyle=(0, (2, 3)))
+    axes.text(known + 0.15, 2, f"After {known}, prices rise {example['YEARLY_RISE']:.0%} a year", color=_GRAY)
+    axes.set_title("Money spent on heating since 2020, with the installation")
+    axes.set_ylabel("Thousand dollars")
+    axes.set_ylim(0)
+    _save(figure, "replace_cost.png")
+
+    figure, axes = plt.subplots(figsize=(8.5, 2.9))
+    names = list(totals)
+    positions = np.arange(len(names))[::-1]
+    today = known - first
+    for offset, source, color, label in (
+        (0.19, expected, "#b5b5b5", "Expected in 2020"),
+        (-0.19, totals, _BLUE, "As it happened"),
+    ):
+        values = [source[name][0][today] / 1000 for name in names]
+        axes.barh(positions + offset, values, height=0.34, color=color, label=label)
+        for position, value in zip(positions + offset, values, strict=True):
+            axes.annotate(
+                f"${round(1000 * value, -2):,.0f}", (value, position), (5, 0), textcoords="offset points", va="center"
+            )
+    axes.set_yticks(positions, names)
+    axes.set_xlim(0, 48)
+    axes.set_title(f"Money spent by the end of the winter of {known - 1}-{known % 100}, with the installation")
+    axes.set_xlabel("Thousand dollars")
+    axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.24), ncols=2, handlelength=1)
+    _save(figure, "replace_expected.png")
+
+
 def main() -> None:
     """Draws all figures."""
     with plt.rc_context(_STYLE):
@@ -191,6 +266,7 @@ def main() -> None:
         draw_renovations()
         draw_options()
         draw_windows()
+        draw_replacement()
 
 
 if __name__ == "__main__":

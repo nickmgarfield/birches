@@ -9,7 +9,12 @@ from birches import EnergySource, WoodCarbon, compute_emissions, emissions
 
 @pytest.mark.parametrize(
     ("source", "kg_per_mmbtu"),
-    [(EnergySource.OIL, 74.4), (EnergySource.PROPANE, 63.3), (EnergySource.NATURAL_GAS, 53.2)],
+    [
+        (EnergySource.OIL, 74.4),
+        (EnergySource.KEROSENE, 75.6),
+        (EnergySource.PROPANE, 63.3),
+        (EnergySource.NATURAL_GAS, 53.2),
+    ],
 )
 def test_fossil_fuels_match_their_emission_factors(source, kg_per_mmbtu):
     assert compute_emissions(source, 1e6) == pytest.approx(2.2046 * kg_per_mmbtu, rel=0.001)

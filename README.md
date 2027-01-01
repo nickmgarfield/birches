@@ -195,6 +195,38 @@ behind the figures:
     Storm windows                             4,800          $290     $3,060            10
     Low-e storm windows                       5,500          $330     $3,910            12
 
+The same house had kerosene heaters and electric space heaters until 2020, when three heat pumps and a wood stove
+replaced them for $20,000.
+[examples/replace_old_heaters.py](https://github.com/nickmgarfield/birches/blob/main/examples/replace_old_heaters.py)
+prices every winter since at what energy cost in Maine that winter, and compares the new heaters with keeping the old
+ones and with a propane boiler. The new heaters emit about a third of what the kerosene did.
+
+![Greenhouse gases from three sets of heaters, added up from 2020 to 2035](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/replace_emissions.png)
+
+They cost $20,000 more to begin with, and at the prices since they will have earned it back by the winter of 2027-28.
+After 2026 the figure lets every price rise 2% a year.
+
+![Money spent on heating with each set of heaters from 2020 to 2035, with the installation](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/replace_cost.png)
+
+In 2020 nobody knew that oil and electricity would both become much dearer. Prices that rose 2% a year from those of
+the winter before would have put every choice lower than it turned out, and the kerosene furthest.
+
+![Money spent by 2026 with each set of heaters, as expected in 2020 and as it happened](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/replace_expected.png)
+
+    A year of heat takes:
+    Heat pumps and wood stove  6,375 kWh and 2 cords
+    Kerosene heaters           5,301 kWh and 771 gallons of kerosene
+    Propane boiler             374 kWh and 1,311 gallons of propane
+
+                                 spent by 2026  expected in 2020   by 2035  tons of CO2 a year
+    Heat pumps and wood stove          $32,800           $30,300   $58,400                 3.6
+    Kerosene heaters                   $27,700           $22,900   $78,000                10.2
+    Propane boiler                     $40,700           $36,200   $84,700                 8.5
+
+    Against the kerosene heaters, the heat pumps and the stove will have paid for themselves by the end of the
+    winter of 2027-28.
+    By 2035 they will have saved $19,500 and 99 tons of CO2.
+
 The [guide to the library](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) lists every class and
 function.
 
@@ -203,7 +235,7 @@ function.
 | Folder | What it holds |
 |---|---|
 | `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, their emissions and their outages. [Guide](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) |
-| `examples/` | The three programs above, and `make_figures.py`, which draws their figures |
+| `examples/` | The four programs above, and `make_figures.py`, which draws their figures |
 | `data/` | Published measurements that the models are tested against. [Every source](https://github.com/nickmgarfield/birches/blob/main/data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |

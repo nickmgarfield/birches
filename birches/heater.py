@@ -34,6 +34,7 @@ class EnergySource(enum.Enum):
 
     ELECTRICITY = "electricity"
     OIL = "oil"
+    KEROSENE = "kerosene"
     PROPANE = "propane"
     NATURAL_GAS = "natural_gas"
     WOOD = "wood"

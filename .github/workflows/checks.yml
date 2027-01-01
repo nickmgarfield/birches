@@ -52,3 +52,4 @@ jobs:
           python -c "from birches import *; print(HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17))"
           python "$GITHUB_WORKSPACE/examples/compare_heaters.py"
           python "$GITHUB_WORKSPACE/examples/ride_out_outage.py"
+          python "$GITHUB_WORKSPACE/examples/replace_old_heaters.py"

@@ -23,7 +23,7 @@ from birches.boiler import Boiler, BoilerControl, CondensingBoiler, OilBoiler
 from birches.common.checks import CalibrationWarning
 from birches.electric_heater import ElectricHeater
 from birches.emissions import WoodCarbon, compute_emissions
-from birches.fuel import NATURAL_GAS, OIL, PROPANE, WOOD, Fuel
+from birches.fuel import KEROSENE, NATURAL_GAS, OIL, PROPANE, WOOD, Fuel
 from birches.furnace import DuctLocation, DuctSystem, Furnace
 from birches.heat_pump import HeatPump, HeatPumpConstants, HeatPumpSystemType, InstalledHeatPump
 from birches.heater import EnergySource, Heater, HeaterGroup, OperatingPoint, ZoneHeater
@@ -55,9 +55,10 @@ __all__ = [
     "compute_holding_temp", "compute_hours_above", "compute_supply_hours", "CondensingBoiler", "DuctLocation",
     "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel", "Furnace",
     "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType",
-    "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "NATURAL_GAS", "OIL", "OilBoiler", "Opening",
-    "OpeningType", "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows", "WallConstruction",
-    "WallSection", "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",
+    "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "KEROSENE", "NATURAL_GAS", "OIL", "OilBoiler",
+    "Opening", "OpeningType", "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows",
+    "WallConstruction", "WallSection", "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater",
+    "ZoneSimulation",
 ]  # fmt: skip
 # Left out where OCHRE is missing, as in birches.house.
 __all__ = [name for name in __all__ if name not in _SIMULATOR_NAMES or name in house.__all__]

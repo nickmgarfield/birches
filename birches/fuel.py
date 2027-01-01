@@ -76,6 +76,7 @@ class Fuel:
 # Energy in a gallon and a therm from https://www.eia.gov/energyexplained/units-and-calculators/, and heats of
 # combustion from the NIST Chemistry WebBook.
 OIL = Fuel(EnergySource.OIL, "gallon", 138_500)
+KEROSENE = Fuel(EnergySource.KEROSENE, "gallon", 135_000)
 PROPANE = Fuel(EnergySource.PROPANE, "gallon", 91_452, GasComposition(3.0, 8.0, heating_value_btu_per_lb_mol=954_100))
 # Mostly methane, with a little ethane.
 NATURAL_GAS = Fuel(

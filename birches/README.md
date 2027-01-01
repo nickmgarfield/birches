@@ -14,7 +14,7 @@ after what it describes, where the details are.
 | `birches.emissions` | `compute_emissions`, `WoodCarbon` | [greenhouse gases](../docs/emissions-model.md) |
 | `birches.resilience` | `HeaterOnBackup`, `compute_holding_temp`, `compute_supply_hours`, `compute_hours_above` | |
 | `birches.heater` | `Heater`, the methods that all equipment shares, and `HeaterGroup` | |
-| `birches.fuel` | `OIL`, `PROPANE`, `NATURAL_GAS`, `WOOD`, `compute_flue_loss` | [ducts and propane](../docs/duct-propane-model.md) |
+| `birches.fuel` | `OIL`, `KEROSENE`, `PROPANE`, `NATURAL_GAS`, `WOOD`, `compute_flue_loss` | [ducts and propane](../docs/duct-propane-model.md) |
 | `birches.common` | Units, checks of input, TOML files and parallel runs | |
 
 ## Inside the packages
