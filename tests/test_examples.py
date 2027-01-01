@@ -18,6 +18,8 @@ _OUTAGE_PATH = _PATH.with_name("ride_out_outage.py")
 _OUTAGE = runpy.run_path(str(_OUTAGE_PATH))
 _REPLACEMENT_PATH = _PATH.with_name("replace_old_heaters.py")
 _REPLACEMENT = runpy.run_path(str(_REPLACEMENT_PATH))
+_BACKUP_PATH = _PATH.with_name("choose_backup_power.py")
+_BACKUP = runpy.run_path(str(_BACKUP_PATH))
 _RENOVATION_PATH = _PATH.with_name("renovate_old_house.py")
 needs_simulator = pytest.mark.skipif(importlib.util.find_spec("ochre") is None, reason="needs OCHRE")
 
@@ -179,6 +181,7 @@ def test_figures_of_the_examples_are_there():
     figures = {path.name for path in (_PATH.parent / "figures").glob("*.png")}
     assert figures == {
         "compare_heaters.png", "ride_out_outage.png", "renovate_history.png", "renovate_next.png",
+        "backup_cost.png", "backup_outages.png", "backup_temps.png",
         "renovate_windows.png", "replace_cost.png", "replace_emissions.png", "replace_expected.png",
     }  # fmt: skip
 
@@ -232,3 +235,41 @@ def test_new_heaters_cost_more_at_first_and_emit_less_always():
     use = _REPLACEMENT["compute_yearly_use"]()
     for name, (_, emissions_lb) in totals.items():
         assert emissions_lb[-1] == pytest.approx(15 * _REPLACEMENT["compute_yearly_emissions"](use[name]))
+
+
+def test_backup_prints_the_table_of_the_readme():
+    output = _run(_BACKUP_PATH)
+    assert output[0].startswith("The average customer") and output[-1].startswith("Standby generator")
+
+
+def test_only_the_stove_heats_without_a_generator():
+    held = _BACKUP["compute_held_temps"]()
+    outdoors, loss = _BACKUP["OUTAGE_TEMP_F"], _BACKUP["HEAT_LOSS_BTU_PER_H_PER_F"]
+    none = {name: by_backup["No generator"] for name, by_backup in held.items()}
+    assert none["Kerosene heaters"] == none["Propane boiler"] == outdoors
+    assert none["Heat pumps and wood stove"] == pytest.approx(outdoors + _BACKUP["STOVE_HEAT_BTU_PER_H"] / loss)
+    for by_backup in held.values():
+        assert by_backup["No generator"] <= by_backup["Portable generator"] <= by_backup["Standby generator"] == 68
+
+
+def test_portable_generator_covers_what_the_heaters_draw():
+    load = _BACKUP["HEAT_LOSS_BTU_PER_H_PER_F"] * (68 - _BACKUP["OUTAGE_TEMP_F"])
+    power_kw = _BACKUP["BACKUPS"]["Portable generator"][0] - _BACKUP["OTHER_POWER_KW"]
+    for name, (heater, stove_btu_per_h) in _BACKUP["HEATERS"].items():
+        draw_kw = heater.compute_running_power(load - stove_btu_per_h, outdoor_temp_f=_BACKUP["OUTAGE_TEMP_F"])
+        assert draw_kw < power_kw, name
+
+
+def test_outage_hours_are_the_reported_ones_and_then_their_average():
+    hours = _BACKUP["list_outage_hours"]()
+    assert len(hours) == 16 and hours[:6] == pytest.approx(_BACKUP["OUTAGE_MINUTES"][-6:] / 60)
+    assert hours[6:] == pytest.approx(_BACKUP["OUTAGE_MINUTES"].mean() / 60)
+    assert len(_BACKUP["OUTAGE_YEARS"]) == len(_BACKUP["OUTAGE_MINUTES"]) == len(_BACKUP["OUTAGE_COUNTS"])
+
+
+def test_backup_costs_add_up():
+    spent, hours = _BACKUP["choose_backup_power"](), _BACKUP["list_outage_hours"]()
+    assert np.all(spent["No generator"] == 0)
+    _, install, yearly, fuel_per_h = _BACKUP["BACKUPS"]["Standby generator"]
+    assert spent["Standby generator"][-1] == pytest.approx(install + 16 * yearly + fuel_per_h * hours.sum())
+    assert np.all(spent["Portable generator"] < spent["Standby generator"])

@@ -186,7 +186,17 @@ def draw_windows() -> None:
 _HEATER_COLORS = {"Heat pumps and wood stove": _BLUE, "Kerosene heaters": _ORANGE, "Propane boiler": _AQUA}
 
 
-def _draw_lines(axes: Axes, years: np.ndarray, lines: dict[str, np.ndarray], known_count: int, unit: str) -> None:
+_BACKUP_COLORS = {"No generator": _GRAY, "Portable generator": _BLUE, "Standby generator": _AQUA}
+
+
+def _draw_lines(
+    axes: Axes,
+    years: np.ndarray,
+    lines: dict[str, np.ndarray],
+    known_count: int,
+    unit: str,
+    colors: dict[str, str] = _HEATER_COLORS,
+) -> None:
     """Draws one line for each set of heaters, dashed after the known years, with its name and value at the end."""
     # Labels at the ends of lines that end close together are moved apart.
     ends = sorted(lines, key=lambda name: lines[name][-1])
@@ -195,7 +205,7 @@ def _draw_lines(axes: Axes, years: np.ndarray, lines: dict[str, np.ndarray], kno
     for below, name in zip([None, *ends], ends, strict=False):
         label_at[name] = lines[name][-1] if below is None else max(lines[name][-1], label_at[below] + gap)
     for name, values in lines.items():
-        color = _HEATER_COLORS[name]
+        color = colors[name]
         axes.plot(years[:known_count], values[:known_count], color=color, linewidth=2)
         axes.plot(years[known_count - 1 :], values[known_count - 1 :], color=color, linewidth=2, linestyle=(0, (4, 2)))
         axes.scatter(years[-1], values[-1], color=color, s=42, edgecolor="white", linewidth=1, zorder=3)
@@ -258,6 +268,54 @@ def draw_replacement() -> None:
     _save(figure, "replace_expected.png")
 
 
+def draw_backup() -> None:
+    """Draws the outages of Central Maine Power, what the heaters hold in one, and what generators cost."""
+    example = _load("choose_backup_power.py")
+    years, hours = example["OUTAGE_YEARS"], example["OUTAGE_MINUTES"] / 60
+    figure, axes = plt.subplots(figsize=(8.5, 3.2))
+    axes.bar(years, hours, width=0.6, color=_BLUE)
+    for year, value in zip(years, hours, strict=True):
+        axes.annotate(f"{value:.0f}", (year, value), (0, 3), textcoords="offset points", ha="center")
+    axes.axhline(hours.mean(), color=_GRAY, linewidth=1.5, linestyle=(0, (6, 4)))
+    axes.text(years[0] - 0.45, hours.mean() + 1, f"Average, {hours.mean():.0f} hours", color=_GRAY)
+    axes.set_xticks(years)
+    axes.grid(axis="x", visible=False)
+    axes.grid(axis="y", visible=True)
+    axes.set_title("Hours without power in a year for the average customer of Central Maine Power")
+    _save(figure, "backup_outages.png")
+
+    held = example["compute_held_temps"]()
+    positions = np.arange(len(held))[::-1]
+    figure, axes = plt.subplots(figsize=(8.5, 3.6))
+    for offset, (backup, color) in zip((0.25, 0, -0.25), _BACKUP_COLORS.items(), strict=True):
+        temps_f = [by_backup[backup] for by_backup in held.values()]
+        axes.barh(positions + offset, temps_f, height=0.21, color=color, label=backup)
+        for position, temp_f in zip(positions + offset, temps_f, strict=True):
+            axes.annotate(f"{temp_f:.0f} F", (temp_f, position), (5, 0), textcoords="offset points", va="center")
+    axes.axvline(32, color=_GRAY, linewidth=1.5, linestyle=(0, (6, 4)))
+    axes.text(33, -0.62, "Pipes freeze below 32 F", color=_GRAY, va="center")
+    axes.set_ylim(-0.8, len(held) - 0.5)
+    axes.set_yticks(positions, list(held))
+    axes.set_xlim(0, 80)
+    axes.set_title(f"Room temperature held in an outage at {example['OUTAGE_TEMP_F']:g} F outdoors")
+    axes.set_xlabel("F")
+    axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.2), ncols=3, handlelength=1)
+    _save(figure, "backup_temps.png")
+
+    spent = example["choose_backup_power"]()
+    first, last = example["FIRST_YEAR"], example["LAST_YEAR"]
+    installs = {name: values[1] for name, values in example["BACKUPS"].items()}
+    lines = {name: np.concatenate([[installs[name]], dollars]) / 1000 for name, dollars in spent.items()}
+    figure, axes = plt.subplots(figsize=(8.5, 3.6))
+    plot_years = np.arange(first, last + 2)
+    _draw_lines(axes, plot_years, lines, int(years[-1]) - first + 2, "${:.1f} thousand", _BACKUP_COLORS)
+    axes.set_xlabel("Start of the year")
+    axes.set_title(f"Money spent on a generator from {first}: buying, maintenance and fuel for the outages")
+    axes.set_ylabel("Thousand dollars")
+    axes.set_ylim(0)
+    _save(figure, "backup_cost.png")
+
+
 def main() -> None:
     """Draws all figures."""
     with plt.rc_context(_STYLE):
@@ -267,6 +325,7 @@ def main() -> None:
         draw_options()
         draw_windows()
         draw_replacement()
+        draw_backup()
 
 
 if __name__ == "__main__":

@@ -131,6 +131,35 @@ a `HouseSimulation` whose heaters are on backup, and `compute_hours_above` count
 temperature such as freezing. No measurement has confirmed that rate yet, and the simulated house cools fast, so read
 those hours as a low estimate.
 
+How much resilience is worth depends on how often the power fails.
+[examples/choose_backup_power.py](https://github.com/nickmgarfield/birches/blob/main/examples/choose_backup_power.py)
+takes the outages that Central Maine Power reports every year and asks what a generator adds to three sets of heaters
+in one house.
+
+![Hours without power in each year from 2013 to 2025 for the average customer of Central Maine Power](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/backup_outages.png)
+
+Without a generator, only the house with a wood stove stays above freezing. A portable generator is enough for every
+set of heaters, because kerosene heaters and a boiler draw little and the heat pumps can run slowly. A standby
+generator holds the same temperature for five times the money. It starts by itself, which the model does not count.
+
+![Room temperature that three sets of heaters hold in an outage, with and without a generator](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/backup_temps.png)
+
+![Money spent on a portable and a standby generator from 2020 to 2035](https://raw.githubusercontent.com/nickmgarfield/birches/main/examples/figures/backup_cost.png)
+
+    The average customer of Central Maine Power lost power for 17 hours a year from
+    2013 to 2025, in 2.8 outages. The worst year was 2017, with 45 hours.
+
+    Room temperature that the heaters hold in an outage at 25 F outdoors:
+                                       No generator  Portable generator   Standby generator
+    Heat pumps and wood stove                  45 F                68 F                68 F
+    Kerosene heaters                           25 F                68 F                68 F
+    Propane boiler                             25 F                68 F                68 F
+
+    What being ready costs from 2020 to 2035, in which the power is out for 281 hours:
+    No generator                      $0
+    Portable generator            $3,500, $13 for each hour without power
+    Standby generator            $18,200, $65 for each hour without power
+
 ### The house
 
     pip install "birches[house]"
@@ -235,7 +264,7 @@ function.
 | Folder | What it holds |
 |---|---|
 | `birches/` | Physics of heat pumps, boilers, furnaces, ducts, stoves and houses, their emissions and their outages. [Guide](https://github.com/nickmgarfield/birches/blob/main/birches/README.md) |
-| `examples/` | The four programs above, and `make_figures.py`, which draws their figures |
+| `examples/` | The five programs above, and `make_figures.py`, which draws their figures |
 | `data/` | Published measurements that the models are tested against. [Every source](https://github.com/nickmgarfield/birches/blob/main/data/references.md) is listed |
 | `studies/` | Programs that fit and test the models |
 | `docs/` | Papers on how well each model works |

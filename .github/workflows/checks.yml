@@ -53,3 +53,4 @@ jobs:
           python "$GITHUB_WORKSPACE/examples/compare_heaters.py"
           python "$GITHUB_WORKSPACE/examples/ride_out_outage.py"
           python "$GITHUB_WORKSPACE/examples/replace_old_heaters.py"
+          python "$GITHUB_WORKSPACE/examples/choose_backup_power.py"
