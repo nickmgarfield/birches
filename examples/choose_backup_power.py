@@ -41,17 +41,10 @@ OUTAGE_TEMP_F = 25.0
 
 # Heating systems of examples/replace_old_heaters.py, each with the heat of its wood stove. The stove needs no
 # electricity.
-STOVE_HEAT_BTU_PER_H = float(
-    birches.InstalledWoodStove.from_type(StoveType.NONCATALYTIC).run_at_burn_rate(3).heat_btu_per_h
-)
+STOVE_HEAT_BTU_PER_H = float(birches.WoodStove.from_type(StoveType.NONCATALYTIC).run_at_burn_rate(3).heat_btu_per_h)
 HEATERS = {
     "Heat pumps and wood stove": (
-        birches.HeaterGroup(
-            birches.InstalledHeatPump.from_system_type(
-                birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE
-            ),
-            3,
-        ),
+        birches.HeaterGroup(birches.HeatPump(22_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 3),
         STOVE_HEAT_BTU_PER_H,
     ),
     "Kerosene heaters": (birches.HeaterGroup(birches.Furnace(30_000, 0.87, fuel=birches.KEROSENE), 2), 0.0),

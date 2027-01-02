@@ -52,6 +52,9 @@ class Boiler(abc.ABC):
     Use OilBoiler or CondensingBoiler. Each one supplies the fuel, the steady-state efficiency and the water
     temperature, and this class does the rest.
 
+    The efficiency and idle loss come from laboratory tests. Boilers have no field factor, because too few have been
+    measured in homes.
+
     Attributes:
         nominal_heat_btu_per_h: Heat output with the burner running continuously. Labels call this the DOE heating
             capacity.

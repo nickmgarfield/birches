@@ -23,9 +23,9 @@ def _run_without(modules: list[str], program: str) -> str:
 
 
 def test_equipment_needs_only_numpy_and_scipy():
-    program = "import birches; print(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17).power_kw)"
+    program = "import birches; print(birches.HeatPump(24_000, None).run_at_load(12_000, outdoor_temp_f=17).power_kw)"
     power_kw = float(_run_without(["ochre", "pandas", "pvlib", "pyarrow", "threadpoolctl", "sklearn"], program))
-    assert power_kw == float(birches.HeatPump(24_000).run_at_load(12_000, outdoor_temp_f=17).power_kw)
+    assert power_kw == float(birches.HeatPump(24_000, None).run_at_load(12_000, outdoor_temp_f=17).power_kw)
 
 
 def test_missing_simulator_is_explained():

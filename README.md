@@ -24,7 +24,7 @@ Compare three heating systems at the same heating load, at 17 °F outdoors:
 import birches
 
 heaters = {
-    "Heat pump": birches.HeatPump(24_000),
+    "Heat pump": birches.HeatPump(24_000, birches.HeatPumpSystemType.DUCTED),
     "Oil boiler": birches.OilBoiler(85_000),
     "Gas furnace": birches.Furnace(60_000, rated_efficiency=0.95),
 }
@@ -33,7 +33,7 @@ for name, heater in heaters.items():
     print(f"{name}: {result.power_kw:.2f} kW of electricity, {result.fuel_btu_per_h:,.0f} Btu/h of fuel")
 ```
 
-    Heat pump: 1.29 kW of electricity, 0 Btu/h of fuel
+    Heat pump: 1.64 kW of electricity, 0 Btu/h of fuel
     Oil boiler: 0.05 kW of electricity, 16,765 Btu/h of fuel
     Gas furnace: 0.09 kW of electricity, 12,805 Btu/h of fuel
 
@@ -52,7 +52,7 @@ how much depends on the weather, the house and the installation. Birches models 
 - **Ducts** leak. A 95% furnace with bare, leaky ducts in the basement delivers about 74% of its fuel energy to the
   rooms.
 
-You can start with very little information. A heater only needs its size, and you can add a data sheet or service tag to
+You can start with very little information. A heater needs little more than its size, and you can add a data sheet or service tag to
 make it more accurate. For a house, describe what you know, and Birches fills in the rest with typical values.
 
 ## What you can do with it

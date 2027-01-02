@@ -55,7 +55,7 @@ def test_electricity_depends_on_the_grid():
 
 def test_heaters_give_hourly_emissions():
     load, outdoor = np.full(3, 20_000.0), np.array([10.0, 30.0, 50.0])
-    boiler, pump = birches.OilBoiler(100_000), birches.HeatPump(40_000)
+    boiler, pump = birches.OilBoiler(100_000), birches.HeatPump(40_000, system_type=None)
     oil, electric = boiler.run_at_load(load, outdoor_temp_f=outdoor), pump.run_at_load(load, outdoor_temp_f=outdoor)
     boiler_lb = compute_emissions(boiler.energy_source, oil.fuel_btu_per_h, oil.power_kw)
     pump_lb = compute_emissions(pump.energy_source, electric.fuel_btu_per_h, electric.power_kw)

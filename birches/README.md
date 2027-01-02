@@ -15,16 +15,12 @@ numbers or arrays, and results are NumPy arrays.
 
 | Class | Equipment | What it needs |
 |---|---|---|
-| `HeatPump` | Air-source heat pump, as tested in a laboratory | Maximum heat output at 47 °F. A data sheet makes it more accurate |
-| `InstalledHeatPump` | The same heat pump in a real home | A `HeatPump`, and whether it is ducted or ductless |
+| `HeatPump` | Air-source heat pump | Maximum heat output at 47 °F, and whether it is ducted or ductless. A data sheet makes it more accurate |
 | `OilBoiler` | Oil boiler | Heat output. A service tag makes it more accurate |
 | `CondensingBoiler` | Condensing propane or natural gas boiler | Heat output |
 | `Furnace` | Furnace, or a room heater without ducts | Heat output and rated efficiency (AFUE) |
 | `ElectricHeater` | Electric baseboards or space heaters | Heat output |
-| `InstalledWoodStove` | Wood stove in a real home | Type of stove |
-
-Use `InstalledHeatPump` and `InstalledWoodStove` to estimate energy bills. `HeatPump` and `WoodStove` give laboratory
-performance, which real homes rarely reach.
+| `WoodStove` | Wood stove | Type of stove. An EPA certification report makes it more accurate |
 
 All of these except wood stoves have the same three methods:
 
@@ -47,7 +43,7 @@ Here is a ducted heat pump on three winter days:
 ```python
 import birches
 
-heat_pump = birches.InstalledHeatPump.from_system_type(birches.HeatPump(24_000), birches.HeatPumpSystemType.DUCTED)
+heat_pump = birches.HeatPump(24_000, birches.HeatPumpSystemType.DUCTED)
 result = heat_pump.run_at_load(12_000, outdoor_temp_f=[17, 35, 47])
 print(result.cop.round(1))
 ```
@@ -59,16 +55,51 @@ A wood stove burns at a rate that you set, so it has `run_at_burn_rate` instead:
 ```python
 import birches
 
-stove = birches.InstalledWoodStove.from_type(birches.StoveType.NONCATALYTIC)
+stove = birches.WoodStove.from_type(birches.StoveType.NONCATALYTIC)
 result = stove.run_at_burn_rate(dry_burn_rate_lb_per_h=3, wood_moisture=0.2)
 print(f"{result.heat_btu_per_h:,.0f} Btu/h at {result.efficiency:.0%} efficiency")
 ```
 
     16,066 Btu/h at 63% efficiency
 
+### Homes and laboratories
+
+Most equipment is less efficient in a home than in the laboratory test behind its label. The models correct for this by
+default, where enough homes have been measured:
+
+| Equipment | Correction | Typical value |
+|---|---|---|
+| `HeatPump` | `field_factor`: COP in the home divided by laboratory COP | 1.03 ductless single-zone, 0.74 ductless multi-zone, 0.75 ducted |
+| `WoodStove` | `field_factor`: efficiency in the home divided by laboratory efficiency | 0.91 certified, 0.84 older stoves |
+| `Furnace` | `installed_loss`: efficiency lost in the home | 0.038, or 3.8 percentage points |
+| Boilers | None, because too few have been measured in homes | |
+
+Set the correction yourself if you know how well a system is installed. For heat pumps, `compute_field_factor` gives the
+range found in real homes:
+
+```python
+import birches
+from birches.heat_pump import compute_field_factor
+
+ducted = birches.HeatPumpSystemType.DUCTED
+for percentile in (25, 50, 75):
+    heat_pump = birches.HeatPump(24_000, ducted, field_factor=compute_field_factor(ducted, percentile))
+    print(f"{percentile}th percentile: COP {heat_pump.run_at_load(12_000, outdoor_temp_f=17).cop:.1f}")
+```
+
+    25th percentile: COP 1.7
+    50th percentile: COP 2.1
+    75th percentile: COP 2.5
+
+For laboratory performance, use `HeatPump(24_000, system_type=None)`, `WoodStove.from_type(..., field_factor=1)` or
+`Furnace(..., installed_loss=0)`.
+
+### Calibration
+
 To model a unit more closely, calibrate it. `HeatPump.calibrate_to_tests` takes the performance table of a data sheet,
 `OilBoiler.from_inspection` takes the efficiency on a service tag, and `WoodStove.from_certification` takes a stove's EPA
-certification report.
+certification report. Data sheets and certification reports come from laboratories, so the correction for homes still
+applies.
 
 Most furnace and condensing boiler measurements are from units that burned natural gas. You can choose other fuels, but
 those results are less certain. There is no model of a non-condensing gas boiler.
@@ -120,13 +151,14 @@ import birches
 house = birches.Zone("house", 28, 32, unlisted_windows=birches.UnlistedWindows(wall_share=1))
 building = birches.Building((house,)).fill_with_typical()
 site = birches.Site.from_constant_weather(outdoor_temp_f=17, hour_count=48)
-heaters = [birches.ZoneHeater(birches.HeatPump(36_000), zones=[0])]
+heat_pump = birches.HeatPump(36_000, birches.HeatPumpSystemType.DUCTED)
+heaters = [birches.ZoneHeater(heat_pump, zones=[0])]
 simulation = birches.HouseSimulation(building, site, heaters=heaters)
 result = simulation.run_hours(setting_f=np.full((1, 24), 68.0))
 print(f"{result.equipment.power_kw.sum():.0f} kWh of electricity in a day")
 ```
 
-    69 kWh of electricity in a day
+    88 kWh of electricity in a day
 
 For real weather, pass hourly observations to `Site.from_weather`.
 
@@ -141,14 +173,14 @@ and `Site` need `pip install "birches[house]"`.
 ```python
 import birches
 
-for heater in (birches.OilBoiler(85_000), birches.HeatPump(41_000)):
+for heater in (birches.OilBoiler(85_000), birches.HeatPump(41_000, birches.HeatPumpSystemType.DUCTED)):
     on_backup = birches.HeaterOnBackup(heater, max_power_kw=1.0)
     indoor_temp_f = birches.compute_holding_temp(on_backup, heat_loss_btu_per_h_per_f=467, outdoor_temp_f=5)
     print(f"{heater.energy_source.value}: {indoor_temp_f:.0f} F")
 ```
 
     oil: 68 F
-    electricity: 35 F
+    electricity: 30 F
 
 | Function | Answers |
 |---|---|
@@ -186,10 +218,10 @@ The main classes and functions can be imported from `birches`. Everything else i
 | Module | Contents | Paper |
 |---|---|---|
 | `birches.heater` | `Heater`, the interface shared by all equipment, `OperatingPoint` and `HeaterGroup` | |
-| `birches.heat_pump` | `laboratory`, `installed`, `cycle` (the refrigeration cycle) and `refrigerant` (R-410A) | [laboratory](../docs/heat-pump-model.md), [installed](../docs/installed-heat-pump-model.md) |
+| `birches.heat_pump` | `heat_pump`, `field_factors` (COP in real homes), `cycle` (the refrigeration cycle) and `refrigerant` (R-410A) | [laboratory](../docs/heat-pump-model.md), [homes](../docs/installed-heat-pump-model.md) |
 | `birches.boiler` | `oil`, `condensing`, and `base`, which they share | [oil](../docs/oil-boiler-model.md), [condensing](../docs/duct-propane-model.md) |
 | `birches.furnace` | `furnace` and `ducts` | [ducts and propane](../docs/duct-propane-model.md) |
-| `birches.stove` | `WoodStove`, `InstalledWoodStove` | [wood stoves](../docs/wood-stove-model.md) |
+| `birches.stove` | `WoodStove`, `StoveType` | [wood stoves](../docs/wood-stove-model.md) |
 | `birches.electric_heater` | `ElectricHeater` | |
 | `birches.fuel` | `OIL`, `KEROSENE`, `PROPANE`, `NATURAL_GAS`, `WOOD`, and flue losses | [ducts and propane](../docs/duct-propane-model.md) |
 | `birches.emissions` | `compute_emissions`, `WoodCarbon` | [emissions](../docs/emissions-model.md) |

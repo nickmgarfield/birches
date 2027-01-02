@@ -118,9 +118,7 @@ SEALING_COST = 300
 STORM_WINDOW_COST, LOW_E_STORM_WINDOW_COST = 180, 230
 
 # ASSUMED: three ductless heat pumps of this size. Electric baseboards cover any load above their capacity.
-HEAT_PUMPS = birches.HeaterGroup(
-    birches.InstalledHeatPump.from_system_type(birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 3
-)
+HEAT_PUMPS = birches.HeaterGroup(birches.HeatPump(22_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 3)
 
 
 def create_house(

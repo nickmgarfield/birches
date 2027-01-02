@@ -5,7 +5,7 @@ the rest heats the room. See docs/wood-stove-model.md.
 
 Typical usage example:
 
-  stove = InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
+  stove = WoodStove.from_type(StoveType.NONCATALYTIC)
   stove.run_at_burn_rate(dry_burn_rate_lb_per_h=3.0, wood_moisture=0.20)
 
   # A specific stove, from the test runs in its certification report.
@@ -15,7 +15,7 @@ Typical usage example:
       combustion_efficiencies=[0.960, 0.944, 0.938],
   )
 
-WoodStove is a stove as tested in a laboratory, and InstalledWoodStove corrects it for real homes. Efficiencies are
+Stoves in homes are less efficient than in laboratory tests, and the field factor corrects for this. Efficiencies are
 based on the higher heating value of the wood.
 
 You set a burn rate, not a heating load, so stoves don't follow the Heater interface.
@@ -68,8 +68,8 @@ class StoveType(enum.Enum):
 class StoveOperatingPoint(NamedTuple):
     """Heat output and losses of a wood stove at a steady burn rate. Losses are fractions of the energy in the wood.
 
-    For a WoodStove, the efficiency and the losses add up to 1. For an InstalledWoodStove they add up to less, because
-    field tests measured the lower efficiency but not where the rest of the heat went.
+    The losses are those of a laboratory test. With a field factor below 1, the efficiency and the losses add up to less
+    than 1, because field tests measured the lower efficiency but not where the rest of the heat went.
 
     Attributes:
         heat_btu_per_h: Heat delivered to the room.
@@ -95,28 +95,40 @@ class StoveOperatingPoint(NamedTuple):
         return np.asarray(self.heat_btu_per_h / self.fuel_btu_per_h)
 
 
+# Field factors: efficiency measured in occupied homes divided by laboratory efficiency at the same burn rate. From four
+# conventional and five certified (noncatalytic and catalytic) stoves. See `python -m studies.validate_stove`.
+CONVENTIONAL_FIELD_FACTOR = 0.84
+CERTIFIED_FIELD_FACTOR = 0.91
+# ASSUMED: same as a conventional stove. No fireplaces were measured in homes.
+_FIREPLACE_FIELD_FACTOR = CONVENTIONAL_FIELD_FACTOR
+
+
 @dataclasses.dataclass(frozen=True)
 class WoodStove:
-    """A wood stove as tested in a laboratory. Create one with from_type() or from_certification().
+    """A wood stove. Create one with from_type() or from_certification().
 
     Attributes:
         flue_leak_lb_per_h: Flue gas flow that stays the same at any burn rate.
         flue_gas_lb_per_lb: Additional flue gas per pound of dry wood burned.
         clean_chemical_loss: Chemical loss at a high burn rate, as a fraction of the energy in the wood.
         smolder_chemical_loss: Additional chemical loss as the burn rate approaches zero.
+        field_factor: Efficiency in the home divided by laboratory efficiency, at the same burn rate. 1 gives laboratory
+            performance.
 
     Example:
         >>> stove = WoodStove.from_type(StoveType.NONCATALYTIC)
         >>> round(float(stove.run_at_burn_rate(4, wood_moisture=0.2).efficiency), 2)
-        0.7
+        0.63
     """
 
     flue_leak_lb_per_h: float
     flue_gas_lb_per_lb: float
     clean_chemical_loss: float
     smolder_chemical_loss: float
+    field_factor: float
 
     def __post_init__(self) -> None:
+        check_positive(field_factor=self.field_factor)
         check_not_negative(flue_leak_lb_per_h=self.flue_leak_lb_per_h, flue_gas_lb_per_lb=self.flue_gas_lb_per_lb)
         if self.flue_leak_lb_per_h + self.flue_gas_lb_per_lb == 0:
             raise ValueError("flue_leak_lb_per_h and flue_gas_lb_per_lb must not both be 0.")
@@ -125,16 +137,19 @@ class WoodStove:
             raise ValueError("clean_chemical_loss plus smolder_chemical_loss must be below 1.")
 
     @classmethod
-    def from_type(cls, stove_type: StoveType) -> "WoodStove":
+    def from_type(cls, stove_type: StoveType, *, field_factor: float | None = None) -> "WoodStove":
         """Creates a typical stove of the given type.
 
         Args:
             stove_type (StoveType): Type of stove.
+            field_factor (float | None): Efficiency in the home divided by laboratory efficiency. None uses the average
+                for the type. 1 gives laboratory performance.
 
         Returns:
             WoodStove: The average of the tested stoves of that type.
         """
-        return TYPICAL_STOVES[stove_type]
+        stove = TYPICAL_STOVES[stove_type]
+        return stove if field_factor is None else dataclasses.replace(stove, field_factor=field_factor)
 
     @classmethod
     def from_certification(
@@ -142,6 +157,8 @@ class WoodStove:
         dry_burn_rates_lb_per_h: Sequence[float],
         air_fuel_ratios: Sequence[float],
         combustion_efficiencies: Sequence[float],
+        *,
+        field_factor: float = CERTIFIED_FIELD_FACTOR,
     ) -> "WoodStove":
         """Creates a stove from its EPA certification report, which US manufacturers must publish.
 
@@ -150,6 +167,8 @@ class WoodStove:
             air_fuel_ratios (Sequence[float]): Mass of air per mass of dry wood in each run.
             combustion_efficiencies (Sequence[float]): Combustion efficiency of each run as a fraction, based on the
                 higher heating value.
+            field_factor (float): Efficiency in the home divided by laboratory efficiency. The default is the average of
+                certified stoves. 1 gives laboratory performance.
 
         Returns:
             WoodStove: A stove with its airflow fitted to the runs by a straight line, and the average chemical loss of
@@ -173,7 +192,7 @@ class WoodStove:
         flue_flows_lb_per_h = (air_ratios + 1) * burn_rates  # The wood itself also turns into flue gas.
         line = np.column_stack([np.ones_like(burn_rates), burn_rates])
         leak, slope = optimize.nnls(line, flue_flows_lb_per_h)[0]
-        return cls(float(leak), float(slope), 1 - float(np.mean(efficiencies)), 0.0)
+        return cls(float(leak), float(slope), 1 - float(np.mean(efficiencies)), 0.0, field_factor)
 
     @property
     def energy_source(self) -> EnergySource:
@@ -196,7 +215,7 @@ class WoodStove:
             room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
-            StoveOperatingPoint: Averages over a load of wood.
+            StoveOperatingPoint: Averages over a load of wood, with the field factor applied to the heat output.
 
         Raises:
             ValueError: A burn rate is zero or below, or the wood is too wet to burn.
@@ -224,7 +243,7 @@ class WoodStove:
         fuel_btu_per_h = burn_rate * WOOD_HEATING_VALUE_BTU_PER_LB
         flue_temp_f = room_temp_f + sensible_loss * fuel_btu_per_h / flue_capacity_btu_per_h_per_f
         return StoveOperatingPoint(
-            heat_btu_per_h=np.asarray(efficiency * fuel_btu_per_h),
+            heat_btu_per_h=np.asarray(self.field_factor * (efficiency * fuel_btu_per_h)),
             fuel_btu_per_h=np.asarray(fuel_btu_per_h),
             chemical_loss=np.asarray(chemical_loss),
             latent_loss=np.asarray(latent_loss),
@@ -237,98 +256,34 @@ class WoodStove:
 # Typical stoves, from `python -m studies.validate_stove`.
 TYPICAL_STOVES = {
     StoveType.CONVENTIONAL: WoodStove(
-        flue_leak_lb_per_h=19.46, flue_gas_lb_per_lb=4.71, clean_chemical_loss=0.119, smolder_chemical_loss=0.311
+        flue_leak_lb_per_h=19.46,
+        flue_gas_lb_per_lb=4.71,
+        clean_chemical_loss=0.119,
+        smolder_chemical_loss=0.311,
+        field_factor=CONVENTIONAL_FIELD_FACTOR,
     ),
     StoveType.NONCATALYTIC: WoodStove(
-        flue_leak_lb_per_h=0.0, flue_gas_lb_per_lb=12.33, clean_chemical_loss=0.037, smolder_chemical_loss=0.403
+        flue_leak_lb_per_h=0.0,
+        flue_gas_lb_per_lb=12.33,
+        clean_chemical_loss=0.037,
+        smolder_chemical_loss=0.403,
+        field_factor=CERTIFIED_FIELD_FACTOR,
     ),
     StoveType.CATALYTIC: WoodStove(
-        flue_leak_lb_per_h=19.00, flue_gas_lb_per_lb=4.10, clean_chemical_loss=0.058, smolder_chemical_loss=0.0
+        flue_leak_lb_per_h=19.00,
+        flue_gas_lb_per_lb=4.10,
+        clean_chemical_loss=0.058,
+        smolder_chemical_loss=0.0,
+        field_factor=CERTIFIED_FIELD_FACTOR,
     ),
     StoveType.OPEN_FIREPLACE: WoodStove(
-        flue_leak_lb_per_h=231.5, flue_gas_lb_per_lb=6.65, clean_chemical_loss=0.090, smolder_chemical_loss=0.0
+        flue_leak_lb_per_h=231.5,
+        flue_gas_lb_per_lb=6.65,
+        clean_chemical_loss=0.090,
+        smolder_chemical_loss=0.0,
+        field_factor=_FIREPLACE_FIELD_FACTOR,
     ),
 }
-
-# Efficiency measured in occupied homes divided by the efficiency of this model at the same burn rate. From four
-# conventional and five certified (noncatalytic and catalytic) stoves. See `python -m studies.validate_stove`.
-CONVENTIONAL_HOME_FACTOR = 0.84
-CERTIFIED_HOME_FACTOR = 0.91
-_HOME_FACTORS = {
-    StoveType.CONVENTIONAL: CONVENTIONAL_HOME_FACTOR,
-    StoveType.NONCATALYTIC: CERTIFIED_HOME_FACTOR,
-    StoveType.CATALYTIC: CERTIFIED_HOME_FACTOR,
-    # ASSUMED: same as a conventional stove. No fireplaces were measured in homes.
-    StoveType.OPEN_FIREPLACE: CONVENTIONAL_HOME_FACTOR,
-}
-
-# Heat drawn up the chimney after the fire dies, with the air inlet left open or closed. Midpoints for three modern
-# stoves measured in Germany. See docs/wood-stove-model.md.
-CHIMNEY_LOSS_AIR_OPEN_BTU = 14_300
-CHIMNEY_LOSS_AIR_CLOSED_BTU = 8_200
-
-
-@dataclasses.dataclass(frozen=True)
-class InstalledWoodStove:
-    """A wood stove with its efficiency corrected for real homes.
-
-    Attributes:
-        stove: The stove as tested in a laboratory.
-        home_factor: Efficiency in the home divided by laboratory efficiency, at the same burn rate.
-
-    Example:
-        >>> stove = InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
-        >>> round(float(stove.run_at_burn_rate(4, wood_moisture=0.2).efficiency), 2)
-        0.63
-    """
-
-    stove: WoodStove
-    home_factor: float
-
-    def __post_init__(self) -> None:
-        check_positive(home_factor=self.home_factor)
-
-    @classmethod
-    def from_type(cls, stove_type: StoveType, stove: WoodStove | None = None) -> "InstalledWoodStove":
-        """Creates an installed stove with the average correction for its type.
-
-        Args:
-            stove_type (StoveType): Type of stove.
-            stove (WoodStove | None): The stove as tested, such as one from a certification report. None uses a typical
-                stove of the type.
-
-        Returns:
-            InstalledWoodStove: The installed stove.
-        """
-        return cls(stove or WoodStove.from_type(stove_type), _HOME_FACTORS[stove_type])
-
-    @property
-    def energy_source(self) -> EnergySource:
-        """What the stove runs on."""
-        return self.stove.energy_source
-
-    def run_at_burn_rate(
-        self,
-        dry_burn_rate_lb_per_h: Numbers,
-        *,
-        wood_moisture: Numbers = 0.18,
-        room_temp_f: Numbers = RATING_ROOM_TEMP_F,
-    ) -> StoveOperatingPoint:
-        """Computes the heat output and losses at a steady burn rate. See WoodStove.run_at_burn_rate().
-
-        Args:
-            dry_burn_rate_lb_per_h (float | np.ndarray): Wood burned per hour, not counting its moisture.
-            wood_moisture (float | np.ndarray): Moisture content: weight of water divided by the total weight of the
-                wood.
-            room_temp_f (float | np.ndarray): Room temperature.
-
-        Returns:
-            StoveOperatingPoint: The laboratory result, with the heat reduced by home_factor.
-        """
-        laboratory = self.stove.run_at_burn_rate(
-            dry_burn_rate_lb_per_h, wood_moisture=wood_moisture, room_temp_f=room_temp_f
-        )
-        return laboratory._replace(heat_btu_per_h=np.asarray(self.home_factor * laboratory.heat_btu_per_h))
 
 
 def _compute_flue_water(wood_moisture: Numbers) -> np.ndarray:

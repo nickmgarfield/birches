@@ -3,7 +3,8 @@
 Typical usage example:
 
   site = Site.from_weather(hours, latitude=44.32, longitude=-69.8)
-  house = HouseSimulation(building, site, start, end, heaters=[ZoneHeater(HeatPump(24_000), [0])])
+  heat_pump = HeatPump(24_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE)
+  house = HouseSimulation(building, site, heaters=[ZoneHeater(heat_pump, zones=[0])])
   result = house.run_hours(setting_f=np.full((1, 24), 68.0))
 
 Each zone runs in OCHRE, the National Renewable Energy Laboratory's residential building model. HouseSimulation divides

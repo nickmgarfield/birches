@@ -62,11 +62,9 @@ INSTALL_COSTS = {"Heat pumps and wood stove": 16_000 + 4_000, "Kerosene heaters"
 KEROSENE_HEATERS = birches.HeaterGroup(birches.Furnace(30_000, 0.87, fuel=birches.KEROSENE), 2)
 SPACE_HEATER_SHARE = 0.15
 # ASSUMED: size of the heat pumps. Electric space heaters cover any load above their capacity.
-HEAT_PUMPS = birches.HeaterGroup(
-    birches.InstalledHeatPump.from_system_type(birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 3
-)
+HEAT_PUMPS = birches.HeaterGroup(birches.HeatPump(22_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 3)
 # ASSUMED: the stove runs during the coldest hours of the year, at this burn rate in lb of dry wood per hour.
-STOVE = birches.InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
+STOVE = birches.WoodStove.from_type(StoveType.NONCATALYTIC)
 CORDS_A_YEAR = 2
 STOVE_BURN_RATE_LB_PER_H = 3
 PROPANE_BOILER = birches.CondensingBoiler(85_000, fuel=birches.PROPANE)

@@ -204,7 +204,7 @@ def test_small_heat_pump_lets_the_house_cool():
     building = Building((ZONE,), air_changes_at_50_pa=LEAKAGE)
     results = []
     for size in (12_000, 60_000):
-        heaters = [ZoneHeater(HeatPump(size), [0])]
+        heaters = [ZoneHeater(HeatPump(size, system_type=None), [0])]
         house = HouseSimulation(building, Site.from_constant_weather(0, hour_count=100), heaters=heaters)
         house.warm_up(48)
         results.append(house.run_hours(np.full((1, 24), 68.0)))
@@ -355,10 +355,12 @@ def test_running_past_the_end_of_the_weather_is_explained():
 
 def test_heat_pump_is_more_efficient_in_a_cool_house():
     cool, warm = (
-        _run_house((ZONE,), [ZoneHeater(HeatPump(60_000), [0])], setting_f=value, outdoor_temp_f=30.0)
+        _run_house((ZONE,), [ZoneHeater(HeatPump(60_000, system_type=None), [0])], setting_f=value, outdoor_temp_f=30.0)
         for value in (58.0, 72.0)
     )
-    expected = HeatPump(60_000).run_at_load(cool.heat_btu_per_h[0], outdoor_temp_f=30.0, room_temp_f=58.0)
+    expected = HeatPump(60_000, system_type=None).run_at_load(
+        cool.heat_btu_per_h[0], outdoor_temp_f=30.0, room_temp_f=58.0
+    )
     assert cool.equipment.power_kw[0] == pytest.approx(expected.power_kw, rel=0.01)
     assert cool.equipment.cop.mean() > 1.05 * warm.equipment.cop.mean()
 
@@ -366,7 +368,7 @@ def test_heat_pump_is_more_efficient_in_a_cool_house():
 @pytest.mark.parametrize(
     "heater",
     [
-        HeatPump(60_000),
+        HeatPump(60_000, system_type=None),
         OilBoiler(100_000),
         CondensingBoiler(85_000),
         Furnace(60_000, rated_efficiency=0.95, ducts=DuctSystem.from_house(1500)),

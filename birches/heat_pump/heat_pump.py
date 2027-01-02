@@ -1,12 +1,12 @@
-"""Variable-speed air-source heat pumps, as tested in a laboratory.
+"""Variable-speed air-source heat pumps.
 
 HeatPump predicts heating capacity, electricity use and COP from the outdoor temperature and the heating load. It works
-from the size alone, and gets more accurate if you calibrate it to the numbers on the unit's data sheet. See
-docs/heat-pump-model.md.
+from the size and the type of system, and gets more accurate if you calibrate it to the numbers on the unit's data
+sheet. See docs/heat-pump-model.md, and docs/installed-heat-pump-model.md for performance in homes.
 
 Typical usage example:
 
-  heat_pump = HeatPump(nominal_heat_btu_per_h=20_000)
+  heat_pump = HeatPump(20_000, HeatPumpSystemType.DUCTED)
   heat_pump = heat_pump.calibrate_to_tests(
       outdoor_temp_f=[47, 17, 47], heat_btu_per_h=[20_000, 16_000, 5_000], cop=[3.4, 2.5, 4.6],
       max_heat_outdoor_temp_f=[47, 17, 5], max_heat_btu_per_h=[20_000, 16_000, 14_000],
@@ -35,6 +35,7 @@ from birches.common.checks import (
 )
 from birches.common.units import AIR_CAPACITY_BTU_PER_H_PER_F_PER_CFM, BTU_PER_KWH, FAHRENHEIT_TO_RANKINE
 from birches.heat_pump import cycle
+from birches.heat_pump.field_factors import HeatPumpSystemType, compute_field_factor, compute_temperature_factor
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, OperatingPoint
 
 NOMINAL_OUTDOOR_TEMP_F = 47.0
@@ -98,12 +99,19 @@ _HEAT_BISECTION_STEPS = 22
 class HeatPump:
     """A variable-speed air-source heat pump, with one outdoor unit.
 
-    You only need the nominal heat output. If you have a data sheet, calibrate_to_tests() makes the model more accurate.
-    To estimate energy use in a home, wrap it in an InstalledHeatPump.
+    You only need the nominal heat output and the type of system. If you have a data sheet, calibrate_to_tests() makes
+    the model more accurate.
+
+    run_at_load() and compute_running_power() give performance in a home, by applying the field factor to laboratory
+    performance. run_at_speed() and compute_steady_cop() always give laboratory performance, for comparison with a data
+    sheet.
 
     Attributes:
         nominal_heat_btu_per_h: Maximum heat output at 47 F. Data sheets call this the maximum capacity. It is not the
             rated capacity, which is usually lower.
+        system_type: Ducted, ductless single-zone or ductless multi-zone. None gives laboratory performance.
+        field_factor: COP in the home divided by laboratory COP, at about 25 F outdoors. None uses the median for the
+            system type. See compute_field_factor() for better and worse installations.
         min_heat_fraction: Lowest heat output the unit can hold without cycling, as a fraction of nominal heat.
         constants: Physical constants, usually set by calibrate_to_tests().
         full_airflow_cfm: Highest indoor airflow. None uses a typical value for the size of the unit.
@@ -116,13 +124,16 @@ class HeatPump:
         idle_power_kw: Standby power while the compressor is off.
 
     Example:
-        >>> heat_pump = HeatPump(nominal_heat_btu_per_h=24_000)
+        >>> heat_pump = HeatPump(24_000, HeatPumpSystemType.DUCTED)
         >>> result = heat_pump.run_at_load(12_000, outdoor_temp_f=[17, 47])
         >>> result.cop.round(1).tolist()
-        [2.7, 4.6]
+        [2.1, 2.8]
     """
 
     nominal_heat_btu_per_h: float
+    system_type: HeatPumpSystemType | None
+    _: dataclasses.KW_ONLY
+    field_factor: float | None = None
     min_heat_fraction: float = 0.13
     constants: cycle.HeatPumpConstants = GENERIC_CONSTANTS
     full_airflow_cfm: float | None = None
@@ -136,6 +147,7 @@ class HeatPump:
     def __post_init__(self) -> None:
         check_positive(
             nominal_heat_btu_per_h=self.nominal_heat_btu_per_h,
+            field_factor=self.field_factor,
             full_airflow_cfm=self.full_airflow_cfm,
             nominal_speed=self.nominal_speed,
             top_speed_fractions=self.top_speed_fractions,
@@ -150,6 +162,10 @@ class HeatPump:
             flow_loss=self.constants.flow_loss,
         )
         check_finite(top_speed_temps_f=self.top_speed_temps_f)
+        if not (self.system_type is None or isinstance(self.system_type, HeatPumpSystemType)):
+            raise ValueError("system_type must be a HeatPumpSystemType, or None for laboratory performance.")
+        if self.system_type is None and self.field_factor is not None:
+            raise ValueError("Set system_type along with field_factor. system_type=None gives laboratory performance.")
         if not 0 < self.min_heat_fraction <= 1:
             raise ValueError("min_heat_fraction must be above 0 and at most 1.")
         if len(self.top_speed_temps_f) != len(self.top_speed_fractions) or not self.top_speed_temps_f:
@@ -180,8 +196,8 @@ class HeatPump:
                 automatic fan curve.
 
         Returns:
-            OperatingPoint: Averages that include frost, cycling losses and standby power. Any load above capacity is
-            reported as unmet.
+            OperatingPoint: Averages that include frost, cycling losses, standby power and the field factor, but not
+            backup resistance heat. Any load above capacity is reported as unmet.
 
         Raises:
             ValueError: A load is below zero.
@@ -219,7 +235,7 @@ class HeatPump:
         )
         return OperatingPoint.from_values(
             heat_btu_per_h=heat_btu_per_h,
-            power_kw=power_kw,
+            power_kw=power_kw / self._compute_cop_factor(outdoor_temp_f),
             fuel_btu_per_h=np.zeros_like(heat_btu_per_h),
             unmet_load_btu_per_h=load_btu_per_h - heat_btu_per_h,
         )
@@ -249,7 +265,8 @@ class HeatPump:
             np.maximum(load_btu_per_h, lowest_heat_btu_per_h), outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
         )
         is_idle = (load_btu_per_h == 0) | (running.heat_btu_per_h == 0)
-        return np.asarray(np.where(is_idle, self.idle_power_kw + 0.0 * running.power_kw, running.power_kw))
+        idle_power_kw = self.idle_power_kw / self._compute_cop_factor(outdoor_temp_f) + 0.0 * running.power_kw
+        return np.asarray(np.where(is_idle, idle_power_kw, running.power_kw))
 
     def run_at_speed(
         self,
@@ -259,7 +276,7 @@ class HeatPump:
         room_temp_f: Numbers = RATING_ROOM_TEMP_F,
         airflow_fraction: Numbers | None = None,
     ) -> OperatingPoint:
-        """Computes the heat output and electricity use at a fixed compressor speed.
+        """Computes the laboratory heat output and electricity use at a fixed compressor speed.
 
         Args:
             speed (float | np.ndarray): Compressor speed, in the same unit as nominal_speed.
@@ -269,7 +286,8 @@ class HeatPump:
                 automatic fan curve.
 
         Returns:
-            OperatingPoint: Steady-state performance with a clean coil. The unmet load is always 0.
+            OperatingPoint: Steady-state performance with a clean coil, without the field factor. The unmet load is
+            always 0.
 
         Raises:
             ValueError: A speed is zero or below, or so high that the heat output would exceed three times the nominal
@@ -342,8 +360,8 @@ class HeatPump:
     ) -> np.ndarray:
         """Computes the steady-state COP, which is what a laboratory measures.
 
-        It leaves out frost, cycling losses and the limit on capacity. For performance in use, take the COP from
-        run_at_load().
+        It leaves out frost, cycling losses, the field factor and the limit on capacity. For performance in use, take
+        the COP from run_at_load().
 
         Args:
             heat_btu_per_h (float | np.ndarray): Heat output.
@@ -470,7 +488,7 @@ class HeatPump:
         max_heat_outdoor_temp_f: Numbers | None = None,
         max_heat_btu_per_h: Numbers | None = None,
     ) -> "HeatPump":
-        """Fits the model to test data, such as the performance table on a data sheet.
+        """Fits the model to laboratory test data, such as the performance table on a data sheet.
 
         Three tests can be enough, because each constant starts from the typical heat pump and moves only as far as the
         data justify. Use steady-state tests without frost, and cover a range of loads and temperatures.
@@ -492,7 +510,7 @@ class HeatPump:
                 See calibrate_max_heat().
 
         Returns:
-            HeatPump: A copy of this heat pump, fitted to the tests.
+            HeatPump: A copy of this heat pump, fitted to the tests. It keeps the system type and field factor.
 
         Raises:
             ValueError: A test is physically impossible: a heat output or COP is zero or below, a heat output is above
@@ -582,6 +600,13 @@ class HeatPump:
                 stacklevel=2,
             )
         return calibrated
+
+    def _compute_cop_factor(self, outdoor_temp_f: Numbers) -> np.ndarray:
+        """Computes the field factor at any outdoor temperature. 1 for laboratory performance."""
+        if self.system_type is None:
+            return np.asarray(1.0)
+        field_factor = compute_field_factor(self.system_type) if self.field_factor is None else self.field_factor
+        return field_factor * compute_temperature_factor(outdoor_temp_f)
 
     def _compute_highest_speed(
         self, outdoor_temp_f: Numbers, room_temp_f: Numbers, airflow_fraction: Numbers | None = None

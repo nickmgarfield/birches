@@ -30,12 +30,8 @@ BATTERY_KW = 5.0
 
 # ASSUMED: equipment sizes, about what an installer would choose for this house.
 HEATERS = {
-    "Ductless heat pumps": birches.HeaterGroup(
-        birches.InstalledHeatPump.from_system_type(birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 2
-    ),
-    "Central heat pump": birches.InstalledHeatPump.from_system_type(
-        birches.HeatPump(41_000), HeatPumpSystemType.DUCTED
-    ),
+    "Ductless heat pumps": birches.HeaterGroup(birches.HeatPump(22_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 2),
+    "Central heat pump": birches.HeatPump(41_000, HeatPumpSystemType.DUCTED),
     "Natural gas boiler": birches.CondensingBoiler(60_000, fuel=birches.NATURAL_GAS),
     "Propane furnace": birches.Furnace(60_000, rated_efficiency=0.95),
     "Oil boiler": birches.OilBoiler(85_000),
@@ -71,7 +67,7 @@ def ride_out_outage() -> dict[str, tuple[float, float, float]]:
         )
         rows[name] = (float(draw_kw), float(room_temp_f), birches.compute_supply_hours(held.power_kw, BATTERY_KWH))
     # The stove needs no electricity, so count its heat as a gain.
-    stove = birches.InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
+    stove = birches.WoodStove.from_type(StoveType.NONCATALYTIC)
     stove_btu_per_h = stove.run_at_burn_rate(STOVE_BURN_RATE_LB_PER_H).heat_btu_per_h
     rows["Wood stove"] = (0.0, float(birches.compute_holding_temp(None, gains_btu_per_h=stove_btu_per_h, **house)), 0.0)
     rows["No heat"] = (0.0, float(birches.compute_holding_temp(None, **house)), 0.0)

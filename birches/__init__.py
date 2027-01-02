@@ -25,7 +25,7 @@ from birches.electric_heater import ElectricHeater
 from birches.emissions import WoodCarbon, compute_emissions
 from birches.fuel import KEROSENE, NATURAL_GAS, OIL, PROPANE, WOOD, Fuel
 from birches.furnace import DuctLocation, DuctSystem, Furnace
-from birches.heat_pump import HeatPump, HeatPumpConstants, HeatPumpSystemType, InstalledHeatPump
+from birches.heat_pump import HeatPump, HeatPumpConstants, HeatPumpSystemType
 from birches.heater import EnergySource, Heater, HeaterGroup, OperatingPoint, ZoneHeater
 from birches.house import (
     AtticConstruction,
@@ -47,7 +47,7 @@ from birches.house import (
     Zone,
 )
 from birches.resilience import HeaterOnBackup, compute_holding_temp, compute_hours_above, compute_supply_hours
-from birches.stove import InstalledWoodStove, StoveType, WoodStove
+from birches.stove import StoveType, WoodStove
 
 # Read from pyproject.toml, the only place where the version is set.
 __version__ = importlib.metadata.version("birches")
@@ -60,7 +60,7 @@ __all__ = [
     "compute_holding_temp", "compute_hours_above", "compute_supply_hours", "CondensingBoiler", "DoublePane",
     "DuctLocation", "DuctSystem", "ElectricHeater", "EnergySource", "ExteriorStorm", "FoundationConstruction",
     "FoundationType", "Fuel", "Furnace", "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants",
-    "HeatPumpSystemType", "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "InteriorStorm", "KEROSENE",
+    "HeatPumpSystemType", "HouseSimulation", "InteriorStorm", "KEROSENE",
     "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType", "OperatingPoint", "PROPANE", "RatedWindow", "Side",
     "SinglePane", "Site", "StoveType", "TriplePane", "UnlistedWindows", "Wall", "WallSection", "WOOD", "WoodCarbon",
     "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",

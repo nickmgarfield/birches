@@ -8,7 +8,7 @@
 Typical usage example:
 
   boiler = HeaterOnBackup(OilBoiler(85_000), max_power_kw=1.0)
-  heat_pump = HeaterOnBackup(HeatPump(41_000), max_power_kw=1.0)
+  heat_pump = HeaterOnBackup(HeatPump(41_000, HeatPumpSystemType.DUCTED), max_power_kw=1.0)
   for heater in (boiler, heat_pump):
       print(compute_holding_temp(heater, heat_loss_btu_per_h_per_f=467, outdoor_temp_f=5))
 

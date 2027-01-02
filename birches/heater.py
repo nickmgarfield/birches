@@ -6,7 +6,7 @@ compares heaters therefore works with any of them.
 
 Typical usage example:
 
-  heaters = {"boiler": OilBoiler(100_000), "heat pumps": HeaterGroup(HeatPump(20_000), count=3)}
+  heaters = {"boiler": OilBoiler(100_000), "baseboards": HeaterGroup(ElectricHeater(5_000), count=6)}
   for name, heater in heaters.items():
       result = heater.run_at_load(load_btu_per_h=25_000, outdoor_temp_f=20)
       print(name, heater.energy_source, result.energy_btu_per_h)

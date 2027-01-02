@@ -15,8 +15,9 @@ from birches import (
     HeaterGroup,
     HeaterOnBackup,
     HeatPump,
-    InstalledHeatPump,
+    HeatPumpSystemType,
     OilBoiler,
+    StoveType,
     WoodStove,
     compute_emissions,
 )
@@ -37,7 +38,7 @@ from birches.house import (
     Zone,
 )
 
-HEAT_PUMP = HeatPump(20_000)
+HEAT_PUMP = HeatPump(20_000, system_type=None)
 NAN = float("nan")
 RATINGS = {"outdoor_temp_f": [47, 17, 47], "heat_btu_per_h": [20_000, 16_000, 5_000], "cop": [3.4, 2.5, 4.6]}
 BURN_RUNS = {
@@ -50,12 +51,24 @@ BURN_RUNS = {
 @pytest.mark.parametrize(
     ("create", "arguments"),
     [
-        (HeatPump, {"nominal_heat_btu_per_h": NAN}),
-        (HeatPump, {"nominal_heat_btu_per_h": np.inf}),
-        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "idle_power_kw": -0.1}),
-        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "top_speed_temps_f": (), "top_speed_fractions": ()}),
-        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "constants": HEAT_PUMP.constants._replace(work_factor=-1)}),
-        (InstalledHeatPump, {"heat_pump": HEAT_PUMP, "field_factor": 0}),
+        (HeatPump, {"system_type": None, "nominal_heat_btu_per_h": NAN}),
+        (HeatPump, {"system_type": None, "nominal_heat_btu_per_h": np.inf}),
+        (HeatPump, {"system_type": None, "nominal_heat_btu_per_h": 20_000, "idle_power_kw": -0.1}),
+        (
+            HeatPump,
+            {"system_type": None, "nominal_heat_btu_per_h": 20_000, "top_speed_temps_f": (), "top_speed_fractions": ()},
+        ),
+        (
+            HeatPump,
+            {
+                "system_type": None,
+                "nominal_heat_btu_per_h": 20_000,
+                "constants": HEAT_PUMP.constants._replace(work_factor=-1),
+            },
+        ),
+        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "system_type": HeatPumpSystemType.DUCTED, "field_factor": 0}),
+        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "system_type": None, "field_factor": 0.8}),
+        (HeatPump, {"nominal_heat_btu_per_h": 20_000, "system_type": "ducted"}),
         (HeaterGroup, {"unit": HEAT_PUMP, "count": NAN}),
         (ElectricHeater, {"max_heat_btu_per_h": -5}),
         (HeaterOnBackup, {"heater": HEAT_PUMP, "max_power_kw": -1}),
@@ -74,7 +87,7 @@ BURN_RUNS = {
         (
             WoodStove,
             dict(zip(("flue_leak_lb_per_h", "flue_gas_lb_per_lb"), (-1, -2), strict=True))
-            | {"clean_chemical_loss": 3, "smolder_chemical_loss": 4},
+            | {"clean_chemical_loss": 3, "smolder_chemical_loss": 4, "field_factor": 1},
         ),
         (
             WoodStove,
@@ -83,8 +96,10 @@ BURN_RUNS = {
                 "flue_gas_lb_per_lb": 9,
                 "clean_chemical_loss": 0.6,
                 "smolder_chemical_loss": 0.6,
+                "field_factor": 1,
             },
         ),
+        (WoodStove.from_type, {"stove_type": StoveType.NONCATALYTIC, "field_factor": 0}),
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "bare_duct_r": 0}),
         (DuctSystem, {"supply_area_ft2": 100, "return_area_ft2": 50, "insulation_effectiveness": 2}),
         (DuctSystem.from_house, {"floor_area_ft2": -1600}),

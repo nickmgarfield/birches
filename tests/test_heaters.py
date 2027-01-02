@@ -12,15 +12,15 @@ from birches import (
     HeaterGroup,
     HeaterOnBackup,
     HeatPump,
-    InstalledHeatPump,
+    HeatPumpSystemType,
     OilBoiler,
 )
 from birches.heat_pump import refrigerant
 
 HEATERS = {
-    "heat pump": HeatPump(20_000),
-    "installed heat pump": InstalledHeatPump(HeatPump(20_000), field_factor=0.8),
-    "three heat pumps": HeaterGroup(HeatPump(20_000), count=3),
+    "heat pump": HeatPump(20_000, system_type=None),
+    "installed heat pump": HeatPump(20_000, HeatPumpSystemType.DUCTED, field_factor=0.8),
+    "three heat pumps": HeaterGroup(HeatPump(20_000, system_type=None), count=3),
     "oil boiler": OilBoiler(100_000, hot_water_load_btu_per_h=2_000),
     "furnace": Furnace(60_000, 0.95),
     "ducted furnace": Furnace(60_000, 0.95, ducts=DuctSystem.from_house(1600)),
@@ -87,14 +87,14 @@ def test_missing_hour_does_not_slow_the_others():
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(refrigerant, "compute_isentropic_work", count)
-        HeatPump(20_000).compute_steady_cop(6_000.0, outdoor_temp_f=np.array([10.0, 30.0]))
+        HeatPump(20_000, system_type=None).compute_steady_cop(6_000.0, outdoor_temp_f=np.array([10.0, 30.0]))
         without_gap, steps = steps, 0
-        HeatPump(20_000).compute_steady_cop(6_000.0, outdoor_temp_f=np.array([10.0, np.nan]))
+        HeatPump(20_000, system_type=None).compute_steady_cop(6_000.0, outdoor_temp_f=np.array([10.0, np.nan]))
     assert steps <= without_gap
 
 
 def test_group_shares_the_load():
-    one, three = HeatPump(20_000), HEATERS["three heat pumps"]
+    one, three = HeatPump(20_000, system_type=None), HEATERS["three heat pumps"]
     assert three.run_at_load(30_000, outdoor_temp_f=20.0).power_kw == pytest.approx(
         3 * one.run_at_load(10_000, outdoor_temp_f=20.0).power_kw
     )
@@ -107,7 +107,7 @@ def test_efficiency_means_the_same_for_all_heaters():
     load = 6_000.0
     boiler, pump = (
         heater.run_at_load(load, outdoor_temp_f=30)
-        for heater in (OilBoiler(100_000), InstalledHeatPump(HeatPump(20_000), 0.8))
+        for heater in (OilBoiler(100_000), HeatPump(20_000, HeatPumpSystemType.DUCTED, field_factor=0.8))
     )
     for result in (boiler, pump):
         assert result.efficiency == pytest.approx(load / result.energy_btu_per_h)
@@ -120,7 +120,7 @@ def test_efficiency_means_the_same_for_all_heaters():
 def test_temperatures_cannot_be_mistaken_for_loads():
     for name in ("run_at_load", "run_at_speed", "compute_steady_cop", "compute_required_speed"):
         with pytest.raises(TypeError, match="positional"):
-            getattr(HeatPump(20_000), name)(1.0, 20)
+            getattr(HeatPump(20_000, system_type=None), name)(1.0, 20)
 
 
 def test_fractional_group_is_a_larger_heater():
@@ -163,7 +163,7 @@ def test_burner_draws_the_same_at_any_load():
 
 
 def test_heat_pump_below_its_lowest_output_draws_that_of_this_output():
-    heat_pump = HeatPump(20_000)
+    heat_pump = HeatPump(20_000, system_type=None)
     lowest_btu_per_h = heat_pump.min_heat_fraction * heat_pump.nominal_heat_btu_per_h
     at_lowest_kw = heat_pump.run_at_load(lowest_btu_per_h, outdoor_temp_f=30.0).power_kw
     assert heat_pump.compute_running_power(lowest_btu_per_h / 4, outdoor_temp_f=30.0) == pytest.approx(at_lowest_kw)

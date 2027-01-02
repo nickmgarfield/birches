@@ -14,7 +14,7 @@ from birches import (
     HeaterGroup,
     HeaterOnBackup,
     HeatPump,
-    InstalledHeatPump,
+    HeatPumpSystemType,
     OilBoiler,
     ZoneHeater,
     compute_holding_temp,
@@ -24,9 +24,9 @@ from birches import (
 from birches.common.units import BTU_PER_KWH
 
 HEATERS = {
-    "heat pump": HeatPump(41_000),
-    "installed heat pump": InstalledHeatPump(HeatPump(41_000), field_factor=0.8),
-    "two heat pumps": HeaterGroup(HeatPump(22_000), count=2),
+    "heat pump": HeatPump(41_000, system_type=None),
+    "installed heat pump": HeatPump(41_000, HeatPumpSystemType.DUCTED, field_factor=0.8),
+    "two heat pumps": HeaterGroup(HeatPump(22_000, system_type=None), count=2),
     "oil boiler": OilBoiler(85_000),
     "propane boiler": CondensingBoiler(60_000),
     "furnace": Furnace(60_000, 0.95),
@@ -95,7 +95,7 @@ def test_burner_runs_fully_or_not_at_all():
 
 
 def test_heat_pump_slows_down_to_what_the_supply_gives():
-    heat_pump = HeatPump(41_000)
+    heat_pump = HeatPump(41_000, system_type=None)
     heats = [float(HeaterOnBackup(heat_pump, kw).compute_max_heat(5.0)) for kw in (0.5, 1.0, 2.0, 3.0, 10.0)]
     assert heats[0] == 0  # Less than its lowest speed takes.
     assert heats == sorted(heats) and len(set(heats)) == 5
@@ -112,15 +112,15 @@ def test_baseboards_turn_the_supply_into_heat():
 
 
 def test_backup_goes_where_a_heater_goes():
-    group = HeaterGroup(HeaterOnBackup(HeatPump(22_000), max_power_kw=1.0), count=2)
-    both = HeaterOnBackup(HeaterGroup(HeatPump(22_000), count=2), max_power_kw=2.0)
+    group = HeaterGroup(HeaterOnBackup(HeatPump(22_000, system_type=None), max_power_kw=1.0), count=2)
+    both = HeaterOnBackup(HeaterGroup(HeatPump(22_000, system_type=None), count=2), max_power_kw=2.0)
     assert group.energy_source is both.energy_source is birches.EnergySource.ELECTRICITY
     assert group.compute_max_heat(5.0) == pytest.approx(float(both.compute_max_heat(5.0)), rel=1e-3)
     assert both.compute_max_heat([[5.0], [30.0]], room_temp_f=[50.0, 60.0, 70.0]).shape == (2, 3)
 
 
 def test_missing_weather_gives_missing_results():
-    backed_up = HeaterOnBackup(HeatPump(41_000), max_power_kw=1.0)
+    backed_up = HeaterOnBackup(HeatPump(41_000, system_type=None), max_power_kw=1.0)
     most = backed_up.compute_max_heat([np.nan, 20.0])
     result = backed_up.run_at_load(30_000.0, outdoor_temp_f=[np.nan, 20.0])
     assert np.isnan([most[0], result.heat_btu_per_h[0], result.power_kw[0], result.unmet_load_btu_per_h[0]]).all()
@@ -132,7 +132,7 @@ def test_missing_weather_gives_missing_results():
 
 
 def test_house_settles_where_loss_and_heat_are_equal():
-    backed_up = HeaterOnBackup(HeatPump(41_000), max_power_kw=1.5)
+    backed_up = HeaterOnBackup(HeatPump(41_000, system_type=None), max_power_kw=1.5)
     outdoor_temps_f = np.array([-10.0, 5.0, 30.0, 55.0])
     room_temps_f = compute_holding_temp(
         backed_up, heat_loss_btu_per_h_per_f=LOSS_BTU_PER_H_PER_F, outdoor_temp_f=outdoor_temps_f, setting_f=68.0
@@ -203,7 +203,7 @@ def test_simulated_house_cools_toward_its_holding_temperature():
     room_temps_f, power_kw = {}, {}
     for name, heaters in {
         "nothing": [],
-        "heat pump": [ZoneHeater(HeaterOnBackup(HeatPump(41_000), max_power_kw=1.0), [0])],
+        "heat pump": [ZoneHeater(HeaterOnBackup(HeatPump(41_000, system_type=None), max_power_kw=1.0), [0])],
         "boiler": [ZoneHeater(HeaterOnBackup(OilBoiler(85_000), max_power_kw=0.5), [0])],
     }.items():
         simulation = HouseSimulation(building, site, heaters=heaters)
@@ -221,7 +221,7 @@ def test_simulated_house_cools_toward_its_holding_temperature():
 
     loss_btu_per_h_per_f = compute_zone_loss(zone, 9.0, 5.0).total_btu_per_h / (68.0 - 5.0)
     held_f = compute_holding_temp(
-        HeaterOnBackup(HeatPump(41_000), max_power_kw=1.0),
+        HeaterOnBackup(HeatPump(41_000, system_type=None), max_power_kw=1.0),
         heat_loss_btu_per_h_per_f=loss_btu_per_h_per_f,
         outdoor_temp_f=5.0,
     )

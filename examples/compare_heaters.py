@@ -44,12 +44,8 @@ FUELS = {fuel.source: fuel for fuel in (birches.OIL, birches.PROPANE, birches.NA
 
 # ASSUMED: equipment sizes, about what an installer would choose for this house.
 HEATERS = {
-    "Ductless heat pumps": birches.HeaterGroup(
-        birches.InstalledHeatPump.from_system_type(birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 2
-    ),
-    "Central heat pump": birches.InstalledHeatPump.from_system_type(
-        birches.HeatPump(41_000), HeatPumpSystemType.DUCTED
-    ),
+    "Ductless heat pumps": birches.HeaterGroup(birches.HeatPump(22_000, HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 2),
+    "Central heat pump": birches.HeatPump(41_000, HeatPumpSystemType.DUCTED),
     "Natural gas boiler": birches.CondensingBoiler(60_000, fuel=birches.NATURAL_GAS),
     "Propane boiler": birches.CondensingBoiler(60_000, fuel=birches.PROPANE),
     "Oil boiler": birches.OilBoiler(85_000),
@@ -99,7 +95,7 @@ def compare_heaters() -> dict[str, tuple[float, float]]:
         electricity_kw = result.power_kw + result.unmet_load_btu_per_h / BTU_PER_KWH
         bills[name] = compute_bill(heater.energy_source, HOURS @ result.fuel_btu_per_h, HOURS @ electricity_kw)
     # A stove runs at a burn rate and not at a load, so compute the wood from its efficiency.
-    stove = birches.InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
+    stove = birches.WoodStove.from_type(StoveType.NONCATALYTIC)
     efficiency = float(stove.run_at_burn_rate(STOVE_BURN_RATE_LB_PER_H).efficiency)
     bills["Wood stove"] = compute_bill(EnergySource.WOOD, HOURS @ load / efficiency, 0.0)
     return bills
