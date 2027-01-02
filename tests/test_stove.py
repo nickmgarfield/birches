@@ -155,5 +155,5 @@ def test_moisture_and_room_temperature_may_be_arrays():
     ]
     np.testing.assert_allclose(np.array(together), np.array(alone).T)
     assert all(type(value) is np.ndarray for value in alone[0])
-    with pytest.raises(ValueError, match="moisture of 90% has no heat to spare"):
+    with pytest.raises(ValueError, match="moisture content of 90% is too wet to burn"):
         NONCATALYTIC.run_at_burn_rate(3.0, wood_moisture=[0.2, 0.9])

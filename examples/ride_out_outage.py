@@ -1,32 +1,34 @@
-"""Shows how seven ways to heat an average Maine house get through a power outage on a cold day.
+"""Compares how seven heating systems perform in a power outage with a home battery.
 
 Usage: python examples/ride_out_outage.py
 
-It needs only `pip install birches`. For another house, outage or backup supply, change the numbers in capital letters.
+For each system it prints the power draw, the indoor temperature the house settles at on the battery, and how long the
+battery lasts. The house is an average one in Maine, at 5 F outdoors. To try another house or battery, change the
+constants at the top of the file.
 
-The table says what each heater draws while it runs, how warm it keeps the house on a home battery once the house has
-cooled as far as it will, and how long the battery lasts. When it is empty, the house cools as it does without heat.
-Motors draw several times more for a moment as they start, which the battery's inverter must also supply.
+Motors draw several times their running power for a moment when they start. The battery's inverter has to handle that
+surge, which is not modeled.
 """
 
 import birches
 from birches import HeatPumpSystemType, StoveType
 
-# Average heat loss of homes in a study of heat pumps in Maine, at the outdoor temperature beside it.
+# Heating load at this outdoor temperature. Average of homes in a study of heat pumps in Maine,
 # https://www.efficiencymaine.com/docs/Efficiency_Maine_Whole_Home_Heat_Pump_Study_2026.pdf
 DESIGN_LOAD_BTU_PER_H, DESIGN_TEMP_F = 25_700, 5
-# ASSUMED: sun, people and appliances heat the house in warmer weather than this. In an outage they are left out.
+# ASSUMED: balance point. In warmer weather, heat from the sun, people and appliances is enough. During the outage that
+# heat is ignored.
 BALANCE_TEMP_F = 60
 
-# ASSUMED: the weather of the outage, and the setting of the thermostat.
+# ASSUMED: outdoor temperature during the outage, and the thermostat setting.
 OUTDOOR_TEMP_F = 5
 SETTING_F = 68
 
-# ASSUMED: a home battery, by the electricity that it holds and the most that it gives at once.
+# ASSUMED: energy and power of the home battery.
 BATTERY_KWH = 13.5
 BATTERY_KW = 5.0
 
-# ASSUMED: the size of each heater, about what an installer would choose for this house.
+# ASSUMED: equipment sizes, about what an installer would choose for this house.
 HEATERS = {
     "Ductless heat pumps": birches.HeaterGroup(
         birches.InstalledHeatPump.from_system_type(birches.HeatPump(22_000), HeatPumpSystemType.DUCTLESS_SINGLE_ZONE), 2
@@ -39,17 +41,16 @@ HEATERS = {
     "Oil boiler": birches.OilBoiler(85_000),
     "Electric baseboards": birches.ElectricHeater(60_000),
 }
-# ASSUMED: a stove's usual fire, in lb of dry wood per hour.
+# ASSUMED: typical burn rate of the stove, in lb of dry wood per hour.
 STOVE_BURN_RATE_LB_PER_H = 3
 
 
 def ride_out_outage() -> dict[str, tuple[float, float, float]]:
-    """Runs every heater on the battery.
+    """Runs every heating system on the battery.
 
     Returns:
-        dict[str, tuple[float, float, float]]: By the name of the heater: the kW that it draws while it heats the house
-        on the grid, the temperature in F at which the house settles on the battery, and the hours that the battery
-        lasts there.
+        dict[str, tuple[float, float, float]]: By heating system, the power draw in kW at the full heating load, the
+        indoor temperature in F that the house settles at on the battery, and how many hours the battery lasts.
     """
     loss_btu_per_h_per_f = DESIGN_LOAD_BTU_PER_H / (BALANCE_TEMP_F - DESIGN_TEMP_F)
     load_btu_per_h = loss_btu_per_h_per_f * (SETTING_F - OUTDOOR_TEMP_F)
@@ -69,7 +70,7 @@ def ride_out_outage() -> dict[str, tuple[float, float, float]]:
             room_temp_f=room_temp_f,
         )
         rows[name] = (float(draw_kw), float(room_temp_f), birches.compute_supply_hours(held.power_kw, BATTERY_KWH))
-    # A stove needs no electricity, so its heat is a gain.
+    # The stove needs no electricity, so count its heat as a gain.
     stove = birches.InstalledWoodStove.from_type(StoveType.NONCATALYTIC)
     stove_btu_per_h = stove.run_at_burn_rate(STOVE_BURN_RATE_LB_PER_H).heat_btu_per_h
     rows["Wood stove"] = (0.0, float(birches.compute_holding_temp(None, gains_btu_per_h=stove_btu_per_h, **house)), 0.0)
@@ -78,15 +79,16 @@ def ride_out_outage() -> dict[str, tuple[float, float, float]]:
 
 
 def main() -> None:
-    """Prints the table, warmest house first."""
-    print(f"{OUTDOOR_TEMP_F} F outdoors, and a battery of {BATTERY_KWH} kWh that gives {BATTERY_KW:.0f} kW.")
-    print(f"{'':<22}{'draws':>8}{'holds':>8}{'for':>11}")
+    """Prints the results, warmest house first."""
+    print(f"Outage at {OUTDOOR_TEMP_F} F outdoors, with a {BATTERY_KWH} kWh, {BATTERY_KW:.0f} kW battery")
+    print()
+    print(f"{'':<22}{'power draw':>12}{'indoor temp':>13}{'battery lasts':>15}")
     for name, (draw_kw, room_temp_f, hours) in sorted(
         ride_out_outage().items(), key=lambda item: (-item[1][1], -item[1][2])
     ):
-        lasts = f"{hours:5.0f} hours" if draw_kw else "as long as the wood" if "stove" in name else ""
-        draw = f"{draw_kw:5.1f} kW" if draw_kw else "-"
-        print(f"{name:<22}{draw:>8}{room_temp_f:6.0f} F  {lasts}".rstrip())
+        lasts = f"{hours:.0f} hours" if draw_kw else "-"
+        draw = f"{draw_kw:.1f} kW" if draw_kw else "-"
+        print(f"{name:<22}{draw:>12}{room_temp_f:11.0f} F{lasts:>15}")
 
 
 if __name__ == "__main__":

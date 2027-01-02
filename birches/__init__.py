@@ -1,19 +1,19 @@
-"""Building Insulation, Resilience, Carbon and Heating Equipment Simulator.
+"""birches: Building Insulation, Resilience, Carbon and Heating Equipment Simulator.
 
-Physics-based performance models of houses and their heating equipment. The main classes can be used from here, such as
-birches.HeatPump. Everything else is in the submodule named after it:
+Models of houses and the equipment that heats them. Import the main classes from here, such as birches.HeatPump, and
+everything else from its submodule:
 
-  heat_pump        Heat pumps in the laboratory and in homes, their cycle and their refrigerant.
-  boiler           Oil boilers and condensing boilers.
-  furnace          Furnaces and ducts.
+  heat_pump        Air-source heat pumps.
+  boiler           Oil, propane and natural gas boilers.
+  furnace          Furnaces, room heaters and ductwork.
   stove            Wood stoves.
-  electric_heater  Baseboards and other resistance heaters.
-  heater           What all heating equipment has in common.
-  fuel             Oil, propane, natural gas and wood, and the heat that the flue gas carries away.
-  emissions        Greenhouse gases.
-  house            Description, heat loss and simulation of houses.
-  resilience       Heating through a power outage, with or without a generator or a battery.
-  common           Units, checks and other tools that the models share.
+  electric_heater  Electric baseboards and other resistance heaters.
+  heater           The interface shared by all heating equipment.
+  fuel             Heating fuels and their energy content.
+  emissions        Greenhouse gas emissions.
+  house            House descriptions, heat loss and hourly simulation.
+  resilience       Heating during a power outage.
+  common           Shared utilities, such as unit conversions.
 """
 
 import importlib.metadata
@@ -30,37 +30,42 @@ from birches.heater import EnergySource, Heater, HeaterGroup, OperatingPoint, Zo
 from birches.house import (
     AtticConstruction,
     Building,
+    DoublePane,
+    ExteriorStorm,
     FoundationConstruction,
     FoundationType,
+    InteriorStorm,
     Opening,
     OpeningType,
+    RatedWindow,
     Side,
+    SinglePane,
+    TriplePane,
     UnlistedWindows,
-    WallConstruction,
+    Wall,
     WallSection,
-    WindowType,
     Zone,
 )
 from birches.resilience import HeaterOnBackup, compute_holding_temp, compute_hours_above, compute_supply_hours
 from birches.stove import InstalledWoodStove, StoveType, WoodStove
 
-# The version of pyproject.toml, which is the only place that states it.
+# Read from pyproject.toml, the only place where the version is set.
 __version__ = importlib.metadata.version("birches")
 
-# These need OCHRE, so they are loaded when first used.
+# These need OCHRE, so they load on first use.
 _SIMULATOR_NAMES = ("HouseSimulation", "Site", "ZoneSimulation")
 
 __all__ = [
     "AtticConstruction", "Boiler", "BoilerControl", "Building", "CalibrationWarning", "compute_emissions",
-    "compute_holding_temp", "compute_hours_above", "compute_supply_hours", "CondensingBoiler", "DuctLocation",
-    "DuctSystem", "ElectricHeater", "EnergySource", "FoundationConstruction", "FoundationType", "Fuel", "Furnace",
-    "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants", "HeatPumpSystemType",
-    "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "KEROSENE", "NATURAL_GAS", "OIL", "OilBoiler",
-    "Opening", "OpeningType", "OperatingPoint", "PROPANE", "Side", "Site", "StoveType", "UnlistedWindows",
-    "WallConstruction", "WallSection", "WindowType", "WOOD", "WoodCarbon", "WoodStove", "Zone", "ZoneHeater",
-    "ZoneSimulation",
+    "compute_holding_temp", "compute_hours_above", "compute_supply_hours", "CondensingBoiler", "DoublePane",
+    "DuctLocation", "DuctSystem", "ElectricHeater", "EnergySource", "ExteriorStorm", "FoundationConstruction",
+    "FoundationType", "Fuel", "Furnace", "Heater", "HeaterGroup", "HeaterOnBackup", "HeatPump", "HeatPumpConstants",
+    "HeatPumpSystemType", "HouseSimulation", "InstalledHeatPump", "InstalledWoodStove", "InteriorStorm", "KEROSENE",
+    "NATURAL_GAS", "OIL", "OilBoiler", "Opening", "OpeningType", "OperatingPoint", "PROPANE", "RatedWindow", "Side",
+    "SinglePane", "Site", "StoveType", "TriplePane", "UnlistedWindows", "Wall", "WallSection", "WOOD", "WoodCarbon",
+    "WoodStove", "Zone", "ZoneHeater", "ZoneSimulation",
 ]  # fmt: skip
-# Left out where OCHRE is missing, as in birches.house.
+# Left out if OCHRE isn't installed, as in birches.house.
 __all__ = [name for name in __all__ if name not in _SIMULATOR_NAMES or name in house.__all__]
 
 

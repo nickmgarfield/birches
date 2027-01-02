@@ -22,9 +22,10 @@ from birches.house import (
     HouseSimulation,
     Opening,
     OpeningType,
+    RatedWindow,
     Site,
     UnlistedWindows,
-    WallConstruction,
+    Wall,
     WallSection,
     ZoneSimulation,
     compute_buildings_ua,
@@ -57,9 +58,9 @@ def test_better_construction_lowers_its_own_part_of_the_loss():
 
     before = compute(ZONE)
     for part, after in (
-        ("walls", compute(dataclasses.replace(ZONE, walls=dataclasses.replace(ZONE.walls, cavity_r=19)))),
+        ("walls", compute(dataclasses.replace(ZONE, walls=(Wall(WallSection(19, 3.5)),)))),
         ("ceilings", compute(dataclasses.replace(ZONE, attic=dataclasses.replace(ZONE.attic, insulation_r=60)))),
-        ("openings", compute(dataclasses.replace(ZONE, glazing=0.25))),
+        ("openings", compute(dataclasses.replace(ZONE, glazing=RatedWindow(0.25)))),
         ("foundation", compute(dataclasses.replace(ZONE, foundation=dataclasses.replace(ZONE.foundation, wall_r=15)))),
         ("air_leakage", compute(ZONE, LEAKAGE / 2)),
     ):
@@ -102,9 +103,11 @@ def test_zone_names_what_is_unknown():
 
 
 def test_windows_with_their_own_glazing_need_none_from_the_zone():
-    windows = (Opening(OpeningType.WINDOW, 3, 5, count=12, glazing=0.3),)
+    windows = (Opening(OpeningType.WINDOW, 3, 5, count=12, glazing=RatedWindow(0.3)),)
     zone = dataclasses.replace(ZONE, openings=windows, unlisted_windows=UnlistedWindows(), glazing=None)
-    assert compute_zone_loss(zone, LEAKAGE) == compute_zone_loss(dataclasses.replace(zone, glazing=0.3), LEAKAGE)
+    assert compute_zone_loss(zone, LEAKAGE) == compute_zone_loss(
+        dataclasses.replace(zone, glazing=RatedWindow(0.3)), LEAKAGE
+    )
 
 
 def test_results_that_others_share_cannot_be_changed():
@@ -221,7 +224,7 @@ def _compute_part(part, **changes):
 @pytest.mark.parametrize("cavity_r, stud_depth_in, foam_board_r", [(11, 3.5, 0), (13, 3.5, 5), (21, 5.5, 10)])
 def test_every_improvement_of_a_wall_lowers_its_loss(cavity_r, stud_depth_in, foam_board_r):
     def compute(*construction):
-        return _compute_part("walls", walls=WallConstruction(*construction))
+        return _compute_part("walls", walls=(Wall(WallSection(*construction)),))
 
     loss = compute(cavity_r, stud_depth_in, foam_board_r)
     assert compute(cavity_r + 1, stud_depth_in, foam_board_r) < loss
@@ -234,7 +237,7 @@ def test_wall_loss_matches_its_layers():
     studs = 1 / (0.22 / (5.5 * 1.25) + 0.78 / 20)
     expected = ZONE.gross_wall_area_ft2 * 0.85 * (68 - 25) / (3.4 + studs + 20)
     loss = _compute_part(
-        "walls", walls=WallConstruction(20, 5.5, 20), openings=(), unlisted_windows=UnlistedWindows(1.0, 0.15)
+        "walls", walls=(Wall(WallSection(20, 5.5, 20)),), openings=(), unlisted_windows=UnlistedWindows(1.0, 0.15)
     )
     assert loss == pytest.approx(expected, rel=0.05)
 
@@ -426,7 +429,7 @@ def test_measured_air_leakage():
 def test_wide_leaky_house_without_insulation_settles():
     zone = dataclasses.replace(
         ZONE, width_ft=41, length_ft=99, stories=2, foundation=_create_foundation(FoundationType.HEATED_BASEMENT),
-        walls=WallConstruction(cavity_r=0, stud_depth_in=3.5), attic=AtticConstruction(insulation_r=0),
+        walls=(Wall(WallSection(cavity_r=0, stud_depth_in=3.5)),), attic=AtticConstruction(insulation_r=0),
     )  # fmt: skip
     assert 1_500 < compute_zone_loss(zone, 15.0).total_btu_per_h / 68 < 2_600
 
@@ -445,22 +448,18 @@ pyplot.figure()
     subprocess.run([sys.executable, "-c", program], check=True, cwd=pathlib.Path(__file__).parents[1])
 
 
-def test_wall_sections_lose_heat_side_by_side():
-    def compute_walls(**changes):
-        return compute_zone_loss(dataclasses.replace(ZONE, **changes), LEAKAGE).walls_btu_per_h
+def test_walls_lose_heat_side_by_side():
+    def compute_walls(*walls):
+        return compute_zone_loss(dataclasses.replace(ZONE, walls=walls), LEAKAGE).walls_btu_per_h
 
-    empty, filled = WallConstruction(0, 3.5), WallConstruction(13, 3.5)
-    all_empty, all_filled = compute_walls(walls=empty), compute_walls(walls=filled)
-    half = compute_walls(walls=empty, wall_sections=(WallSection(filled, 0.5),))
+    empty, filled = WallSection(0, 3.5), WallSection(13, 3.5)
+    all_empty, all_filled = compute_walls(Wall(empty)), compute_walls(Wall(filled))
+    half = compute_walls(Wall(empty, 0.5), Wall(filled, 0.5))
     assert half == pytest.approx((all_empty + all_filled) / 2, rel=0.005)
-    # It does not matter which part is called the section.
-    assert compute_walls(walls=filled, wall_sections=(WallSection(empty, 0.5),)) == pytest.approx(half, rel=0.005)
-    assert compute_walls(walls=empty, wall_sections=(WallSection(filled, 1.0),)) == pytest.approx(all_filled, rel=0.005)
-    quarters = compute_walls(walls=empty, wall_sections=(WallSection(filled, 0.25), WallSection(filled, 0.25)))
-    assert quarters == pytest.approx(half, rel=0.005)
-    assert compute_walls(walls=filled, wall_sections=(WallSection(filled, 0.3),)) == pytest.approx(
-        all_filled, rel=0.005
-    )
+    # The order does not matter, and neither does splitting a wall in two.
+    assert compute_walls(Wall(filled, 0.5), Wall(empty, 0.5)) == pytest.approx(half, rel=0.005)
+    assert compute_walls(Wall(empty, 0.5), Wall(filled, 0.25), Wall(filled, 0.25)) == pytest.approx(half, rel=0.005)
+    assert compute_walls(Wall(filled, 0.3), Wall(filled, 0.7)) == pytest.approx(all_filled, rel=0.005)
 
 
 def test_rooms_together_lose_what_the_house_loses():

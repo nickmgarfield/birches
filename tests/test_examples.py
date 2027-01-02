@@ -54,21 +54,21 @@ def test_hours_are_those_of_the_weather():
 
 
 def _run(path):
-    """Runs a program and checks that the README shows what it prints."""
+    """Runs a program and checks that examples/README.md shows what it prints."""
     output = subprocess.run([sys.executable, path], capture_output=True, text=True, check=True).stdout.splitlines()
-    assert "\n".join(f"    {line}".rstrip() for line in output) in (_PATH.parents[1] / "README.md").read_text(
+    assert "\n".join(f"    {line}".rstrip() for line in output) in _PATH.with_name("README.md").read_text(
         encoding="utf-8"
     )
     return output
 
 
-def test_program_prints_the_table_of_the_readme():
+def test_program_prints_the_table_of_the_examples_page():
     output = _run(_PATH)
-    dollars = [float(line.split("$")[1].split()[0].replace(",", "")) for line in output[1:]]
+    dollars = [float(line.split("$")[1].split()[0].replace(",", "")) for line in output[3:]]
     assert dollars == sorted(dollars)
 
 
-def test_outage_prints_the_table_of_the_readme():
+def test_outage_prints_the_table_of_the_examples_page():
     output = _run(_OUTAGE_PATH)
     assert [line.split("  ")[0] for line in output[-2:]] == ["Wood stove", "No heat"]
 
@@ -94,9 +94,9 @@ def test_outage_agrees_with_the_heaters():
 
 
 @needs_simulator
-def test_renovation_prints_the_tables_of_the_readme():
+def test_renovation_prints_the_tables_of_the_examples_page():
     output = _run(_RENOVATION_PATH)
-    assert output[2].startswith("As built") and output[-1].startswith("Low-e storm windows")
+    assert output[3].startswith("As built") and output[-1].startswith("Low-e storm windows")
 
 
 @needs_simulator
@@ -124,9 +124,10 @@ def test_renovated_house_is_the_one_described():
     main = today.zones[:4]
     assert sum(zone.exposed_perimeter_ft for zone in main) == 2 * (28 + 32) - 16
     assert sum(zone.exposed_perimeter_ft for zone in today.zones[4:]) == 2 * 22 + 16
-    south_ft2 = sum(section.wall_share * zone.gross_wall_area_ft2 for zone in main for section in zone.wall_sections)
+    # Each south room has the cellulose wall first, and then its part of the south wall on each floor.
+    south_ft2 = sum(wall.area_share * zone.gross_wall_area_ft2 for zone in main for wall in zone.walls[1:])
     assert south_ft2 == pytest.approx(32 * main[0].height_ft)
-    assert not any(zone.wall_sections or zone.walls.cavity_r for zone in as_built.zones)
+    assert all(wall.section.cavity_r == 0 for zone in as_built.zones for wall in zone.walls)
     assert today.list_unknowns() == [] and today == type(today).from_dict(today.to_dict())
     assert example["compute_yearly_cost"](20_000.0) < example["compute_yearly_cost"](40_000.0)
     # Fourteen windows in the main house and three in the ell, which also has the door.
@@ -148,28 +149,30 @@ def test_next_renovations_save_where_they_should():
     }
     costs = {name: cost for name, (cost, _) in example["list_options"]().items()}
     assert all(cost > 0 for cost in costs.values()) and all(by_part.sum() > 0 for by_part in saved.values())
-    for start, part in (("Basement", "foundation"), ("Attic,", "ceilings"), ("Attic floor", "air_leakage")):
+    for start, part in (("Basement", "foundation"), ("Attic,", "ceilings"), ("Attic air", "air_leakage")):
         for name, by_part in saved.items():
             if name.startswith(start):
                 assert by_part[parts.index(part)] > 0.8 * by_part.sum(), name
     for name in ("Storm windows", "Low-e storm windows"):
-        # The second pane saves most of it, and the drafts that it stops the rest.
-        glass, drafts = (saved[name][parts.index(part)] for part in ("openings", "air_leakage"))
-        assert glass > drafts > 0.2 * glass and glass + drafts == pytest.approx(saved[name].sum(), rel=0.01)
+        # Less conduction saves most of it, and less air leakage the rest.
+        conduction, leakage = (saved[name][parts.index(part)] for part in ("openings", "air_leakage"))
+        assert conduction > leakage > 0.2 * conduction and conduction + leakage == pytest.approx(
+            saved[name].sum(), rel=0.01
+        )
     assert saved["Low-e storm windows"].sum() > saved["Storm windows"].sum()
     # Thicker batts save more and cost more. The four attic materials save about the same.
     thin, thick = (saved[f'Basement ceiling, {size}" mineral wool'].sum() for size in ("5.5", "7.25"))
     assert thin < thick < 1.3 * thin
     attic = [by_part.sum() for name, by_part in saved.items() if name.startswith("Attic,")]
     assert len(attic) == 4 and max(attic) < 1.1 * min(attic)
-    assert costs['Attic, 9" more cellulose'] < costs['Attic, 7.25" more mineral wool']
+    assert costs['Attic, add 9" cellulose'] < costs['Attic, add 7.25" mineral wool']
 
 
 @needs_simulator
-def test_storm_windows_stop_glass_loss_and_drafts():
+def test_storm_windows_reduce_conduction_and_air_leakage():
     example = _load_renovation()
     single, storm, low_e = example["compare_windows"]().values()
-    # The glass follows the U-values, and the drafts the 46% that storm windows were measured to stop.
+    # Conduction follows the U-factors, and air leakage falls by the measured 46%.
     assert storm[0] / single[0] == pytest.approx(0.55 / 0.78, abs=0.06)
     assert low_e[0] < storm[0]
     assert storm[1] / single[1] == pytest.approx(0.54, abs=0.02) and low_e[1] == pytest.approx(storm[1])
@@ -186,9 +189,9 @@ def test_figures_of_the_examples_are_there():
     }  # fmt: skip
 
 
-def test_replacement_prints_the_table_of_the_readme():
+def test_replacement_prints_the_table_of_the_examples_page():
     output = _run(_REPLACEMENT_PATH)
-    assert output[0] == "A year of heat takes:" and output[-1].startswith("By 2035")
+    assert output[0] == "Energy use per year:" and output[-1].startswith("Savings by 2035")
 
 
 def test_every_set_of_heaters_gives_the_same_heat():
@@ -237,9 +240,11 @@ def test_new_heaters_cost_more_at_first_and_emit_less_always():
         assert emissions_lb[-1] == pytest.approx(15 * _REPLACEMENT["compute_yearly_emissions"](use[name]))
 
 
-def test_backup_prints_the_table_of_the_readme():
+def test_backup_prints_the_table_of_the_examples_page():
     output = _run(_BACKUP_PATH)
-    assert output[0].startswith("The average customer") and output[-1].startswith("Standby generator")
+    assert output[0].startswith("Outages per Central Maine Power customer") and output[-1].startswith(
+        "Standby generator"
+    )
 
 
 def test_only_the_stove_heats_without_a_generator():

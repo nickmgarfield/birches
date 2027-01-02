@@ -110,7 +110,7 @@ def _select_rating_tests(tests: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_machine_learning_errors(training_tests: pd.DataFrame, new_tests: pd.DataFrame) -> np.ndarray:
-    """Predicts COP with a Gaussian process, which knows no physics."""
+    """Predicts COP with a Gaussian process, as a comparison with no physics in it."""
 
     def get_features(tests):
         # Scaled so that a change of 1 matters about equally in each.

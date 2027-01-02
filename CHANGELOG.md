@@ -1,14 +1,17 @@
-# Changes
+# Changelog
 
 ## 0.1.0
 
-The first release on PyPI.
+First release.
 
-- Heat pumps in the laboratory and in homes, oil and condensing boilers, furnaces and their ducts, wood stoves and
-  electric baseboards, with one interface: `compute_max_heat`, `run_at_load` and `compute_running_power`.
-- Greenhouse gases of every energy source, with three ways to count the carbon in wood.
-- Power outages: `HeaterOnBackup`, `compute_holding_temp`, `compute_supply_hours` and `compute_hours_above`.
-- Houses, simulated by OCHRE, with the extra `house`. A zone can be a whole house or a stack of rooms, and
-  `WallSection` describes walls that were renovated in parts, and `compute_insulation_r` gives the R-value of a
-  thickness of mineral wool, wood fiber, cellulose, glass fiber or foam.
-  Kerosene is a fuel. Five examples with figures, in `examples/`. `compute_sash_leak_share` gives the drafts through old single-pane windows and what storm windows stop of them.
+- **Heating equipment**: heat pumps, oil boilers, condensing propane and natural gas boilers, furnaces and ducts, wood
+  stoves, and electric heaters. All except wood stoves share the methods `compute_max_heat`, `run_at_load` and
+  `compute_running_power`.
+- **Houses**: describe a house with `Building`, compute its heat loss with `compute_zone_loss`, and simulate it hour by
+  hour with `HouseSimulation`. The simulation needs `pip install "birches[house]"`.
+- **Insulation and windows**: R-values of common insulation types, and single-, double- and triple-pane windows with
+  optional storm windows.
+- **Power outages**: run any heater on a generator or battery with `HeaterOnBackup`, and estimate indoor temperature,
+  battery life and hours until freezing.
+- **Emissions**: CO2 equivalent from every energy source, with three ways to count the CO2 from wood.
+- **Examples**: five case studies with figures, in `examples/`.

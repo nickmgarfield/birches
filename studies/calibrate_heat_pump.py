@@ -36,7 +36,7 @@ _POPULATION_PASSES = 3
 
 
 class Population(NamedTuple):
-    """What a group of heat pumps has in common.
+    """Typical constants of a group of heat pumps, and how much they vary between units.
 
     Attributes:
         constants: Median constants.

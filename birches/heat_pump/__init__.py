@@ -1,8 +1,8 @@
-"""Heat pumps, in the laboratory and as installed in homes.
+"""Heat pumps, as tested in a laboratory and as installed in a home.
 
-laboratory   HeatPump, as measured in laboratories. See docs/heat-pump-model.md.
-installed    InstalledHeatPump, which corrects it for real homes. See docs/installed-heat-pump-model.md.
-cycle        The refrigeration cycle inside both.
+laboratory   HeatPump, which matches laboratory tests. See docs/heat-pump-model.md.
+installed    InstalledHeatPump, which corrects HeatPump for real homes. See docs/installed-heat-pump-model.md.
+cycle        The refrigeration cycle that both are built on.
 refrigerant  Properties of R-410A.
 """
 

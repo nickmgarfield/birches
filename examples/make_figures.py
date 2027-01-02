@@ -1,9 +1,9 @@
-"""Draws the figures of the README from the examples.
+"""Draws the figures in examples/README.md.
 
 Usage: python examples/make_figures.py
 
-It needs matplotlib and `pip install "birches[house]"`, and writes examples/figures/. Every number in the figures comes
-from the function of an example, so the figures and the printed tables agree.
+It needs matplotlib and `pip install "birches[house]"`, and saves the figures to examples/figures/. All numbers come
+from the examples themselves.
 """
 
 import pathlib
@@ -62,7 +62,7 @@ def _save(figure: Figure, name: str) -> None:
 
 
 def _draw_bars(axes: Axes, names: list[str], values: list[float], labels: list[str], color: str = _BLUE) -> None:
-    """Draws one horizontal bar for each name, first name on top, with its label at the end of the bar."""
+    """Draws a horizontal bar chart from top to bottom, with a label at the end of each bar."""
     positions = np.arange(len(names))[::-1]
     axes.barh(positions, values, height=_BAR_HEIGHT, color=color)
     axes.set_yticks(positions, names)
@@ -72,24 +72,24 @@ def _draw_bars(axes: Axes, names: list[str], values: list[float], labels: list[s
 
 
 def draw_heaters() -> None:
-    """Draws what each heater costs and emits in a year."""
+    """Draws the yearly energy cost and emissions of each heating system."""
     bills = _load("compare_heaters.py")["compare_heaters"]()
     names = list(bills)
     figure, (left, right) = plt.subplots(1, 2, figsize=(9.5, 3.4), sharey=True)
     costs = [cost for cost, _ in bills.values()]
     _draw_bars(left, names, costs, [f"${cost:,.0f}" for cost in costs])
-    left.set_title("A year of heat costs")
-    left.set_xlabel("Dollars a year")
+    left.set_title("Energy cost")
+    left.set_xlabel("Dollars per year")
     emissions = [emissions_lb / 1000 for _, emissions_lb in bills.values()]
     _draw_bars(right, names, emissions, [f"{value:.1f}" for value in emissions], _ORANGE)
-    right.set_title("and emits")
-    right.set_xlabel("Thousand lb of equivalent CO2 a year")
+    right.set_title("Emissions")
+    right.set_xlabel("Thousand lb of CO2 equivalent per year")
     figure.tight_layout()
     _save(figure, "compare_heaters.png")
 
 
 def draw_outage() -> None:
-    """Draws the temperature that each heater holds on a battery."""
+    """Draws the indoor temperature that each heating system holds on a battery."""
     example = _load("ride_out_outage.py")
     held = example["ride_out_outage"]()
     names = list(held)
@@ -101,21 +101,19 @@ def draw_outage() -> None:
     figure, axes = plt.subplots(figsize=(7.5, 3.6))
     _draw_bars(axes, names, temps_f, labels)
     axes.axvline(32, color=_GRAY, linewidth=1.5, linestyle=(0, (6, 4)))
-    axes.text(33, -0.75, "Pipes freeze below 32 F", color=_GRAY, va="center")
+    axes.text(33, -0.75, "Freezing", color=_GRAY, va="center")
     axes.set_ylim(-1.1, len(names) - 0.5)
     battery_kwh, battery_kw, outdoor_temp_f = (
         example[name] for name in ("BATTERY_KWH", "BATTERY_KW", "OUTDOOR_TEMP_F")
     )
-    axes.set_title(
-        f"What a {battery_kwh:g} kWh battery that gives {battery_kw:g} kW holds at {outdoor_temp_f:g} F outdoors"
-    )
-    axes.set_xlabel("Room temperature held, F")
+    axes.set_title(f"Outage at {outdoor_temp_f:g} F outdoors with a {battery_kwh:g} kWh, {battery_kw:g} kW battery")
+    axes.set_xlabel("Indoor temperature, F. The labels say how long the battery lasts.")
     axes.set_xlim(0, 95)
     _save(figure, "ride_out_outage.png")
 
 
 def draw_renovations() -> None:
-    """Draws the heat loss of the old house after each renovation, by part."""
+    """Draws the heat loss of the house after each past renovation, by component."""
     example = _load("renovate_old_house.py")
     losses = example["renovate_old_house"]()
     colors = dict(zip(example["PARTS"], (_BLUE, _ORANGE, _AQUA, _YELLOW, _MAGENTA), strict=True))
@@ -124,7 +122,7 @@ def draw_renovations() -> None:
     left = np.zeros(len(losses))
     by_part = np.array([by_zone.sum(axis=0) for by_zone in losses.values()]) / 1000
     for column, (part, color) in enumerate(colors.items()):
-        label = part.replace("_", " ").capitalize()
+        label = example["PART_NAMES"].get(part, part).capitalize()
         axes.barh(
             positions, by_part[:, column], _BAR_HEIGHT, left, color=color, edgecolor="white", linewidth=1.5, label=label
         )
@@ -143,41 +141,42 @@ def draw_renovations() -> None:
 
 
 def draw_options() -> None:
-    """Draws what each of the next renovations saves, with its cost and the years it takes to pay."""
+    """Draws the savings, cost and payback of the next renovations."""
     savings = _load("renovate_old_house.py")["compare_options"]()
     names = sorted(savings, key=lambda name: savings[name][2] / savings[name][1])
     saved = [savings[name][1] for name in names]
     labels = [
-        f"${round(savings[name][2], -1):,.0f}, pays in {savings[name][2] / savings[name][1]:.0f} years"
-        for name in names
+        f"{savings[name][2] / savings[name][1]:.0f} years (${round(savings[name][2], -1):,.0f})" for name in names
     ]
     figure, axes = plt.subplots(figsize=(8.5, 0.42 * len(names) + 1.1))
     _draw_bars(axes, names, saved, labels)
     axes.set_xlim(0, 1.45 * max(saved))
-    axes.set_title("What the next renovations save, soonest to pay first")
-    axes.set_xlabel("Dollars saved a year. The labels give the cost of the materials.")
+    axes.set_title("Yearly savings of the next renovations, shortest payback first")
+    axes.set_xlabel("Dollars saved per year. The labels give the payback and the cost of materials.")
     _save(figure, "renovate_next.png")
 
 
 def draw_windows() -> None:
-    """Draws what the windows lose through the glass and with drafts, with and without storm windows."""
+    """Draws the heat loss of the windows with and without storm windows."""
     example = _load("renovate_old_house.py")
     losses = example["compare_windows"]()
     positions = np.arange(len(losses))[::-1]
-    glass, drafts = (np.array(values) / 1000 for values in zip(*losses.values(), strict=True))
+    conduction, leakage = (np.array(values) / 1000 for values in zip(*losses.values(), strict=True))
     figure, axes = plt.subplots(figsize=(8.5, 2.5))
     style = {"height": _BAR_HEIGHT, "edgecolor": "white", "linewidth": 1.5}
-    axes.barh(positions, glass, color=_BLUE, label="Through the panes, the frames and the door", **style)
-    axes.barh(positions, drafts, left=glass, color=_ORANGE, label="Drafts through the sashes", **style)
-    for position, through, draft in zip(positions, glass, drafts, strict=True):
-        axes.text(through / 2, position, f"{through:.1f}", color="white", ha="center", va="center", fontweight="bold")
-        axes.text(through + draft / 2, position, f"{draft:.1f}", color=_DARK_GRAY, ha="center", va="center")
+    axes.barh(positions, conduction, color=_BLUE, label="Conduction", **style)
+    axes.barh(positions, leakage, left=conduction, color=_ORANGE, label="Air leakage", **style)
+    for position, conducted, leaked in zip(positions, conduction, leakage, strict=True):
+        axes.text(
+            conducted / 2, position, f"{conducted:.1f}", color="white", ha="center", va="center", fontweight="bold"
+        )
+        axes.text(conducted + leaked / 2, position, f"{leaked:.1f}", color=_DARK_GRAY, ha="center", va="center")
         axes.annotate(
-            f"{through + draft:.1f}", (through + draft, position), (5, 0), textcoords="offset points", va="center"
+            f"{conducted + leaked:.1f}", (conducted + leaked, position), (5, 0), textcoords="offset points", va="center"
         )
     axes.set_yticks(positions, list(losses))
-    axes.set_xlim(0, 1.1 * (glass + drafts).max())
-    axes.set_title(f"Heat lost by 17 old windows and a door at {example['OUTDOOR_TEMP_F']:g} F outdoors")
+    axes.set_xlim(0, 1.1 * (conduction + leakage).max())
+    axes.set_title(f"Heat loss of 17 windows and a door at {example['OUTDOOR_TEMP_F']:g} F outdoors")
     axes.set_xlabel("Thousand Btu/h")
     axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.3), ncols=2, handlelength=1)
     _save(figure, "renovate_windows.png")
@@ -197,8 +196,8 @@ def _draw_lines(
     unit: str,
     colors: dict[str, str] = _HEATER_COLORS,
 ) -> None:
-    """Draws one line for each set of heaters, dashed after the known years, with its name and value at the end."""
-    # Labels at the ends of lines that end close together are moved apart.
+    """Draws one labeled line per option. Years after the known ones are dashed."""
+    # Move labels apart if their lines end close together.
     ends = sorted(lines, key=lambda name: lines[name][-1])
     gap = 0.15 * max(values[-1] for values in lines.values())
     label_at: dict[str, float] = {}
@@ -220,7 +219,7 @@ def _draw_lines(
 
 
 def draw_replacement() -> None:
-    """Draws the money spent and the greenhouse gases emitted by three sets of heaters since 2020."""
+    """Draws the cost and emissions of three heating systems since 2020."""
     example = _load("replace_old_heaters.py")
     totals, expected = example["replace_old_heaters"](), example["replace_old_heaters"](example["WINTERS"][0])
     first, known, last = (example[name] for name in ("FIRST_WINTER", "LAST_KNOWN_WINTER", "LAST_WINTER"))
@@ -230,8 +229,8 @@ def draw_replacement() -> None:
     figure, axes = plt.subplots(figsize=(8.5, 4))
     tons = {name: np.concatenate([[0], emissions_lb / 2000]) for name, (_, emissions_lb) in totals.items()}
     _draw_lines(axes, years, tons, len(years), "{:.0f} tons")
-    axes.set_title("Greenhouse gases from heating the house since the heaters were replaced in 2020")
-    axes.set_ylabel("Tons of equivalent CO2")
+    axes.set_title("Cumulative emissions from heating since 2020")
+    axes.set_ylabel("Tons of CO2 equivalent")
     axes.set_ylim(0)
     _save(figure, "replace_emissions.png")
 
@@ -241,7 +240,7 @@ def draw_replacement() -> None:
     _draw_lines(axes, years, spent, known_count, "${:.0f},000")
     axes.axvline(known, color=_GRAY, linewidth=1, linestyle=(0, (2, 3)))
     axes.text(known + 0.15, 2, f"After {known}, prices rise {example['YEARLY_RISE']:.0%} a year", color=_GRAY)
-    axes.set_title("Money spent on heating since 2020, with the installation")
+    axes.set_title("Cumulative cost of heating since 2020, including installation")
     axes.set_ylabel("Thousand dollars")
     axes.set_ylim(0)
     _save(figure, "replace_cost.png")
@@ -251,8 +250,8 @@ def draw_replacement() -> None:
     positions = np.arange(len(names))[::-1]
     today = known - first
     for offset, source, color, label in (
-        (0.19, expected, "#b5b5b5", "Expected in 2020"),
-        (-0.19, totals, _BLUE, "As it happened"),
+        (0.19, expected, "#b5b5b5", "Forecast in 2020"),
+        (-0.19, totals, _BLUE, "Actual prices"),
     ):
         values = [source[name][0][today] / 1000 for name in names]
         axes.barh(positions + offset, values, height=0.34, color=color, label=label)
@@ -262,14 +261,14 @@ def draw_replacement() -> None:
             )
     axes.set_yticks(positions, names)
     axes.set_xlim(0, 48)
-    axes.set_title(f"Money spent by the end of the winter of {known - 1}-{known % 100}, with the installation")
+    axes.set_title(f"Cost of heating through the winter of {known - 1}-{known % 100}, including installation")
     axes.set_xlabel("Thousand dollars")
     axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.24), ncols=2, handlelength=1)
     _save(figure, "replace_expected.png")
 
 
 def draw_backup() -> None:
-    """Draws the outages of Central Maine Power, what the heaters hold in one, and what generators cost."""
+    """Draws the outage history, the indoor temperatures in an outage and the cost of each generator."""
     example = _load("choose_backup_power.py")
     years, hours = example["OUTAGE_YEARS"], example["OUTAGE_MINUTES"] / 60
     figure, axes = plt.subplots(figsize=(8.5, 3.2))
@@ -281,7 +280,7 @@ def draw_backup() -> None:
     axes.set_xticks(years)
     axes.grid(axis="x", visible=False)
     axes.grid(axis="y", visible=True)
-    axes.set_title("Hours without power in a year for the average customer of Central Maine Power")
+    axes.set_title("Hours without power per Central Maine Power customer")
     _save(figure, "backup_outages.png")
 
     held = example["compute_held_temps"]()
@@ -293,12 +292,12 @@ def draw_backup() -> None:
         for position, temp_f in zip(positions + offset, temps_f, strict=True):
             axes.annotate(f"{temp_f:.0f} F", (temp_f, position), (5, 0), textcoords="offset points", va="center")
     axes.axvline(32, color=_GRAY, linewidth=1.5, linestyle=(0, (6, 4)))
-    axes.text(33, -0.62, "Pipes freeze below 32 F", color=_GRAY, va="center")
+    axes.text(33, -0.62, "Freezing", color=_GRAY, va="center")
     axes.set_ylim(-0.8, len(held) - 0.5)
     axes.set_yticks(positions, list(held))
     axes.set_xlim(0, 80)
-    axes.set_title(f"Room temperature held in an outage at {example['OUTAGE_TEMP_F']:g} F outdoors")
-    axes.set_xlabel("F")
+    axes.set_title(f"Indoor temperature in a long outage at {example['OUTAGE_TEMP_F']:g} F outdoors")
+    axes.set_xlabel("Indoor temperature, F")
     axes.legend(loc="upper center", bbox_to_anchor=(0.45, -0.2), ncols=3, handlelength=1)
     _save(figure, "backup_temps.png")
 
@@ -310,7 +309,7 @@ def draw_backup() -> None:
     plot_years = np.arange(first, last + 2)
     _draw_lines(axes, plot_years, lines, int(years[-1]) - first + 2, "${:.1f} thousand", _BACKUP_COLORS)
     axes.set_xlabel("Start of the year")
-    axes.set_title(f"Money spent on a generator from {first}: buying, maintenance and fuel for the outages")
+    axes.set_title(f"Cumulative cost of a generator since {first}: installation, maintenance and fuel")
     axes.set_ylabel("Thousand dollars")
     axes.set_ylim(0)
     _save(figure, "backup_cost.png")

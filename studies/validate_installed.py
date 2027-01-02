@@ -1,9 +1,9 @@
-"""Compares heat pumps measured in homes with the laboratory model, and derives the factors in installed.py.
+"""Compares heat pumps measured in homes with the laboratory model, and derives the field factors in installed.py.
 
 Running `python -m studies.validate_installed` prints the results. It takes a few seconds.
 
-The field factor of a unit is the electricity that the laboratory model predicts, for the heat the unit delivered in
-each hour, over the electricity that the unit used. A factor of 0.8 means a COP 20% below the laboratory.
+The field factor of a unit is its COP in the home divided by the COP that the laboratory model predicts for the same
+hours. A factor of 0.8 means a COP 20% below the laboratory.
 """
 
 import numpy as np
@@ -248,7 +248,7 @@ def evaluate_held_out(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def evaluate_maine() -> pd.DataFrame:
-    """Predicts the average performance of the Maine heat pumps, which no factor was fitted to.
+    """Predicts the average performance of the Maine heat pumps, which were not used in any fit.
 
     Returns:
         pd.DataFrame: The metered curve, with the COPs predicted by the laboratory model and as installed.
@@ -293,7 +293,7 @@ def estimate_example_season() -> pd.DataFrame:
 
 
 def split_shortfall(summary: pd.DataFrame) -> pd.DataFrame:
-    """Splits the difference between laboratory and field COP of the NREL homes into steps.
+    """Breaks down the gap between laboratory and field COP in the NREL homes by cause.
 
     Args:
         summary (pd.DataFrame): Result of summarize_units.

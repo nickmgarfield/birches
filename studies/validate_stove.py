@@ -1,4 +1,4 @@
-"""Fits the wood stove model to laboratory tests and compares it with tests it has not seen.
+"""Fits the wood stove model to laboratory tests, and validates it on tests held out of the fit.
 
 Running `python -m studies.validate_stove` prints the constants in birches/stove.py and the accuracy of the model. It
 takes a few seconds. Errors are in percentage points of efficiency, unless stated otherwise.
@@ -61,7 +61,7 @@ def load_surface_tests() -> pd.DataFrame:
 
 
 def infer_conductance(tests: pd.DataFrame) -> np.ndarray:
-    """Infers the heat transfer from fire to room from measured flue temperatures.
+    """Computes the thermal conductance from fire to room from measured flue temperatures.
 
     Args:
         tests (pd.DataFrame): Laboratory tests.

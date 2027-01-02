@@ -1,13 +1,9 @@
-"""Heating through a power outage.
+"""Heating during a power outage, on a generator, on a battery, or with no power at all.
 
-Almost every heater needs electricity: a heat pump a few kW, a boiler or a furnace a few hundred W for its burner, pump
-or fan. This module says what a heater can still do on a generator or a battery, how warm it then keeps the house, and
-how long the supply and the house last.
-
-  HeaterOnBackup         A heater whose electricity comes from a supply of limited power. It is a Heater too.
-  compute_holding_temp   The temperature at which a house settles in a long outage.
+  HeaterOnBackup         A heater running on a generator or battery.
+  compute_holding_temp   The indoor temperature a house settles at in a long outage.
   compute_supply_hours   How long a battery lasts.
-  compute_hours_above    How long the rooms of a simulated house stay above a temperature.
+  compute_hours_above    How long a simulated house stays above a given temperature.
 
 Typical usage example:
 
@@ -16,12 +12,14 @@ Typical usage example:
   for heater in (boiler, heat_pump):
       print(compute_holding_temp(heater, heat_loss_btu_per_h_per_f=467, outdoor_temp_f=5))
 
-The electricity is what a heater draws while it runs. Motors draw several times more for a moment as they start, which
-decides whether a generator or an inverter can start them at all, and which is not modeled. A wood stove needs no
-electricity, so its heat is given to compute_holding_temp as a gain.
+Nearly all heating equipment needs electricity: a few kW for a heat pump, and a few hundred watts for the burner, pump
+or fan of a boiler or furnace. A wood stove needs none, so include its heat as a gain in compute_holding_temp().
 
-The holding temperature rests on the equipment models and on the heat loss alone. How fast a house cools on its way
-there depends on the heat stored in it, which HouseSimulation computes and which no measurement has confirmed yet. See
+Limits of the model:
+
+- Motors draw several times their running power for a moment when they start. This surge can trip a generator or
+inverter, and it is not modeled.
+- HouseSimulation estimates how fast a house cools down, but that rate has not been checked against measurements. See
 docs/house-model.md.
 """
 
@@ -34,28 +32,29 @@ from birches.common.arrays import Numbers, broadcast_floats
 from birches.common.checks import check_finite, check_not_negative, check_positive
 from birches.heater import RATING_ROOM_TEMP_F, EnergySource, Heater, OperatingPoint
 
-# The usual setting of a thermostat, as HELD_ROOM_TEMP_F of birches.house.zone_simulation, which needs OCHRE.
+# Typical thermostat setting. Same as HELD_ROOM_TEMP_F in birches.house.zone_simulation, which can't be imported here
+# because it needs OCHRE.
 USUAL_SETTING_F = 68.0
-# Water freezes at this temperature. Pipes in outside walls and basements are colder than the rooms, so they freeze
-# sooner.
+# Freezing point of water. Pipes in exterior walls and basements are colder than the rooms, so they freeze sooner.
 FREEZING_TEMP_F = 32.0
 
-# A load or a temperature is searched for by dividing its range into this many parts, this many times over, which
-# leaves a millionth of the range. Each division is one call of the model for all parts at once.
+# _search_highest() divides the range into this many parts, this many times, which narrows it to a millionth of its
+# width. Each pass calls the heater model once, for all parts at the same time.
 _SEARCH_PARTS = 16
 _SEARCH_ROUNDS = 5
 
 
 @dataclasses.dataclass(frozen=True)
 class HeaterOnBackup:
-    """A heater during a power outage, on a generator or a battery, or without any supply.
+    """A heater running on a generator or battery with limited power.
 
-    It delivers as much heat as the supply can power, and none if the supply cannot run it.
+    It delivers as much heat as the available power allows. It follows the Heater interface, so it works anywhere a
+    heater does.
 
     Attributes:
         heater: The heater.
-        max_power_kw: The most electricity that the supply can give the heater, after whatever else it runs. Zero for
-            no supply.
+        max_power_kw: Power available to the heater, after everything else on the generator or battery. 0 means no
+            backup power.
 
     Example:
         >>> from birches import ElectricHeater
@@ -72,18 +71,18 @@ class HeaterOnBackup:
 
     @property
     def energy_source(self) -> EnergySource:
-        """Main source of energy."""
+        """What the heater runs on."""
         return self.heater.energy_source
 
     def compute_max_heat(self, outdoor_temp_f: Numbers, *, room_temp_f: Numbers = RATING_ROOM_TEMP_F) -> np.ndarray:
-        """Computes the most heat that the heater can deliver on the supply.
+        """Computes the heating capacity with the available power.
 
         Args:
             outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-            room_temp_f (float | np.ndarray): Temperature of the rooms.
+            room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
-            np.ndarray: The most heat in Btu/h. Zero where the supply cannot run the heater.
+            np.ndarray: Heating capacity in Btu/h. 0 if there is too little power to run the heater.
         """
         outdoor_temp_f, room_temp_f = broadcast_floats(outdoor_temp_f, room_temp_f)
         most = self.heater.compute_max_heat(outdoor_temp_f, room_temp_f=room_temp_f)
@@ -93,32 +92,32 @@ class HeaterOnBackup:
                 load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f
             )
 
-        # A gap in the weather stays a gap.
+        # Keep NaN inputs as NaN.
         is_known = np.isfinite(most)
         high = np.where(is_known, most, 0.0)
         if np.all(compute_power(high)[is_known] <= self.max_power_kw):
             return np.asarray(most)
-        # The draw never falls as the load grows, so there is one largest load within the supply. It is zero for a
-        # burner with one firing rate that the supply cannot run.
+        # Power draw never falls as the load rises, so there is a single highest load that the power supply can handle.
+        # For a burner with one firing rate, that load is zero if the supply is too small.
         heat = _search_highest(lambda load: compute_power(load) <= self.max_power_kw, np.zeros_like(high), high)
         return np.asarray(np.where(is_known, heat, np.nan))
 
     def run_at_load(
         self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
     ) -> OperatingPoint:
-        """Computes average performance while meeting as much of a load as the supply allows.
+        """Computes the heat output and energy use at a given heating load, with the available power.
 
         Args:
-            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            load_btu_per_h (float | np.ndarray): Heating load of the rooms.
             outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-            room_temp_f (float | np.ndarray): Temperature of the rooms.
+            room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
-            OperatingPoint: That of the heater at the heat it delivers. The rest of the load is unmet. A heater that
-            the supply cannot keep ready is off, and uses nothing.
+            OperatingPoint: Averages over the heater's on and off cycles. Any load the heater can't meet is reported as
+            unmet. If there is too little power to run the heater, it is off and uses no energy.
 
         Raises:
-            ValueError: A load is negative.
+            ValueError: A load is below zero.
         """
         load, outdoor_temp_f, room_temp_f = broadcast_floats(load_btu_per_h, outdoor_temp_f, room_temp_f)
         if np.any(load < 0):
@@ -128,7 +127,7 @@ class HeaterOnBackup:
         gap = np.where(np.isnan(heat), np.nan, 0.0)
         heat = np.where(np.isnan(heat), 0.0, heat)
         point = self.heater.run_at_load(heat, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
-        # Even a heater that gives no heat draws a little to stay ready, unless the supply cannot give that either.
+        # A heater with no load still draws standby power, unless the supply can't provide even that.
         is_off = self.heater.compute_running_power(heat, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f) > (
             self.max_power_kw
         )
@@ -143,18 +142,18 @@ class HeaterOnBackup:
     def compute_running_power(
         self, load_btu_per_h: Numbers, *, outdoor_temp_f: Numbers, room_temp_f: Numbers = RATING_ROOM_TEMP_F
     ) -> np.ndarray:
-        """Computes the electricity drawn from the supply while the heater runs.
+        """Computes the power draw on the generator or battery while the heater is running.
 
         Args:
-            load_btu_per_h (float | np.ndarray): Heat needed by the rooms.
+            load_btu_per_h (float | np.ndarray): Heating load of the rooms.
             outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-            room_temp_f (float | np.ndarray): Temperature of the rooms.
+            room_temp_f (float | np.ndarray): Room temperature.
 
         Returns:
-            np.ndarray: Electricity in kW, at the heat that the heater delivers. Never more than the supply gives.
+            np.ndarray: Power draw in kW, at most max_power_kw.
 
         Raises:
-            ValueError: A load is negative.
+            ValueError: A load is below zero.
         """
         point = self.run_at_load(load_btu_per_h, outdoor_temp_f=outdoor_temp_f, room_temp_f=room_temp_f)
         running_kw = self.heater.compute_running_power(
@@ -173,24 +172,24 @@ def compute_holding_temp(
     setting_f: Numbers = USUAL_SETTING_F,
     gains_btu_per_h: Numbers = 0.0,
 ) -> np.ndarray:
-    """Computes the temperature at which the rooms settle when the weather and the heater stay as they are.
+    """Computes the indoor temperature a house settles at if the outdoor temperature stays constant.
 
-    There the house loses as much heat as it gets. It takes a house hours to days to cool that far, so this is where a
-    long outage ends, and a short one stays warmer.
+    At that temperature, the heat loss of the house equals the heat it receives. Cooling down to it takes hours or days,
+    so a house stays warmer than this in a short outage.
 
     Args:
         heater (Heater | None): The heater, such as a HeaterOnBackup. None for no heater.
-        heat_loss_btu_per_h_per_f (float | np.ndarray): Heat that the house loses for each degree between the rooms and
-            outdoors. A design load divided by its temperature difference will do.
+        heat_loss_btu_per_h_per_f (float | np.ndarray): Heat loss coefficient (UA) of the house. You can estimate it as
+            the design load divided by the design temperature difference.
         outdoor_temp_f (float | np.ndarray): Outdoor temperature.
-        setting_f (float | np.ndarray): Setting of the thermostat, which the rooms do not exceed.
-        gains_btu_per_h (float | np.ndarray): Other heat: people, sun, and a wood stove, which needs no electricity.
+        setting_f (float | np.ndarray): Thermostat setting.
+        gains_btu_per_h (float | np.ndarray): Heat from other sources, such as people, sun or a wood stove.
 
     Returns:
-        np.ndarray: Room temperature in F. NaN where the weather is missing.
+        np.ndarray: Indoor temperature in F. NaN where an outdoor temperature is missing.
 
     Raises:
-        ValueError: The heat loss is not positive, the gains are negative, or a setting is missing.
+        ValueError: The heat loss is zero or below, the gains are below zero, or a thermostat setting is missing.
 
     Example:
         >>> from birches import ElectricHeater
@@ -211,7 +210,7 @@ def compute_holding_temp(
         heat = 0.0 if heater is None else heater.compute_max_heat(outdoors, room_temp_f=room_temp_f)
         return np.asarray(heat + gains - loss_per_f * (room_temp_f - outdoors))
 
-    # Without a heater the rooms end up as warm as outdoors, or warmer by what the gains give.
+    # With no heater, the rooms settle at the outdoor temperature plus whatever the gains add.
     room_temp_f = _search_highest(
         lambda temp_f: compute_surplus(temp_f) >= 0, np.minimum(outdoors, setting_f), setting_f
     )
@@ -219,19 +218,20 @@ def compute_holding_temp(
 
 
 def compute_supply_hours(power_kw: Numbers, energy_kwh: float) -> float:
-    """Computes how long a battery, or the fuel of a generator turned into electricity, runs a heater.
+    """Computes how long a battery can run a heater.
+
+    It works for a generator too, if you convert its fuel to kWh of electricity.
 
     Args:
-        power_kw (float | np.ndarray): Electricity that the heater uses: one number for a steady load, or one for each
-            hour of the outage, such as OperatingPoint.power_kw.
-        energy_kwh (float): Electricity that the supply holds for the heater.
+        power_kw (float | np.ndarray): Average power use: one number for a steady load, or one value per hour of the
+            outage, such as OperatingPoint.power_kw.
+        energy_kwh (float): Energy available to the heater.
 
     Returns:
-        float: Hours until the supply is empty. Infinite if a steady load uses nothing, or if the supply outlasts the
-        hours given.
+        float: Hours until the battery is empty. Infinite if it outlasts the hours given, or if a steady load is 0.
 
     Raises:
-        ValueError: A value is negative or missing, or the hours have more than one dimension.
+        ValueError: A value is below zero or missing, or power_kw has more than one dimension.
 
     Example:
         >>> compute_supply_hours(0.25, energy_kwh=13.5)
@@ -252,17 +252,17 @@ def compute_supply_hours(power_kw: Numbers, energy_kwh: float) -> float:
 
 
 def compute_hours_above(room_temp_f: Numbers, threshold_f: float = FREEZING_TEMP_F) -> np.ndarray:
-    """Computes how long rooms stay warmer than a temperature, from their temperature at the end of each hour.
+    """Computes how many hours a house stays above a given temperature.
 
     Args:
-        room_temp_f (float | np.ndarray): Temperature at the end of each hour, such as HouseResult.room_temp_f. Several
-            zones have a row each.
-        threshold_f (float): The temperature, such as one below which the house is no longer safe to stay in. Its
-            default is that at which water freezes. Pipes in outside walls freeze while the rooms are still warmer.
+        room_temp_f (float | np.ndarray): Room temperature at the end of each hour, such as HouseResult.room_temp_f. One
+            row per zone if there are several.
+        threshold_f (float): The temperature to stay above. The default is the freezing point of water, but pipes in
+            exterior walls freeze before the rooms get that cold.
 
     Returns:
-        np.ndarray: Whole hours before the first one that ends at or below the threshold, for each row. Infinite for
-        rooms that stay above it throughout.
+        np.ndarray: Full hours until the temperature first drops to the threshold, one value per row. Infinite if it
+        never does.
 
     Raises:
         ValueError: A temperature is missing.
@@ -277,15 +277,17 @@ def compute_hours_above(room_temp_f: Numbers, threshold_f: float = FREEZING_TEMP
 
 
 def _search_highest(is_within: Callable[[np.ndarray], np.ndarray], low: np.ndarray, high: np.ndarray) -> np.ndarray:
-    """Finds the highest value between two bounds that passes a test, if all lower values pass and all higher ones fail.
+    """Finds the highest value in a range that passes a test.
 
     Args:
-        is_within (Callable[[np.ndarray], np.ndarray]): The test. It gets an array with one more axis in front.
+        is_within (Callable[[np.ndarray], np.ndarray]): The test. Every value below the answer must pass, and every
+            value above it must fail. The input has one extra leading axis.
         low (np.ndarray): Lower bounds, which pass.
-        high (np.ndarray): Upper bounds, of the same shape.
+        high (np.ndarray): Upper bounds, in the same shape.
 
     Returns:
-        np.ndarray: The values, each a little below the exact one, and the upper bound where that passes too.
+        np.ndarray: The highest passing values, slightly below the exact answer. If the upper bound passes, it is
+        returned.
     """
     low, top = np.array(low, dtype=float), high
     fractions = np.linspace(0, 1, _SEARCH_PARTS + 1).reshape(-1, *[1] * low.ndim)
